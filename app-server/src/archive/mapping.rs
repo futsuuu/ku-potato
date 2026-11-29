@@ -129,21 +129,6 @@ impl TryFrom<super::entity::lms_saved_files::Model> for crate::model::SavedFile 
     }
 }
 
-impl TryFrom<super::entity::google_drive_saved_files::Model> for crate::model::SavedFile {
-    type Error = super::Error;
-
-    fn try_from(row: super::entity::google_drive_saved_files::Model) -> Result<Self, Self::Error> {
-        Ok(Self {
-            content_hash: row.content_hash.try_into()?,
-            original_filename: row.original_filename,
-            original_size: row
-                .original_size
-                .try_into()
-                .map_err(|_| super::Error::InvalidData("stored size"))?,
-        })
-    }
-}
-
 impl TryFrom<super::entity::lms_report_details::Model> for crate::model::Report {
     type Error = super::Error;
 

@@ -1,14 +1,11 @@
-mod drive_folder;
 mod entity;
+mod google_drive;
+mod ku_lms;
 mod mapping;
-mod read;
-mod write;
 
 use sea_orm::ActiveModelTrait as _;
-use sea_orm::ColumnTrait as _;
 use sea_orm::ConnectionTrait as _;
 use sea_orm::EntityTrait as _;
-use sea_orm::QueryFilter as _;
 use sea_orm::TransactionTrait as _;
 
 #[derive(Debug, thiserror::Error)]
@@ -72,14 +69,14 @@ impl Store {
     ) -> Result<Option<ResourceRetrieval>, Error> {
         let transaction = self.connection.begin().await?;
         let timestamp = next_timestamp(&transaction).await?;
-        let resource_retrieval = write::append(&transaction, timestamp, snapshot).await?;
+        let resource_retrieval = ku_lms::append(&transaction, timestamp, snapshot).await?;
         transaction.commit().await?;
         Ok(resource_retrieval)
     }
 
     pub async fn courses(&self) -> Result<Vec<crate::model::Course>, Error> {
         let transaction = self.connection.begin().await?;
-        read::courses(&transaction).await
+        ku_lms::courses(&transaction).await
     }
 
     pub async fn course_materials(
@@ -87,14 +84,14 @@ impl Store {
         course: &crate::model::CourseId,
     ) -> Result<crate::model::CourseMaterials, Error> {
         let transaction = self.connection.begin().await?;
-        read::course_materials(&transaction, course).await
+        ku_lms::course_materials(&transaction, course).await
     }
 
     pub async fn find_course_for_material(
         &self,
         material: &crate::model::MaterialId,
     ) -> Result<Option<crate::model::CourseId>, Error> {
-        read::find_course_for_material(&self.connection, material).await
+        ku_lms::find_course_for_material(&self.connection, material).await
     }
 
     pub async fn material_detail(
@@ -102,7 +99,7 @@ impl Store {
         material: &crate::model::MaterialId,
     ) -> Result<crate::model::Detail, Error> {
         let transaction = self.connection.begin().await?;
-        read::material_detail(&transaction, material).await
+        ku_lms::material_detail(&transaction, material).await
     }
 
     pub async fn saved_file(
@@ -110,25 +107,16 @@ impl Store {
         material: &crate::model::MaterialId,
         resource: &crate::model::ResourceId,
     ) -> Result<crate::model::SavedFile, Error> {
-        entity::lms_saved_files::Entity::find_by_id((
-            material.as_ref().to_owned(),
-            resource.as_ref().to_owned(),
-        ))
-        .one(&self.connection)
-        .await?
-        .ok_or(Error::Missing)?
-        .try_into()
+        ku_lms::saved_file(&self.connection, material, resource).await
     }
 
     pub async fn google_drive_saved_file(
         &self,
         file: &crate::model::GoogleDriveId,
     ) -> Result<crate::model::SavedFile, Error> {
-        entity::google_drive_saved_files::Entity::find_by_id(file.as_ref())
-            .one(&self.connection)
+        google_drive::find_saved_file(&self.connection, file)
             .await?
-            .ok_or(Error::Missing)?
-            .try_into()
+            .ok_or(Error::Missing)
     }
 
     pub async fn replace_google_drive_saved_file(
@@ -137,58 +125,37 @@ impl Store {
         file: &crate::model::SavedFile,
     ) -> Result<Option<crate::model::SavedFile>, Error> {
         let transaction = self.connection.begin().await?;
-        let previous = entity::google_drive_saved_files::Entity::find_by_id(id.as_ref())
-            .one(&transaction)
-            .await?
-            .map(TryInto::try_into)
-            .transpose()?;
         let timestamp = next_timestamp(&transaction).await?;
-        entity::google_drive_saved_files::Entity::insert(
-            entity::google_drive_saved_files::ActiveModel {
-                file_id: sea_orm::ActiveValue::Set(id.as_ref().to_owned()),
-                content_hash: sea_orm::ActiveValue::Set(file.content_hash.as_ref().to_owned()),
-                original_filename: sea_orm::ActiveValue::Set(file.original_filename.clone()),
-                original_size: sea_orm::ActiveValue::Set(
-                    i64::try_from(file.original_size)
-                        .map_err(|_| Error::InvalidData("file size"))?,
-                ),
-                timestamp_millis: sea_orm::ActiveValue::Set(timestamp.logical_millis),
-                timestamp_counter: sea_orm::ActiveValue::Set(timestamp.logical_counter),
-            },
-        )
-        .on_conflict(
-            sea_orm::sea_query::OnConflict::column(
-                entity::google_drive_saved_files::Column::FileId,
-            )
-            .update_columns([
-                entity::google_drive_saved_files::Column::ContentHash,
-                entity::google_drive_saved_files::Column::OriginalFilename,
-                entity::google_drive_saved_files::Column::OriginalSize,
-                entity::google_drive_saved_files::Column::TimestampMillis,
-                entity::google_drive_saved_files::Column::TimestampCounter,
-            ])
-            .to_owned(),
-        )
-        .exec(&transaction)
-        .await?;
+        let previous = google_drive::replace_saved_file(&transaction, timestamp, id, file).await?;
         transaction.commit().await?;
         Ok(previous)
+    }
+
+    pub async fn update_google_drive_folder(
+        &self,
+        folder: &crate::model::GoogleDriveId,
+        listing: ::google_drive::folder::Listing,
+    ) -> Result<(), Error> {
+        let transaction = self.connection.begin().await?;
+        google_drive::update_folder(&transaction, folder, listing).await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    pub async fn google_drive_folder(
+        &self,
+        folder: &crate::model::GoogleDriveId,
+    ) -> Result<crate::model::GoogleDriveFolderContents, Error> {
+        let transaction = self.connection.begin().await?;
+        google_drive::folder_contents(&transaction, folder).await
     }
 
     pub async fn references_content(
         &self,
         hash: &crate::model::ContentHash,
     ) -> Result<bool, Error> {
-        Ok(entity::lms_saved_files::Entity::find()
-            .filter(entity::lms_saved_files::Column::ContentHash.eq(hash.as_ref()))
-            .one(&self.connection)
-            .await?
-            .is_some()
-            || entity::google_drive_saved_files::Entity::find()
-                .filter(entity::google_drive_saved_files::Column::ContentHash.eq(hash.as_ref()))
-                .one(&self.connection)
-                .await?
-                .is_some())
+        Ok(ku_lms::references_content(&self.connection, hash).await?
+            || google_drive::references_content(&self.connection, hash).await?)
     }
 
     pub async fn replace_saved_file(
@@ -198,44 +165,9 @@ impl Store {
         file: &crate::model::SavedFile,
     ) -> Result<Option<crate::model::SavedFile>, Error> {
         let transaction = self.connection.begin().await?;
-        let previous = entity::lms_saved_files::Entity::find_by_id((
-            retrieval.material_id.as_ref().to_owned(),
-            resource.as_ref().to_owned(),
-        ))
-        .one(&transaction)
-        .await?
-        .map(TryInto::try_into)
-        .transpose()?;
         let timestamp = next_timestamp(&transaction).await?;
-        entity::lms_saved_files::Entity::insert(entity::lms_saved_files::ActiveModel {
-            lms_material_id: sea_orm::ActiveValue::Set(retrieval.material_id.as_ref().to_owned()),
-            lms_resource_id: sea_orm::ActiveValue::Set(resource.as_ref().to_owned()),
-            content_hash: sea_orm::ActiveValue::Set(file.content_hash.as_ref().to_owned()),
-            original_filename: sea_orm::ActiveValue::Set(file.original_filename.clone()),
-            original_size: sea_orm::ActiveValue::Set(
-                i64::try_from(file.original_size).map_err(|_| Error::InvalidData("file size"))?,
-            ),
-            resource_retrieval_id: sea_orm::ActiveValue::Set(retrieval.id),
-            timestamp_millis: sea_orm::ActiveValue::Set(timestamp.logical_millis),
-            timestamp_counter: sea_orm::ActiveValue::Set(timestamp.logical_counter),
-        })
-        .on_conflict(
-            sea_orm::sea_query::OnConflict::columns([
-                entity::lms_saved_files::Column::LmsMaterialId,
-                entity::lms_saved_files::Column::LmsResourceId,
-            ])
-            .update_columns([
-                entity::lms_saved_files::Column::ContentHash,
-                entity::lms_saved_files::Column::OriginalFilename,
-                entity::lms_saved_files::Column::OriginalSize,
-                entity::lms_saved_files::Column::ResourceRetrievalId,
-                entity::lms_saved_files::Column::TimestampMillis,
-                entity::lms_saved_files::Column::TimestampCounter,
-            ])
-            .to_owned(),
-        )
-        .exec(&transaction)
-        .await?;
+        let previous =
+            ku_lms::replace_saved_file(&transaction, timestamp, retrieval, resource, file).await?;
         transaction.commit().await?;
         Ok(previous)
     }
