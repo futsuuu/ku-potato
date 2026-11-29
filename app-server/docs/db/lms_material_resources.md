@@ -42,6 +42,12 @@ CREATE TABLE lms_material_resources (
 | description | TEXT |  | true |  |  | 資料の説明。取得できない場合はNULL |
 | url | TEXT |  | true |  |  | LMSから取得した資料のURL |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

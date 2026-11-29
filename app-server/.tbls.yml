@@ -2,3 +2,14 @@ name: ku-potato
 docPath: app-server/docs/db
 er:
   format: mermaid
+viewpoints:
+  - id: lms
+    name: KU-LMS
+    desc: KU-LMS archive tables
+    tables:
+      - "lms_*"
+  - id: google-drive
+    name: Google Drive
+    desc: Google Drive archive tables
+    tables:
+      - "google_drive_*"

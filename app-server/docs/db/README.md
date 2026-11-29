@@ -1,5 +1,12 @@
 # ku-potato
 
+## Viewpoints
+
+| Name | Description |
+| ---- | ----------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+| [Google Drive](viewpoint-google-drive.md) | Google Drive archive tables |
+
 ## Tables
 
 | Name | Columns | Comment | Type |

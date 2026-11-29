@@ -33,6 +33,12 @@ CREATE TABLE google_drive_folder_entries (
 | name | TEXT |  | false |  |  | 最後に観測した表示名。同名の別項目も許可する |
 | url | TEXT |  | false |  |  | resourcekeyを保持した、最後に観測した項目URL |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [Google Drive](viewpoint-google-drive.md) | Google Drive archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |
