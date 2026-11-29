@@ -31,6 +31,12 @@ CREATE TABLE lms_course_material_folders (
 | class_date | TEXT |  | true |  |  | 授業日（YYYY-MM-DD）。未掲載の場合はNULL |
 | description_html | TEXT |  | true |  |  | フォルダーの説明HTML。取得できない場合はNULL |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

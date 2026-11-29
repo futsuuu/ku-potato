@@ -30,6 +30,12 @@ CREATE TABLE lms_course_material_retrievals (
 | timestamp_counter | INTEGER |  | false |  |  | 論理タイムスタンプの同一ミリ秒内の連番。同値の場合は取得IDで順序を決める |
 | lms_course_id | TEXT |  | false |  |  | 取得対象のLMS講義ID |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

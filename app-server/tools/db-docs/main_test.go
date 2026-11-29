@@ -44,6 +44,9 @@ func TestDocumentationMatchesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := c.ModifySchema(document); err != nil {
+		t.Fatal(err)
+	}
 	for _, table := range document.Tables {
 		if strings.TrimSpace(table.Comment) == "" {
 			t.Errorf("missing description for table %s", table.Name)
@@ -64,8 +67,8 @@ func TestDocumentationMatchesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(generated) != len(document.Tables)+1 {
-		t.Fatalf("generated %d files for %d tables", len(generated), len(document.Tables))
+	if len(generated) != len(document.Tables)+len(document.Viewpoints)+1 {
+		t.Fatalf("generated %d files for %d tables and %d viewpoints", len(generated), len(document.Tables), len(document.Viewpoints))
 	}
 	committed, err := os.ReadDir(c.DocPath)
 	if err != nil {

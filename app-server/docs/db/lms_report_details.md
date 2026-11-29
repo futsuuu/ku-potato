@@ -48,6 +48,12 @@ CREATE TABLE lms_report_details (
 | file_answer_allowed | BOOLEAN |  | true |  |  | ファイル回答を許可するか（0＝不可、1＝可、NULL＝不明） |
 | max_total_file_bytes | INTEGER |  | true |  |  | 提出ファイルの合計サイズ上限（バイト）。不明の場合はNULL |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

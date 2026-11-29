@@ -32,6 +32,12 @@ CREATE TABLE google_drive_saved_files (
 | timestamp_millis | INTEGER |  | false |  |  | 最後に保存が成功した際の論理タイムスタンプのミリ秒部分 |
 | timestamp_counter | INTEGER |  | false |  |  | 論理タイムスタンプの同一ミリ秒内の連番 |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [Google Drive](viewpoint-google-drive.md) | Google Drive archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

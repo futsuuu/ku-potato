@@ -45,6 +45,12 @@ CREATE TABLE lms_courses (
 | weekday | INTEGER |  | true |  |  | 曜日（1＝月曜〜7＝日曜）。scheduled以外はNULL |
 | period | INTEGER |  | true |  |  | 時限（1始まり）。scheduled以外はNULL |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

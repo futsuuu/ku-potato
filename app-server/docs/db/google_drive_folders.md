@@ -26,6 +26,12 @@ CREATE TABLE google_drive_folders (
 | retrieval_id | TEXT |  | false |  |  | 最後に成功した一覧取得を識別するID（UUID）。取得履歴への参照ではない |
 | retrieved_at | INTEGER |  | false |  |  | 最後に取得が成功した時刻（Unixミリ秒） |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [Google Drive](viewpoint-google-drive.md) | Google Drive archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

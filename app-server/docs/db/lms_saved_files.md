@@ -39,6 +39,12 @@ CREATE TABLE lms_saved_files (
 | timestamp_millis | INTEGER |  | false |  |  | 保存ファイル情報の更新時の論理タイムスタンプのミリ秒部分。取得履歴とは独立 |
 | timestamp_counter | INTEGER |  | false |  |  | 論理タイムスタンプの同一ミリ秒内の連番 |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |

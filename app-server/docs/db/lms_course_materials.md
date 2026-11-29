@@ -55,6 +55,12 @@ CREATE TABLE lms_course_materials (
 | publication_deadline_at | INTEGER |  | true |  |  | 公開期限（Unixミリ秒）。区分がatの場合のみ値を持つ |
 | resource_availability | TEXT |  | true |  |  | LMSに表示された資料の公開・利用状態 |
 
+## Viewpoints
+
+| Name | Definition |
+| ---- | ---------- |
+| [KU-LMS](viewpoint-lms.md) | KU-LMS archive tables |
+
 ## Constraints
 
 | Name | Type | Definition |
