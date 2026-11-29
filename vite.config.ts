@@ -30,7 +30,6 @@ export default defineConfig({
       "browser-worker:browser:test": "go test ./browser-worker/browser/tests -count=1 -v",
       "browser-worker:build":
         "go build -o ./desktop/build/bin/ ./browser-worker/cmd/ku-potato-browser-worker",
-      "browser-worker:proto:generate": "go run ./tools/proto-codegen",
       build: {
         command: "WAILS_EXP_USE_WAKE=1 go tool wails3 build",
         cache: false,
@@ -47,6 +46,7 @@ export default defineConfig({
           "app-server:db:check",
           "check:go",
           "check:js",
+          "check:proto",
           "check:rust",
           "format:go:check",
           "format:js:check",
@@ -62,6 +62,7 @@ export default defineConfig({
         command: "vp check --no-fmt",
         dependsOn: ["desktop:frontend:api:generate"],
       },
+      "check:proto": "buf lint",
       "check:rust": "cargo clippy --locked --workspace --all-targets -- -D warnings",
       "desktop:bindings:generate": {
         command: "go tool wails3 generate bindings -clean -ts -d frontend/bindings .",
@@ -124,17 +125,19 @@ export default defineConfig({
       },
       "format:js:check": "vp fmt --check",
       "format:proto": {
-        command:
-          "clang-format -i browser-worker/protocol/worker.proto user-browser/protocol/user_browser.proto",
+        command: "buf format --write",
         cache: false,
       },
-      "format:proto:check":
-        "clang-format --dry-run --Werror browser-worker/protocol/worker.proto user-browser/protocol/user_browser.proto",
+      "format:proto:check": "buf format --diff --exit-code",
       "format:rust": {
         command: "cargo fmt --all",
         cache: false,
       },
       "format:rust:check": "cargo fmt --all --check",
+      "proto:generate": {
+        command: "buf generate",
+        cache: false,
+      },
       "telemetry-view": {
         command: "go run ./tools/telemetry-view",
         cache: false,
@@ -152,7 +155,6 @@ export default defineConfig({
       "user-browser:browser:test": "go test ./user-browser/browser/... -count=1 -v",
       "user-browser:build":
         "go build -o ./desktop/build/bin/ ./user-browser/cmd/ku-potato-user-browser",
-      "user-browser:proto:generate": "go run ./tools/proto-codegen",
     },
   },
   lint: {

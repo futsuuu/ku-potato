@@ -2,20 +2,28 @@ syntax = "proto3";
 
 package kupotato.userbrowser.v1;
 
-import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/futsuuu/ku-potato/user-browser/protocol;userproto";
 
-service UserBrowser {
-  rpc Login(LoginRequest) returns (google.protobuf.Empty);
-  rpc Status(ProviderRequest) returns (AuthenticationStatus);
-  rpc RegisterWebAuthn(InteractiveRequest) returns (google.protobuf.Empty);
-  rpc WebAuthnRegistrationStatus(google.protobuf.Empty) returns (RegistrationStatus);
-  rpc DeleteWebAuthn(google.protobuf.Empty) returns (google.protobuf.Empty);
-  // Snapshots are short-lived session data, never persisted by the client.
-  rpc SSOCookies(SSOCookiesRequest) returns (Cookies);
-  rpc GoogleCookies(google.protobuf.Empty) returns (Cookies);
+service UserBrowserService {
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc Status(StatusRequest) returns (StatusResponse);
+  rpc RegisterWebAuthn(RegisterWebAuthnRequest) returns (RegisterWebAuthnResponse);
+  rpc WebAuthnRegistrationStatus(WebAuthnRegistrationStatusRequest) returns (WebAuthnRegistrationStatusResponse);
+  rpc DeleteWebAuthn(DeleteWebAuthnRequest) returns (DeleteWebAuthnResponse);
+  rpc SSOCookies(SSOCookiesRequest) returns (SSOCookiesResponse);
+  rpc GoogleCookies(GoogleCookiesRequest) returns (GoogleCookiesResponse);
+}
+
+message LoginResponse {}
+message RegisterWebAuthnResponse {}
+message WebAuthnRegistrationStatusRequest {}
+message DeleteWebAuthnRequest {}
+message DeleteWebAuthnResponse {}
+message GoogleCookiesRequest {}
+message GoogleCookiesResponse {
+  repeated Cookie cookies = 1;
 }
 
 enum Provider {
@@ -27,16 +35,16 @@ message LoginRequest {
   Provider provider = 1;
   bool interactive = 2;
 }
-message ProviderRequest {
+message StatusRequest {
   Provider provider = 1;
 }
-message InteractiveRequest {
+message RegisterWebAuthnRequest {
   bool interactive = 1;
 }
-message AuthenticationStatus {
+message StatusResponse {
   bool authenticated = 1;
 }
-message RegistrationStatus {
+message WebAuthnRegistrationStatusResponse {
   bool registered = 1;
 }
 message SSOCookiesRequest {
@@ -79,7 +87,7 @@ message Cookie {
   int64 source_port = 11;
   PartitionKey partition_key = 12;
 }
-message Cookies {
+message SSOCookiesResponse {
   repeated Cookie cookies = 1;
 }
 

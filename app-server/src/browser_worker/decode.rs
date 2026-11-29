@@ -165,7 +165,7 @@ fn course(
 }
 
 pub fn course_listing(
-    value: super::protocol::CourseListing,
+    value: super::protocol::CoursesResponse,
 ) -> Result<crate::model::CourseListing, super::Error> {
     let year = value.academic_year.try_into().map_err(|_| {
         super::Error::invalid_response(
@@ -417,7 +417,7 @@ pub fn snapshot(value: super::protocol::Snapshot) -> Result<crate::model::Snapsh
     let courses = if value.academic_year == 0 && value.courses.is_empty() {
         None
     } else {
-        Some(course_listing(super::protocol::CourseListing {
+        Some(course_listing(super::protocol::CoursesResponse {
             academic_year: value.academic_year,
             courses: value.courses,
         })?)

@@ -31,11 +31,11 @@ type fakeSource struct {
 	result *browser.DownloadResult
 }
 
-func (s *fakeSource) Courses(context.Context) (*workerproto.CourseListing, error) {
+func (s *fakeSource) Courses(context.Context) (*workerproto.CoursesResponse, error) {
 	s.mu.Lock()
 	s.calls++
 	s.mu.Unlock()
-	return &workerproto.CourseListing{
+	return &workerproto.CoursesResponse{
 		AcademicYear: 2026,
 		Courses: []*workerproto.Course{
 			{
@@ -147,7 +147,7 @@ func TestBrowserFailurePreservesTargets(t *testing.T) {
 }
 
 func TestGRPCContractsAndTransfer(t *testing.T) {
-	if got := workerproto.BrowserWorker_ServiceDesc.ServiceName; got != "kupotato.browserworker.v1.BrowserWorker" {
+	if got := workerproto.BrowserWorkerService_ServiceDesc.ServiceName; got != "kupotato.browserworker.v1.BrowserWorkerService" {
 		t.Fatalf("unexpected service name: %s", got)
 	}
 	ctx := t.Context()
@@ -163,7 +163,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	}
 	listener := bufconn.Listen(1 << 20)
 	server := grpc.NewServer()
-	workerproto.RegisterBrowserWorkerServer(server, worker)
+	workerproto.RegisterBrowserWorkerServiceServer(server, worker)
 	go func() { _ = server.Serve(listener) }()
 	defer server.Stop()
 	conn, err := grpc.NewClient(
@@ -177,8 +177,8 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	client := workerproto.NewBrowserWorkerClient(conn)
-	listing, err := client.Courses(ctx, &emptypb.Empty{})
+	client := workerproto.NewBrowserWorkerServiceClient(conn)
+	listing, err := client.Courses(ctx, &workerproto.CoursesRequest{})
 	if err != nil || listing.AcademicYear != 2026 || len(listing.Courses) != 1 {
 		t.Fatalf("course listing: %v %v", listing, err)
 	}
@@ -186,8 +186,14 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		ctx,
 		&workerproto.MaterialsRequest{CourseId: &workerproto.CourseId{Value: "KOG1"}},
 	)
-	if err != nil || snapshot.GetResourceList() == nil {
+	if err != nil || snapshot.GetSnapshot().GetResourceList() == nil {
 		t.Fatalf("empty fetched resource list lost: %v %v", snapshot, err)
+	}
+	resources, err := client.Resources(ctx, &workerproto.ResourcesRequest{
+		MaterialId: &workerproto.MaterialId{Value: "SRY1"},
+	})
+	if err != nil || !proto.Equal(resources.GetSnapshot(), snapshot.GetSnapshot()) {
+		t.Fatalf("resource snapshot lost: %v %v", resources, err)
 	}
 	stream, err := client.Download(
 		ctx,
@@ -286,7 +292,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	}
 	if _, err := client.SetSSOCookies(
 		ctx,
-		&workerproto.SSOCookies{
+		&workerproto.SetSSOCookiesRequest{
 			Cookies: []*workerproto.Cookie{{Name: "bad", Domain: "evil.example"}},
 		},
 	); status.Code(err) != codes.InvalidArgument {
@@ -294,7 +300,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	}
 	if _, err := client.SetSSOCookies(
 		ctx,
-		&workerproto.SSOCookies{
+		&workerproto.SetSSOCookiesRequest{
 			Cookies: []*workerproto.Cookie{
 				{
 					Name:     "sso",
@@ -315,7 +321,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	expires := timestamppb.New(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC))
 	_, err = client.SetSSOCookies(
 		ctx,
-		&workerproto.SSOCookies{
+		&workerproto.SetSSOCookiesRequest{
 			Cookies: []*workerproto.Cookie{
 				{
 					Name:         "sso",

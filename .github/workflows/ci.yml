@@ -197,7 +197,7 @@ jobs:
       - name: Install code generation dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-format libgtk-4-dev libwebkitgtk-6.0-dev pkg-config protobuf-compiler libprotobuf-dev
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev pkg-config protobuf-compiler libprotobuf-dev
       - name: Install Rust
         run: rustup show
       - uses: Swatinem/rust-cache@v2.9.3
@@ -205,11 +205,16 @@ jobs:
         run: |
           cargo install --locked sea-orm-cli --version 2.0.4 \
             --no-default-features --features codegen,sqlx-sqlite,runtime-tokio
+      - uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+      - run: vp run check:proto
+      - run: vp run format:proto:check
+      - run: vp run proto:generate
       - run: vp run app-server:db:check
       - run: vp run desktop:bindings:generate
       - run: vp run app-server:api:generate
       - name: Check generated sources
         run: |
-          git add --intent-to-add -- app-server/openapi.json desktop/frontend/bindings
-          git diff --exit-code HEAD -- app-server/openapi.json desktop/frontend/bindings
-      - run: vp run format:proto:check
+          git add --intent-to-add -- app-server/openapi.json browser-worker/protocol user-browser/protocol desktop/frontend/bindings
+          git diff --exit-code HEAD -- app-server/openapi.json browser-worker/protocol user-browser/protocol desktop/frontend/bindings

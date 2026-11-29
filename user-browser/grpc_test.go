@@ -19,7 +19,6 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -61,11 +60,11 @@ func (f *fakeAuth) Cookies(ctx context.Context) ([]*network.CookieParam, error) 
 	return f.SSOCookies(ctx)
 }
 
-func newTestClient(t *testing.T, kogakuinSSO, google *fakeAuth) userproto.UserBrowserClient {
+func newTestClient(t *testing.T, kogakuinSSO, google *fakeAuth) userproto.UserBrowserServiceClient {
 	t.Helper()
 	listener := bufconn.Listen(1 << 20)
 	server := grpc.NewServer()
-	userproto.RegisterUserBrowserServer(server, NewServer(kogakuinSSO, google))
+	userproto.RegisterUserBrowserServiceServer(server, NewServer(kogakuinSSO, google))
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 	conn, err := grpc.NewClient(
@@ -79,7 +78,7 @@ func newTestClient(t *testing.T, kogakuinSSO, google *fakeAuth) userproto.UserBr
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	return userproto.NewUserBrowserClient(conn)
+	return userproto.NewUserBrowserServiceClient(conn)
 }
 
 func TestAuthenticationRPCs(t *testing.T) {
@@ -99,7 +98,7 @@ func TestAuthenticationRPCs(t *testing.T) {
 			google.interactive != (provider == userproto.Provider_PROVIDER_GOOGLE) {
 			t.Fatal("login used the wrong authentication provider", provider)
 		}
-		result, err := client.Status(ctx, &userproto.ProviderRequest{Provider: provider})
+		result, err := client.Status(ctx, &userproto.StatusRequest{Provider: provider})
 		if err != nil || !result.GetAuthenticated() {
 			t.Fatal(result, err)
 		}
@@ -112,18 +111,24 @@ func TestAuthenticationRPCs(t *testing.T) {
 	}
 	if _, err := client.RegisterWebAuthn(
 		ctx,
-		&userproto.InteractiveRequest{Interactive: true},
+		&userproto.RegisterWebAuthnRequest{Interactive: true},
 	); err != nil {
 		t.Fatal(err)
 	}
-	result, err := client.WebAuthnRegistrationStatus(ctx, &emptypb.Empty{})
+	result, err := client.WebAuthnRegistrationStatus(
+		ctx,
+		&userproto.WebAuthnRegistrationStatusRequest{},
+	)
 	if err != nil || !result.GetRegistered() {
 		t.Fatal(result, err)
 	}
-	if _, err := client.DeleteWebAuthn(ctx, &emptypb.Empty{}); err != nil {
+	if _, err := client.DeleteWebAuthn(ctx, &userproto.DeleteWebAuthnRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	result, err = client.WebAuthnRegistrationStatus(ctx, &emptypb.Empty{})
+	result, err = client.WebAuthnRegistrationStatus(
+		ctx,
+		&userproto.WebAuthnRegistrationStatusRequest{},
+	)
 	if err != nil || result.GetRegistered() {
 		t.Fatal(result, err)
 	}
@@ -191,9 +196,10 @@ func TestCookieRPCsPreserveAttributesAndRenewal(t *testing.T) {
 		!kogakuinSSO.renewed {
 		t.Fatal(err)
 	}
-	result, err = client.GoogleCookies(ctx, &emptypb.Empty{})
-	if err != nil || len(result.GetCookies()) != 1 {
-		t.Fatal(result, err)
+	googleResult, err := client.GoogleCookies(ctx, &userproto.GoogleCookiesRequest{})
+	if err != nil || len(googleResult.GetCookies()) != 1 ||
+		!proto.Equal(googleResult.GetCookies()[0], want) {
+		t.Fatal(googleResult, err)
 	}
 }
 
@@ -223,7 +229,10 @@ func TestCancellationAndTimeoutSurviveAuthenticationRPCs(t *testing.T) {
 					t.Fatal("login lost its context status or exposed diagnostics", err)
 				}
 			}
-			_, err := client.RegisterWebAuthn(ctx, &userproto.InteractiveRequest{Interactive: true})
+			_, err := client.RegisterWebAuthn(
+				ctx,
+				&userproto.RegisterWebAuthnRequest{Interactive: true},
+			)
 			if status.Code(err) != test.code || strings.Contains(err.Error(), "private") {
 				t.Fatal("registration lost its context status or exposed diagnostics", err)
 			}
@@ -263,7 +272,7 @@ func TestFailuresAreStructuredAndPrivateDiagnosticsAreRedacted(t *testing.T) {
 		&fakeAuth{err: chromedp.Fail("conflict", "already registered")},
 		&fakeAuth{},
 	)
-	_, err := client.RegisterWebAuthn(context.Background(), &userproto.InteractiveRequest{})
+	_, err := client.RegisterWebAuthn(context.Background(), &userproto.RegisterWebAuthnRequest{})
 	if status.Code(err) != codes.FailedPrecondition || len(status.Convert(err).Details()) != 1 {
 		t.Fatal(err)
 	}

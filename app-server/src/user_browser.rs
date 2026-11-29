@@ -71,7 +71,7 @@ fn providers_map_to_distinct_protocol_values() {
 
 #[derive(Clone)]
 pub struct Client {
-    inner: protocol::user_browser_client::UserBrowserClient<
+    inner: protocol::user_browser_service_client::UserBrowserServiceClient<
         tonic::service::interceptor::InterceptedService<
             tonic::transport::Channel,
             crate::rpc::Token,
@@ -82,10 +82,11 @@ pub struct Client {
 impl Client {
     pub fn new(connection: crate::rpc::Connection) -> Self {
         Self {
-            inner: protocol::user_browser_client::UserBrowserClient::with_interceptor(
-                connection.channel,
-                connection.token,
-            ),
+            inner:
+                protocol::user_browser_service_client::UserBrowserServiceClient::with_interceptor(
+                    connection.channel,
+                    connection.token,
+                ),
         }
     }
 
@@ -126,7 +127,7 @@ impl Client {
         let response = self
             .inner
             .clone()
-            .status(protocol::ProviderRequest {
+            .status(protocol::StatusRequest {
                 provider: provider.wire(),
             })
             .await
@@ -144,7 +145,7 @@ impl Client {
         Ok(self
             .inner
             .clone()
-            .web_authn_registration_status(())
+            .web_authn_registration_status(protocol::WebAuthnRegistrationStatusRequest {})
             .await
             .map_err(|status| map_status(status, Provider::KogakuinSso))?
             .into_inner()
@@ -155,7 +156,7 @@ impl Client {
     pub async fn register_web_authn_credential(&self, interactive: bool) -> Result<(), Error> {
         self.inner
             .clone()
-            .register_web_authn(protocol::InteractiveRequest { interactive })
+            .register_web_authn(protocol::RegisterWebAuthnRequest { interactive })
             .await
             .map_err(|status| map_status(status, Provider::KogakuinSso))?;
         Ok(())
@@ -165,7 +166,7 @@ impl Client {
     pub async fn delete_web_authn_credential(&self) -> Result<(), Error> {
         self.inner
             .clone()
-            .delete_web_authn(())
+            .delete_web_authn(protocol::DeleteWebAuthnRequest {})
             .await
             .map_err(|status| map_status(status, Provider::KogakuinSso))?;
         Ok(())
@@ -176,7 +177,7 @@ impl Client {
         cookies::create_cookie_store(
             self.inner
                 .clone()
-                .google_cookies(())
+                .google_cookies(protocol::GoogleCookiesRequest {})
                 .await
                 .map_err(|status| map_status(status, Provider::Google))?
                 .into_inner()
