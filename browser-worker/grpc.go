@@ -16,7 +16,6 @@ import (
 	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 var (
@@ -25,14 +24,14 @@ var (
 )
 
 type source interface {
-	Courses(context.Context) (*workerproto.CourseListing, error)
+	Courses(context.Context) (*workerproto.CoursesResponse, error)
 	Materials(context.Context, string) (*workerproto.Snapshot, error)
 	Resources(context.Context, string, string) (*workerproto.Snapshot, error)
 	Download(context.Context, string, string, string) (chromedp.DownloadResult, error)
 }
 
 type Server struct {
-	workerproto.UnimplementedBrowserWorkerServer
+	workerproto.UnimplementedBrowserWorkerServiceServer
 	browser   source
 	scheduler *Scheduler
 	mu        sync.Mutex
@@ -68,8 +67,8 @@ func (s *Server) RenewSSOCookies(ctx context.Context) ([]*network.CookieParam, e
 
 func (s *Server) SetSSOCookies(
 	ctx context.Context,
-	request *workerproto.SSOCookies,
-) (*emptypb.Empty, error) {
+	request *workerproto.SetSSOCookiesRequest,
+) (*workerproto.SetSSOCookiesResponse, error) {
 	params := make([]*network.CookieParam, 0, len(request.GetCookies()))
 	for _, cookie := range request.GetCookies() {
 		host := strings.TrimPrefix(cookie.GetDomain(), ".")
@@ -137,7 +136,7 @@ func (s *Server) SetSSOCookies(
 	s.mu.Lock()
 	s.cookies = params
 	s.mu.Unlock()
-	return &emptypb.Empty{}, nil
+	return &workerproto.SetSSOCookiesResponse{}, nil
 }
 
 func browserError(err error) error {
@@ -191,8 +190,8 @@ func resourceIDValue(value *workerproto.ResourceId) (string, error) {
 
 func (s *Server) Courses(
 	ctx context.Context,
-	_ *emptypb.Empty,
-) (*workerproto.CourseListing, error) {
+	_ *workerproto.CoursesRequest,
+) (*workerproto.CoursesResponse, error) {
 	result, err := s.scheduler.Run(
 		ctx,
 		"courses",
@@ -201,7 +200,7 @@ func (s *Server) Courses(
 	if err != nil {
 		return nil, browserError(err)
 	}
-	listing, ok := result.(*workerproto.CourseListing)
+	listing, ok := result.(*workerproto.CoursesResponse)
 	if !ok || listing == nil {
 		return nil, status.Error(codes.Internal, "invalid browser listing")
 	}
@@ -211,7 +210,7 @@ func (s *Server) Courses(
 func (s *Server) Materials(
 	ctx context.Context,
 	req *workerproto.MaterialsRequest,
-) (*workerproto.Snapshot, error) {
+) (*workerproto.MaterialsResponse, error) {
 	id, err := requestCourseID(req.GetCourseId(), false)
 	if err != nil {
 		return nil, err
@@ -228,13 +227,13 @@ func (s *Server) Materials(
 	if !ok || snapshot == nil {
 		return nil, status.Error(codes.Internal, "invalid browser snapshot")
 	}
-	return snapshot, nil
+	return &workerproto.MaterialsResponse{Snapshot: snapshot}, nil
 }
 
 func (s *Server) Resources(
 	ctx context.Context,
 	req *workerproto.ResourcesRequest,
-) (*workerproto.Snapshot, error) {
+) (*workerproto.ResourcesResponse, error) {
 	material, err := materialIDValue(req.GetMaterialId())
 	if err != nil {
 		return nil, err
@@ -257,12 +256,12 @@ func (s *Server) Resources(
 	if !ok || snapshot == nil {
 		return nil, status.Error(codes.Internal, "invalid browser snapshot")
 	}
-	return snapshot, nil
+	return &workerproto.ResourcesResponse{Snapshot: snapshot}, nil
 }
 
 func (s *Server) Download(
 	req *workerproto.DownloadRequest,
-	stream workerproto.BrowserWorker_DownloadServer,
+	stream workerproto.BrowserWorkerService_DownloadServer,
 ) error {
 	material, err := materialIDValue(req.GetMaterialId())
 	if err != nil {
@@ -322,7 +321,7 @@ func (s *Server) Download(
 		return status.Error(codes.Internal, "invalid browser download")
 	}
 	if err := stream.Send(
-		&workerproto.DownloadPart{Part: &workerproto.DownloadPart_Header{Header: header}},
+		&workerproto.DownloadResponse{Part: &workerproto.DownloadResponse_Header{Header: header}},
 	); err != nil {
 		return err
 	}
@@ -339,8 +338,8 @@ func (s *Server) Download(
 		size, err := file.Read(buffer)
 		if size > 0 {
 			if sendErr := stream.Send(
-				&workerproto.DownloadPart{
-					Part: &workerproto.DownloadPart_Chunk{Chunk: buffer[:size]},
+				&workerproto.DownloadResponse{
+					Part: &workerproto.DownloadResponse_Chunk{Chunk: buffer[:size]},
 				},
 			); sendErr != nil {
 				return sendErr

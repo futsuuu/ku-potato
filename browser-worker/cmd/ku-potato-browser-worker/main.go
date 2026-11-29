@@ -138,7 +138,7 @@ func run() (err error) {
 			},
 		),
 	)
-	workerproto.RegisterBrowserWorkerServer(server, worker)
+	workerproto.RegisterBrowserWorkerServiceServer(server, worker)
 	if _, err := fmt.Fprintln(os.Stdout, listener.Addr().String()); err != nil {
 		return err
 	}

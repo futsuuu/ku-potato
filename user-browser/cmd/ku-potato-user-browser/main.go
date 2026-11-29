@@ -102,7 +102,7 @@ func run() (err error) {
 			},
 		),
 	)
-	userproto.RegisterUserBrowserServer(server, userbrowser.NewServer(
+	userproto.RegisterUserBrowserServiceServer(server, userbrowser.NewServer(
 		chromedp.NewKogakuinSSO(browser), chromedp.NewGoogle(browser),
 	))
 	if _, err := fmt.Fprintln(os.Stdout, listener.Addr().String()); err != nil {

@@ -65,8 +65,8 @@ func encodeCookie(cookie *network.CookieParam) (*userproto.Cookie, error) {
 	return part, nil
 }
 
-func encodeCookies(cookies []*network.CookieParam) (*userproto.Cookies, error) {
-	result := &userproto.Cookies{}
+func encodeCookies(cookies []*network.CookieParam) ([]*userproto.Cookie, error) {
+	var result []*userproto.Cookie
 	for _, cookie := range cookies {
 		if cookie == nil {
 			continue
@@ -75,7 +75,7 @@ func encodeCookies(cookies []*network.CookieParam) (*userproto.Cookies, error) {
 		if err != nil {
 			return nil, browserError(err)
 		}
-		result.Cookies = append(result.Cookies, part)
+		result = append(result, part)
 	}
 	return result, nil
 }

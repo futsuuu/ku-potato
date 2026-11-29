@@ -1,0 +1,7 @@
+version: v2
+modules:
+  - path: browser-worker/protocol
+  - path: user-browser/protocol
+lint:
+  use:
+    - STANDARD

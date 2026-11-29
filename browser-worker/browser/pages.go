@@ -32,7 +32,7 @@ var (
 	unknownHandler = regexp.MustCompile(`['"](SRS\d+)['"]`)
 )
 
-func (b *Browser) readCourses(ctx context.Context) (*workerproto.CourseListing, error) {
+func (b *Browser) readCourses(ctx context.Context) (*workerproto.CoursesResponse, error) {
 	if err := poll(ctx, b.homeExpression()); err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func (b *Browser) readCourses(ctx context.Context) (*workerproto.CourseListing, 
 	if err := cd.Run(ctx, cd.Evaluate(coursesJS, &entries)); err != nil {
 		return nil, err
 	}
-	listing := &workerproto.CourseListing{
+	listing := &workerproto.CoursesResponse{
 		AcademicYear: int32(year),
 		Courses:      []*workerproto.Course{},
 	}
@@ -465,7 +465,7 @@ func (b *Browser) materialSnapshot(
 	}
 }
 
-func (b *Browser) Courses(ctx context.Context) (courses *workerproto.CourseListing, err error) {
+func (b *Browser) Courses(ctx context.Context) (courses *workerproto.CoursesResponse, err error) {
 	err = b.withPage(ctx, func(tab context.Context) error {
 		var e error
 		courses, e = b.readCourses(tab)

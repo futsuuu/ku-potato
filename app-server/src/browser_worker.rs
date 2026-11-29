@@ -64,7 +64,7 @@ impl From<crate::model::InvalidValue> for Error {
 
 #[derive(Clone)]
 pub struct Client {
-    inner: protocol::browser_worker_client::BrowserWorkerClient<
+    inner: protocol::browser_worker_service_client::BrowserWorkerServiceClient<
         tonic::service::interceptor::InterceptedService<
             tonic::transport::Channel,
             crate::rpc::Token,
@@ -85,7 +85,7 @@ pub enum DownloadOutcome {
 impl Client {
     pub fn new(connection: crate::rpc::Connection) -> Self {
         Self {
-            inner: protocol::browser_worker_client::BrowserWorkerClient::with_interceptor(
+            inner: protocol::browser_worker_service_client::BrowserWorkerServiceClient::with_interceptor(
                 connection.channel,
                 connection.token,
             ),
@@ -96,7 +96,7 @@ impl Client {
     pub async fn set_sso_cookies(&self, cookies: Vec<protocol::Cookie>) -> Result<(), Error> {
         self.inner
             .clone()
-            .set_sso_cookies(protocol::SsoCookies { cookies })
+            .set_sso_cookies(protocol::SetSsoCookiesRequest { cookies })
             .await
             .map_err(map_status)?;
         Ok(())
@@ -107,7 +107,7 @@ impl Client {
         let listing = self
             .inner
             .clone()
-            .courses(())
+            .courses(protocol::CoursesRequest {})
             .await
             .map_err(map_status)?
             .into_inner();
@@ -163,7 +163,9 @@ impl Client {
             .await
             .map_err(map_status)?
             .into_inner();
-        let snapshot = decode::snapshot(snapshot)?;
+        let snapshot = decode::snapshot(snapshot.snapshot.ok_or_else(|| {
+            Error::invalid_response("materials snapshot", serde_json::Value::Null)
+        })?)?;
         if snapshot
             .materials
             .as_ref()
@@ -201,7 +203,9 @@ impl Client {
             .await
             .map_err(map_status)?
             .into_inner();
-        let snapshot = decode::snapshot(snapshot)?;
+        let snapshot = decode::snapshot(snapshot.snapshot.ok_or_else(|| {
+            Error::invalid_response("resources snapshot", serde_json::Value::Null)
+        })?)?;
         if snapshot
             .contents
             .as_ref()
@@ -218,6 +222,31 @@ impl Client {
         }
         Ok(snapshot)
     }
+}
+
+#[tokio::test]
+async fn missing_snapshots_are_rejected() {
+    let fixture = crate::rpc::tests::Fixture::new().await;
+    assert!(matches!(
+        fixture
+            .browser_worker
+            .fetch_course_materials(&"missing-snapshot".to_owned().try_into().unwrap())
+            .await,
+        Err(Error::InvalidResponse {
+            field: "materials snapshot",
+            ..
+        })
+    ));
+    assert!(matches!(
+        fixture
+            .browser_worker
+            .fetch_material_contents(&"MAT0".to_owned().try_into().unwrap(), None)
+            .await,
+        Err(Error::InvalidResponse {
+            field: "resources snapshot",
+            ..
+        })
+    ));
 }
 
 #[tokio::test]
@@ -273,8 +302,8 @@ impl Client {
             .map_err(map_status)?
             .and_then(|part| part.part)
         {
-            Some(protocol::download_part::Part::Header(header)) => header,
-            Some(protocol::download_part::Part::Chunk(chunk)) => {
+            Some(protocol::download_response::Part::Header(header)) => header,
+            Some(protocol::download_response::Part::Chunk(chunk)) => {
                 return Err(Error::invalid_response(
                     "download header",
                     serde_json::json!({ "chunkSize": chunk.len() }),
@@ -334,7 +363,7 @@ impl Client {
     }
 
     async fn receive_file(
-        mut stream: tonic::Streaming<protocol::DownloadPart>,
+        mut stream: tonic::Streaming<protocol::DownloadResponse>,
         metadata: protocol::FileDownload,
         temporary: &std::path::Path,
     ) -> Result<crate::files::Source, Error> {
@@ -355,8 +384,8 @@ impl Client {
         let mut received = 0_u64;
         while let Some(part) = stream.message().await.map_err(map_status)? {
             let chunk = match part.part {
-                Some(protocol::download_part::Part::Chunk(chunk)) => chunk,
-                Some(protocol::download_part::Part::Header(_)) => {
+                Some(protocol::download_response::Part::Chunk(chunk)) => chunk,
+                Some(protocol::download_response::Part::Header(_)) => {
                     return Err(Error::invalid_response(
                         "download chunk",
                         serde_json::json!({ "part": "header" }),

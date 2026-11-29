@@ -9,7 +9,6 @@ import (
 	userproto "github.com/futsuuu/ku-potato/user-browser/protocol"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type authentication interface {
@@ -30,7 +29,7 @@ type googleAuthentication interface {
 }
 
 type Server struct {
-	userproto.UnimplementedUserBrowserServer
+	userproto.UnimplementedUserBrowserServiceServer
 	kogakuinSSO kogakuinSSOAuthentication
 	google      googleAuthentication
 }
@@ -87,51 +86,58 @@ func (s *Server) provider(provider userproto.Provider) (authentication, error) {
 func (s *Server) Login(
 	ctx context.Context,
 	request *userproto.LoginRequest,
-) (*emptypb.Empty, error) {
+) (*userproto.LoginResponse, error) {
 	auth, err := s.provider(request.GetProvider())
 	if err != nil {
 		return nil, err
 	}
-	return &emptypb.Empty{}, browserError(auth.Login(ctx, request.GetInteractive()))
+	return &userproto.LoginResponse{}, browserError(auth.Login(ctx, request.GetInteractive()))
 }
 
 func (s *Server) Status(
 	ctx context.Context,
-	request *userproto.ProviderRequest,
-) (*userproto.AuthenticationStatus, error) {
+	request *userproto.StatusRequest,
+) (*userproto.StatusResponse, error) {
 	auth, err := s.provider(request.GetProvider())
 	if err != nil {
 		return nil, err
 	}
 	ok, err := auth.Status(ctx)
-	return &userproto.AuthenticationStatus{Authenticated: ok}, browserError(err)
+	return &userproto.StatusResponse{Authenticated: ok}, browserError(err)
 }
 
 func (s *Server) RegisterWebAuthn(
 	ctx context.Context,
-	request *userproto.InteractiveRequest,
-) (*emptypb.Empty, error) {
-	return &emptypb.Empty{}, browserError(
+	request *userproto.RegisterWebAuthnRequest,
+) (*userproto.RegisterWebAuthnResponse, error) {
+	return &userproto.RegisterWebAuthnResponse{}, browserError(
 		s.kogakuinSSO.RegisterWebAuthn(ctx, request.GetInteractive()),
 	)
 }
 
 func (s *Server) WebAuthnRegistrationStatus(
 	ctx context.Context,
-	_ *emptypb.Empty,
-) (*userproto.RegistrationStatus, error) {
+	_ *userproto.WebAuthnRegistrationStatusRequest,
+) (*userproto.WebAuthnRegistrationStatusResponse, error) {
 	result, err := s.kogakuinSSO.WebAuthnRegistrationStatus(ctx)
-	return &userproto.RegistrationStatus{Registered: result.Registered}, browserError(err)
+	return &userproto.WebAuthnRegistrationStatusResponse{
+		Registered: result.Registered,
+	}, browserError(
+		err,
+	)
 }
 
-func (s *Server) DeleteWebAuthn(ctx context.Context, _ *emptypb.Empty) (*emptypb.Empty, error) {
-	return &emptypb.Empty{}, browserError(s.kogakuinSSO.DeleteWebAuthn(ctx))
+func (s *Server) DeleteWebAuthn(
+	ctx context.Context,
+	_ *userproto.DeleteWebAuthnRequest,
+) (*userproto.DeleteWebAuthnResponse, error) {
+	return &userproto.DeleteWebAuthnResponse{}, browserError(s.kogakuinSSO.DeleteWebAuthn(ctx))
 }
 
 func (s *Server) SSOCookies(
 	ctx context.Context,
 	request *userproto.SSOCookiesRequest,
-) (*userproto.Cookies, error) {
+) (*userproto.SSOCookiesResponse, error) {
 	var cookies []*network.CookieParam
 	var err error
 	if request.GetRenew() {
@@ -142,13 +148,18 @@ func (s *Server) SSOCookies(
 	if err != nil {
 		return nil, browserError(err)
 	}
-	return encodeCookies(cookies)
+	encoded, err := encodeCookies(cookies)
+	return &userproto.SSOCookiesResponse{Cookies: encoded}, err
 }
 
-func (s *Server) GoogleCookies(ctx context.Context, _ *emptypb.Empty) (*userproto.Cookies, error) {
+func (s *Server) GoogleCookies(
+	ctx context.Context,
+	_ *userproto.GoogleCookiesRequest,
+) (*userproto.GoogleCookiesResponse, error) {
 	cookies, err := s.google.Cookies(ctx)
 	if err != nil {
 		return nil, browserError(err)
 	}
-	return encodeCookies(cookies)
+	encoded, err := encodeCookies(cookies)
+	return &userproto.GoogleCookiesResponse{Cookies: encoded}, err
 }

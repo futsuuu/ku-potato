@@ -94,12 +94,12 @@ pub(crate) mod tests {
             let stop = tokio_util::sync::CancellationToken::new();
             let serving = tonic::transport::Server::builder()
                 .add_service(
-                    crate::browser_worker::protocol::browser_worker_server::BrowserWorkerServer::from_arc(
+                    crate::browser_worker::protocol::browser_worker_service_server::BrowserWorkerServiceServer::from_arc(
                         service.clone(),
                     ),
                 )
                 .add_service(
-                    crate::user_browser::protocol::user_browser_server::UserBrowserServer::from_arc(
+                    crate::user_browser::protocol::user_browser_service_server::UserBrowserServiceServer::from_arc(
                         service.clone(),
                     ),
                 )
@@ -152,8 +152,8 @@ pub(crate) mod tests {
         }
     }
 
-    pub(crate) fn listing() -> crate::browser_worker::protocol::CourseListing {
-        crate::browser_worker::protocol::CourseListing {
+    pub(crate) fn listing() -> crate::browser_worker::protocol::CoursesResponse {
+        crate::browser_worker::protocol::CoursesResponse {
             academic_year: 2026,
             courses: vec![crate::browser_worker::protocol::Course {
                 name: "Course".into(),
@@ -265,11 +265,13 @@ pub(crate) mod tests {
     }
 
     #[tonic::async_trait]
-    impl crate::browser_worker::protocol::browser_worker_server::BrowserWorker for Service {
+    impl crate::browser_worker::protocol::browser_worker_service_server::BrowserWorkerService
+        for Service
+    {
         async fn courses(
             &self,
-            request: tonic::Request<()>,
-        ) -> Result<tonic::Response<crate::browser_worker::protocol::CourseListing>, tonic::Status>
+            request: tonic::Request<crate::browser_worker::protocol::CoursesRequest>,
+        ) -> Result<tonic::Response<crate::browser_worker::protocol::CoursesResponse>, tonic::Status>
         {
             check(&request, "x-ku-potato-worker-token", "worker-secret")?;
             self.courses_calls
@@ -288,27 +290,43 @@ pub(crate) mod tests {
         async fn materials(
             &self,
             request: tonic::Request<crate::browser_worker::protocol::MaterialsRequest>,
-        ) -> Result<tonic::Response<crate::browser_worker::protocol::Snapshot>, tonic::Status>
-        {
+        ) -> Result<
+            tonic::Response<crate::browser_worker::protocol::MaterialsResponse>,
+            tonic::Status,
+        > {
             check(&request, "x-ku-potato-worker-token", "worker-secret")?;
+            if request.get_ref().course_id.as_ref().unwrap().value == "missing-snapshot" {
+                return Ok(tonic::Response::new(Default::default()));
+            }
             let mut value = snapshot();
             value.material_id = None;
             value.resource_list = None;
-            Ok(tonic::Response::new(value))
+            Ok(tonic::Response::new(
+                crate::browser_worker::protocol::MaterialsResponse {
+                    snapshot: Some(value),
+                },
+            ))
         }
 
         async fn resources(
             &self,
             request: tonic::Request<crate::browser_worker::protocol::ResourcesRequest>,
-        ) -> Result<tonic::Response<crate::browser_worker::protocol::Snapshot>, tonic::Status>
-        {
+        ) -> Result<
+            tonic::Response<crate::browser_worker::protocol::ResourcesResponse>,
+            tonic::Status,
+        > {
             check(&request, "x-ku-potato-worker-token", "worker-secret")?;
-            Ok(tonic::Response::new(snapshot()))
+            Ok(tonic::Response::new(
+                crate::browser_worker::protocol::ResourcesResponse {
+                    snapshot: (request.get_ref().material_id.as_ref().unwrap().value != "MAT0")
+                        .then(snapshot),
+                },
+            ))
         }
 
         type DownloadStream = tokio_stream::Iter<
             std::vec::IntoIter<
-                Result<crate::browser_worker::protocol::DownloadPart, tonic::Status>,
+                Result<crate::browser_worker::protocol::DownloadResponse, tonic::Status>,
             >,
         >;
 
@@ -322,8 +340,8 @@ pub(crate) mod tests {
                 .load(std::sync::atomic::Ordering::SeqCst)
             {
                 return Ok(tonic::Response::new(tokio_stream::iter(vec![Ok(
-                    crate::browser_worker::protocol::DownloadPart {
-                        part: Some(crate::browser_worker::protocol::download_part::Part::Header(
+                    crate::browser_worker::protocol::DownloadResponse {
+                        part: Some(crate::browser_worker::protocol::download_response::Part::Header(
                             crate::browser_worker::protocol::DownloadHeader {
                                 snapshot: Some(snapshot()),
                                 outcome: Some(
@@ -336,9 +354,9 @@ pub(crate) mod tests {
                     },
                 )])));
             }
-            let mut parts = vec![Ok(crate::browser_worker::protocol::DownloadPart {
+            let mut parts = vec![Ok(crate::browser_worker::protocol::DownloadResponse {
                 part: Some(
-                    crate::browser_worker::protocol::download_part::Part::Header(
+                    crate::browser_worker::protocol::download_response::Part::Header(
                         crate::browser_worker::protocol::DownloadHeader {
                             snapshot: Some(snapshot()),
                             outcome: Some(
@@ -354,10 +372,12 @@ pub(crate) mod tests {
                 ),
             })];
             if !self.truncated.load(std::sync::atomic::Ordering::SeqCst) {
-                parts.push(Ok(crate::browser_worker::protocol::DownloadPart {
-                    part: Some(crate::browser_worker::protocol::download_part::Part::Chunk(
-                        b"hello".to_vec(),
-                    )),
+                parts.push(Ok(crate::browser_worker::protocol::DownloadResponse {
+                    part: Some(
+                        crate::browser_worker::protocol::download_response::Part::Chunk(
+                            b"hello".to_vec(),
+                        ),
+                    ),
                 }));
             }
             Ok(tonic::Response::new(tokio_stream::iter(parts)))
@@ -365,8 +385,11 @@ pub(crate) mod tests {
 
         async fn set_sso_cookies(
             &self,
-            request: tonic::Request<crate::browser_worker::protocol::SsoCookies>,
-        ) -> Result<tonic::Response<()>, tonic::Status> {
+            request: tonic::Request<crate::browser_worker::protocol::SetSsoCookiesRequest>,
+        ) -> Result<
+            tonic::Response<crate::browser_worker::protocol::SetSsoCookiesResponse>,
+            tonic::Status,
+        > {
             check(&request, "x-ku-potato-worker-token", "worker-secret")?;
             let cookies = request.into_inner().cookies;
             let renewed = cookies.iter().any(|cookie| cookie.value == "renewed");
@@ -396,32 +419,35 @@ pub(crate) mod tests {
             );
             self.renewed
                 .store(renewed, std::sync::atomic::Ordering::SeqCst);
-            Ok(tonic::Response::new(()))
+            Ok(tonic::Response::new(
+                crate::browser_worker::protocol::SetSsoCookiesResponse {},
+            ))
         }
     }
 
     #[tonic::async_trait]
-    impl crate::user_browser::protocol::user_browser_server::UserBrowser for Service {
+    impl crate::user_browser::protocol::user_browser_service_server::UserBrowserService for Service {
         async fn login(
             &self,
             request: tonic::Request<crate::user_browser::protocol::LoginRequest>,
-        ) -> Result<tonic::Response<()>, tonic::Status> {
+        ) -> Result<tonic::Response<crate::user_browser::protocol::LoginResponse>, tonic::Status>
+        {
             check(&request, "x-ku-potato-user-browser-token", "user-secret")?;
             if let Some(error) = self.authentication_error.lock().unwrap().clone() {
                 return Err(error);
             }
-            Ok(tonic::Response::new(()))
+            Ok(tonic::Response::new(
+                crate::user_browser::protocol::LoginResponse {},
+            ))
         }
 
         async fn status(
             &self,
-            _: tonic::Request<crate::user_browser::protocol::ProviderRequest>,
-        ) -> Result<
-            tonic::Response<crate::user_browser::protocol::AuthenticationStatus>,
-            tonic::Status,
-        > {
+            _: tonic::Request<crate::user_browser::protocol::StatusRequest>,
+        ) -> Result<tonic::Response<crate::user_browser::protocol::StatusResponse>, tonic::Status>
+        {
             Ok(tonic::Response::new(
-                crate::user_browser::protocol::AuthenticationStatus {
+                crate::user_browser::protocol::StatusResponse {
                     authenticated: true,
                 },
             ))
@@ -429,41 +455,55 @@ pub(crate) mod tests {
 
         async fn register_web_authn(
             &self,
-            _: tonic::Request<crate::user_browser::protocol::InteractiveRequest>,
-        ) -> Result<tonic::Response<()>, tonic::Status> {
+            _: tonic::Request<crate::user_browser::protocol::RegisterWebAuthnRequest>,
+        ) -> Result<
+            tonic::Response<crate::user_browser::protocol::RegisterWebAuthnResponse>,
+            tonic::Status,
+        > {
             if let Some(error) = self.authentication_error.lock().unwrap().clone() {
                 return Err(error);
             }
-            Ok(tonic::Response::new(()))
+            Ok(tonic::Response::new(
+                crate::user_browser::protocol::RegisterWebAuthnResponse {},
+            ))
         }
         async fn web_authn_registration_status(
             &self,
-            _: tonic::Request<()>,
-        ) -> Result<tonic::Response<crate::user_browser::protocol::RegistrationStatus>, tonic::Status>
-        {
+            _: tonic::Request<crate::user_browser::protocol::WebAuthnRegistrationStatusRequest>,
+        ) -> Result<
+            tonic::Response<crate::user_browser::protocol::WebAuthnRegistrationStatusResponse>,
+            tonic::Status,
+        > {
             if let Some(error) = self.registration_error.lock().unwrap().clone() {
                 return Err(error);
             }
             Ok(tonic::Response::new(
-                crate::user_browser::protocol::RegistrationStatus { registered: true },
+                crate::user_browser::protocol::WebAuthnRegistrationStatusResponse {
+                    registered: true,
+                },
             ))
         }
         async fn delete_web_authn(
             &self,
-            _: tonic::Request<()>,
-        ) -> Result<tonic::Response<()>, tonic::Status> {
-            Ok(tonic::Response::new(()))
+            _: tonic::Request<crate::user_browser::protocol::DeleteWebAuthnRequest>,
+        ) -> Result<
+            tonic::Response<crate::user_browser::protocol::DeleteWebAuthnResponse>,
+            tonic::Status,
+        > {
+            Ok(tonic::Response::new(
+                crate::user_browser::protocol::DeleteWebAuthnResponse {},
+            ))
         }
         async fn sso_cookies(
             &self,
             request: tonic::Request<crate::user_browser::protocol::SsoCookiesRequest>,
-        ) -> Result<tonic::Response<crate::user_browser::protocol::Cookies>, tonic::Status>
+        ) -> Result<tonic::Response<crate::user_browser::protocol::SsoCookiesResponse>, tonic::Status>
         {
             check(&request, "x-ku-potato-user-browser-token", "user-secret")?;
             self.cookie_calls
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(tonic::Response::new(
-                crate::user_browser::protocol::Cookies {
+                crate::user_browser::protocol::SsoCookiesResponse {
                     cookies: vec![crate::user_browser::protocol::Cookie {
                         name: "session".into(),
                         value: if request.into_inner().renew {
@@ -495,9 +535,11 @@ pub(crate) mod tests {
         }
         async fn google_cookies(
             &self,
-            _: tonic::Request<()>,
-        ) -> Result<tonic::Response<crate::user_browser::protocol::Cookies>, tonic::Status>
-        {
+            _: tonic::Request<crate::user_browser::protocol::GoogleCookiesRequest>,
+        ) -> Result<
+            tonic::Response<crate::user_browser::protocol::GoogleCookiesResponse>,
+            tonic::Status,
+        > {
             if self
                 .google_authentication_required
                 .load(std::sync::atomic::Ordering::SeqCst)
@@ -522,7 +564,7 @@ pub(crate) mod tests {
                 ));
             }
             Ok(tonic::Response::new(
-                crate::user_browser::protocol::Cookies::default(),
+                crate::user_browser::protocol::GoogleCookiesResponse::default(),
             ))
         }
     }

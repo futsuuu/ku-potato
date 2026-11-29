@@ -7,13 +7,22 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/futsuuu/ku-potato/browser-worker/protocol;workerproto";
 
-service BrowserWorker {
-  rpc Courses(google.protobuf.Empty) returns (CourseListing);
-  rpc Materials(MaterialsRequest) returns (Snapshot);
-  rpc Resources(ResourcesRequest) returns (Snapshot);
-  rpc Download(DownloadRequest) returns (stream DownloadPart);
-  rpc SetSSOCookies(SSOCookies) returns (google.protobuf.Empty);
+service BrowserWorkerService {
+  rpc Courses(CoursesRequest) returns (CoursesResponse);
+  rpc Materials(MaterialsRequest) returns (MaterialsResponse);
+  rpc Resources(ResourcesRequest) returns (ResourcesResponse);
+  rpc Download(DownloadRequest) returns (stream DownloadResponse);
+  rpc SetSSOCookies(SetSSOCookiesRequest) returns (SetSSOCookiesResponse);
 }
+
+message CoursesRequest {}
+message MaterialsResponse {
+  Snapshot snapshot = 1;
+}
+message ResourcesResponse {
+  Snapshot snapshot = 1;
+}
+message SetSSOCookiesResponse {}
 
 message CourseId {
   string value = 1;
@@ -74,7 +83,7 @@ message Cookie {
   int64 source_port = 11;
   PartitionKey partition_key = 12;
 }
-message SSOCookies {
+message SetSSOCookiesRequest {
   repeated Cookie cookies = 1;
 }
 
@@ -116,7 +125,7 @@ message Course {
     google.protobuf.Empty unknown_schedule = 6;
   }
 }
-message CourseListing {
+message CoursesResponse {
   int32 academic_year = 1;
   repeated Course courses = 2;
 }
@@ -323,7 +332,7 @@ message DownloadHeader {
     Failure failure = 4;
   }
 }
-message DownloadPart {
+message DownloadResponse {
   oneof part {
     DownloadHeader header = 1;
     bytes chunk = 2;
