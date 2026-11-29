@@ -8,6 +8,8 @@ pub enum Error {
     #[error(transparent)]
     Download(#[from] google_drive::download::Error),
     #[error(transparent)]
+    Folder(#[from] google_drive::folder::Error),
+    #[error(transparent)]
     Stream(#[from] google_drive::download::StreamError),
     #[error("Could not store downloaded content: {0}")]
     Storage(#[source] std::io::Error),

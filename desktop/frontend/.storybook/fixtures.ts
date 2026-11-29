@@ -161,7 +161,7 @@ export const resources: Schema["Resource"][] = [
     type: "external",
     status: "viewed",
     url: "https://drive.google.com/file/d/drive_file/view",
-    googleDriveFile: { id: "drive_file", savedFile },
+    googleDrive: { kind: "file", id: "drive_file", savedFile },
   },
   {
     lmsResourceId: "archived-1",

@@ -109,7 +109,7 @@ impl TryFrom<super::entity::lms_material_resources::Model> for crate::model::Res
             description: row.description,
             archived: false,
             saved_file: None,
-            google_drive_file: None,
+            google_drive: None,
         })
     }
 }
@@ -465,7 +465,7 @@ mod tests {
                 description: Some("Description".into()),
                 archived: false,
                 saved_file: None,
-                google_drive_file: None,
+                google_drive: None,
             };
             let expected = serde_json::to_value(&resource).unwrap();
             let row = crate::archive::entity::lms_material_resources::ActiveModel {

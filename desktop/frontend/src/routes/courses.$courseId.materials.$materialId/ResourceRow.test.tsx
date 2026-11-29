@@ -23,7 +23,7 @@ const base: Schema["Resource"] = {
 const drive: Schema["Resource"] = {
   ...base,
   url: "https://drive.google.com/file/d/drive_file/view",
-  googleDriveFile: { id: "drive_file" },
+  googleDrive: { kind: "file", id: "drive_file" },
 };
 const api = {
   ...createAPI("/api"),
@@ -73,7 +73,7 @@ it("downloads and opens an unsaved LMS file with the default application", async
 });
 
 it("opens a saved Google Drive file with separate link and redownload actions", async () => {
-  mount({ ...drive, googleDriveFile: { id: "drive_file", savedFile } });
+  mount({ ...drive, googleDrive: { kind: "file", id: "drive_file", savedFile } });
   click("Handout");
   await vi.waitFor(() => expect(api.googleDrive.openFile).toHaveBeenCalledWith("drive_file"));
   expect(api.openResource).not.toHaveBeenCalled();
@@ -110,9 +110,20 @@ it("opens ordinary external links without downloading through either provider", 
   expect(api.googleDrive.download).not.toHaveBeenCalled();
 });
 
+it("opens Google Drive folders externally without using file download APIs", async () => {
+  const url = "https://drive.google.com/drive/folders/child";
+  mount({ ...base, url, googleDrive: { kind: "folder", id: "child" } });
+  click("Handout");
+  await vi.waitFor(() => expect(openExternal).toHaveBeenCalledWith(url));
+  expect(api.googleDrive.download).not.toHaveBeenCalled();
+  expect(api.googleDrive.openFile).not.toHaveBeenCalled();
+  expect(api.download).not.toHaveBeenCalled();
+  expect(document.body.textContent).not.toContain("再ダウンロード");
+});
+
 it("shows Google Drive failures without losing the saved file", async () => {
   api.googleDrive.download.mockRejectedValueOnce(new Error("download failed"));
-  mount({ ...drive, googleDriveFile: { id: "drive_file", savedFile } });
+  mount({ ...drive, googleDrive: { kind: "file", id: "drive_file", savedFile } });
   click("再ダウンロード");
   await vi.waitFor(() => expect(document.body.textContent).toContain("download failed"));
   expect(api.googleDrive.openFile).not.toHaveBeenCalled();
@@ -134,7 +145,7 @@ it.each([false, true])(
 );
 
 it("opens archived saved Google Drive files without downloading", async () => {
-  mount({ ...drive, archived: true, googleDriveFile: { id: "drive_file", savedFile } });
+  mount({ ...drive, archived: true, googleDrive: { kind: "file", id: "drive_file", savedFile } });
   click("Handout");
   await vi.waitFor(() => expect(api.googleDrive.openFile).toHaveBeenCalledWith("drive_file"));
   expect(api.googleDrive.download).not.toHaveBeenCalled();

@@ -261,8 +261,30 @@ impl From<&crate::drive::Error> for Public {
     fn from(error: &crate::drive::Error) -> Self {
         match error {
             crate::drive::Error::Download(error) => error.into(),
+            crate::drive::Error::Folder(error) => match error {
+                google_drive::folder::Error::Request(
+                    google_drive::RequestError::AuthenticationRequired,
+                ) => Self {
+                    reason: Reason::AuthenticationRequired,
+                    message: "Google authentication is required".into(),
+                },
+                google_drive::folder::Error::Request(google_drive::RequestError::AccessDenied) => {
+                    Self {
+                        reason: Reason::Forbidden,
+                        message: "Access to the Google Drive folder is denied".into(),
+                    }
+                }
+                _ => Self {
+                    reason: Reason::Source,
+                    message: "Could not list the Google Drive folder".into(),
+                },
+            },
             crate::drive::Error::Storage(_) => Self::internal(Reason::ResourceStorage),
-            crate::drive::Error::Client(_) | crate::drive::Error::Stream(_) => Self {
+            crate::drive::Error::Client(_) => Self {
+                reason: Reason::Source,
+                message: "Could not create the Google Drive client".into(),
+            },
+            crate::drive::Error::Stream(_) => Self {
                 reason: Reason::Source,
                 message: "Could not download the Google Drive file".into(),
             },
@@ -354,6 +376,34 @@ impl From<&google_drive::download::Error> for Public {
                 message: "Could not download the Google Drive file".into(),
             },
         }
+    }
+}
+
+#[test]
+fn folder_errors_keep_public_classifications_without_exposing_details() {
+    for (error, reason) in [
+        (
+            google_drive::folder::Error::Request(
+                google_drive::RequestError::AuthenticationRequired,
+            ),
+            Reason::AuthenticationRequired,
+        ),
+        (
+            google_drive::folder::Error::Request(google_drive::RequestError::AccessDenied),
+            Reason::Forbidden,
+        ),
+        (google_drive::folder::Error::UnsupportedUrl, Reason::Source),
+        (
+            google_drive::folder::Error::Request(google_drive::RequestError::InvalidResponse {
+                reason: "private folder metadata",
+                source: None,
+            }),
+            Reason::Source,
+        ),
+    ] {
+        let public = Public::from(&crate::drive::Error::Folder(error));
+        assert_eq!(public.reason, reason);
+        assert!(!public.message.contains("private"));
     }
 }
 

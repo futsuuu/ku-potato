@@ -133,7 +133,21 @@ struct ResourceIdentifiers {
 #[serde(deny_unknown_fields)]
 #[schema(example = json!({ "url": "https://drive.google.com/file/d/drive_file-123/view" }))]
 struct GoogleDriveDownloadInput {
-    url: crate::model::GoogleDriveUrl,
+    url: crate::model::GoogleDriveFileUrl,
+}
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+struct GoogleDriveFolderInput {
+    #[param(
+        inline,
+        example = "https://drive.google.com/drive/folders/folder_123?resourcekey=key"
+    )]
+    url: crate::model::GoogleDriveFolderUrl,
+    #[serde(default)]
+    #[param(inline)]
+    sync: crate::model::SyncPolicy,
 }
 
 struct Binary;
@@ -198,6 +212,7 @@ fn routes() -> utoipa_axum::router::OpenApiRouter<State> {
         .routes(utoipa_axum::routes!(download))
         .routes(utoipa_axum::routes!(prepare))
         .routes(utoipa_axum::routes!(file, head_file))
+        .routes(utoipa_axum::routes!(google_drive_list_folder))
         .routes(utoipa_axum::routes!(google_drive_download))
         .routes(utoipa_axum::routes!(google_drive_prepare))
         .routes(utoipa_axum::routes!(
@@ -1066,6 +1081,42 @@ async fn head_file(
 }
 
 #[utoipa::path(
+    get,
+    path = "/google-drive/folders/list",
+    operation_id = "listGoogleDriveFolder",
+    params(GoogleDriveFolderInput),
+    summary = "List the observed direct children of a Google Drive folder",
+    description = STREAM_DESCRIPTION,
+    responses(
+        (
+            status = 200,
+            body = [StreamEvent<crate::model::GoogleDriveFolderContents>],
+            content_type = "text/event-stream"
+        ),
+        (status = 400, body = ErrorBody),
+        (status = 403, body = ErrorBody)
+    )
+)]
+async fn google_drive_list_folder(
+    axum::extract::State(state): axum::extract::State<State>,
+    input: Result<
+        axum::extract::Query<GoogleDriveFolderInput>,
+        axum::extract::rejection::QueryRejection,
+    >,
+) -> Result<axum::response::Response, Error> {
+    let axum::extract::Query(input) =
+        input.map_err(|error| Error::InvalidInput(error.body_text()))?;
+    Ok(stream_operation(
+        state.operations,
+        crate::operation::Request::ListGoogleDriveFolder {
+            url: input.url,
+            policy: input.sync,
+        },
+    )
+    .await)
+}
+
+#[utoipa::path(
     post,
     path = "/google-drive/files/download",
     operation_id = "downloadGoogleDriveFile",
@@ -1099,7 +1150,7 @@ async fn google_drive_download(
     post,
     path = "/google-drive/files/{fileId}/prepare",
     operation_id = "prepareGoogleDriveFile",
-    params(("fileId" = crate::model::GoogleDriveFileId, Path)),
+    params(("fileId" = crate::model::GoogleDriveId, Path)),
     summary = "Materialize a saved Google Drive file for local clients",
     description = "Verifies and materializes a saved Google Drive file and returns its local filesystem path. Does not download missing content.",
     responses(
@@ -1112,7 +1163,7 @@ async fn google_drive_download(
 )]
 async fn google_drive_prepare(
     axum::extract::State(state): axum::extract::State<State>,
-    axum::extract::Path(file): axum::extract::Path<crate::model::GoogleDriveFileId>,
+    axum::extract::Path(file): axum::extract::Path<crate::model::GoogleDriveId>,
 ) -> Result<axum::Json<Data<ResourcePath>>, Error> {
     let metadata = state
         .operations
@@ -1130,7 +1181,7 @@ async fn google_drive_prepare(
     path = "/google-drive/files/{fileId}/file",
     operation_id = "getGoogleDriveSavedFile",
     params(
-        ("fileId" = crate::model::GoogleDriveFileId, Path),
+        ("fileId" = crate::model::GoogleDriveId, Path),
         ("Range" = Option<String>, Header),
         ("If-Range" = Option<String>, Header),
         ("If-None-Match" = Option<String>, Header)
@@ -1150,7 +1201,7 @@ async fn google_drive_prepare(
 )]
 async fn google_drive_file(
     axum::extract::State(state): axum::extract::State<State>,
-    axum::extract::Path(file): axum::extract::Path<crate::model::GoogleDriveFileId>,
+    axum::extract::Path(file): axum::extract::Path<crate::model::GoogleDriveId>,
     request: axum::extract::Request,
 ) -> Result<axum::response::Response, Error> {
     let metadata = state
@@ -1166,7 +1217,7 @@ async fn google_drive_file(
     path = "/google-drive/files/{fileId}/file",
     operation_id = "headGoogleDriveSavedFile",
     params(
-        ("fileId" = crate::model::GoogleDriveFileId, Path),
+        ("fileId" = crate::model::GoogleDriveId, Path),
         ("Range" = Option<String>, Header),
         ("If-Range" = Option<String>, Header),
         ("If-None-Match" = Option<String>, Header)
@@ -1186,7 +1237,7 @@ async fn google_drive_file(
 )]
 async fn google_drive_head_file(
     state: axum::extract::State<State>,
-    path: axum::extract::Path<crate::model::GoogleDriveFileId>,
+    path: axum::extract::Path<crate::model::GoogleDriveId>,
     request: axum::extract::Request,
 ) -> Result<axum::response::Response, Error> {
     google_drive_file(state, path, request).await
@@ -1661,7 +1712,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(ids.len(), 23);
+        assert_eq!(ids.len(), 24);
         assert!(
             document["components"]["schemas"]["AuthenticationInput"]["description"]
                 .as_str()
@@ -1741,9 +1792,32 @@ mod tests {
         let schemas = &document["components"]["schemas"];
         let _: super::GoogleDriveDownloadInput =
             serde_json::from_value(schemas["GoogleDriveDownloadInput"]["example"].clone()).unwrap();
-        let _: crate::model::GoogleDriveFile =
-            serde_json::from_value(schemas["GoogleDriveFile"]["example"].clone()).unwrap();
-        for name in ["GoogleDriveDownloadInput", "GoogleDriveFile"] {
+        let _: crate::model::GoogleDrive =
+            serde_json::from_value(schemas["GoogleDrive"]["example"].clone()).unwrap();
+        let folder_listing = &document["paths"]["/google-drive/folders/list"];
+        assert!(folder_listing.get("post").is_none());
+        let get = &folder_listing["get"];
+        assert!(get.get("requestBody").is_none());
+        let parameters = get["parameters"].as_array().unwrap();
+        assert_eq!(parameters.len(), 2);
+        for parameter in parameters {
+            assert_eq!(parameter["in"], "query");
+            match parameter["name"].as_str().unwrap() {
+                "url" => {
+                    assert_eq!(parameter["required"], true);
+                    let _: crate::model::GoogleDriveFolderUrl =
+                        serde_json::from_value(parameter["example"].clone()).unwrap();
+                }
+                "sync" => assert_eq!(parameter["required"], false),
+                name => panic!("unexpected query parameter: {name}"),
+            }
+        }
+        for name in [
+            "GoogleDriveDownloadInput",
+            "GoogleDrive",
+            "GoogleDriveFolderContents",
+            "GoogleDriveFolderEntry",
+        ] {
             let validator =
                 validator(serde_json::json!({ "$ref": format!("#/components/schemas/{name}") }));
             assert!(validator.is_valid(&schemas[name]["example"]), "{name}");
@@ -2080,6 +2154,147 @@ mod tests {
             404
         );
         operations.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn google_drive_folders_validate_inputs_and_respect_synchronization_policy() {
+        let fixture = crate::rpc::tests::Fixture::new().await;
+        fixture
+            .service
+            .google_authentication_required
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let operations = fixture.operations().await;
+        let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
+        let path = |url: &str, sync: Option<&str>| {
+            let mut query = url::form_urlencoded::Serializer::new(String::new());
+            query.append_pair("url", url);
+            if let Some(sync) = sync {
+                query.append_pair("sync", sync);
+            }
+            format!("/google-drive/folders/list?{}", query.finish())
+        };
+        let url = "https://drive.google.com/drive/folders/root?resourcekey=secret%26part%3Dtwo%2Bthree&usp=sharing";
+        let request_path = path(url, None);
+        let axum::extract::Query(input) =
+            axum::extract::Query::<super::GoogleDriveFolderInput>::try_from_uri(
+                &request_path.parse().unwrap(),
+            )
+            .unwrap();
+        assert_eq!(input.sync, crate::model::SyncPolicy::Auto);
+        assert!(
+            input
+                .url
+                .as_ref()
+                .query_pairs()
+                .any(|(key, value)| key == "resourcekey" && value == "secret&part=two+three")
+        );
+        for request_path in [
+            "/google-drive/folders/list".to_owned(),
+            path("", None),
+            path("https://example.com/drive/folders/root", None),
+            path("https://drive.google.com/file/d/root/view", None),
+            format!("{}&other=true", path(url, None)),
+            path(url, Some("invalid")),
+            format!("{}&sync=false", path(url, Some("true"))),
+            format!("{}&url=other", path(url, None)),
+        ] {
+            assert_eq!(
+                response(&router, "GET", &request_path, &[], "")
+                    .await
+                    .status(),
+                400
+            );
+        }
+        assert_eq!(
+            response(&router, "POST", &request_path, &[], "")
+                .await
+                .status(),
+            405
+        );
+        let events = stream(&router, "GET", &path(url, Some("false")), "").await;
+        assert_eq!(events.last().unwrap().0, "error");
+        assert_eq!(
+            events.last().unwrap().1["error"]["reason"],
+            "archive-data-missing"
+        );
+        operations
+            .archive
+            .update_google_drive_folder(
+                &input.url.folder_id(),
+                google_drive::folder::Listing { entries: vec![] },
+            )
+            .await
+            .unwrap();
+        for sync in [Some("false"), Some("auto"), None] {
+            let events = stream(&router, "GET", &path(url, sync), "").await;
+            assert_eq!(events.last().unwrap().0, "result");
+            assert_eq!(events.last().unwrap().1["data"]["folderId"], "root");
+            assert_eq!(
+                events.last().unwrap().1["data"]["entries"],
+                serde_json::json!([])
+            );
+            assert_eq!(events.last().unwrap().1["data"]["completeness"], "unknown");
+        }
+        for request_path in [
+            path(url, Some("true")),
+            path("https://drive.google.com/drive/folders/missing", None),
+        ] {
+            let events = stream(&router, "GET", &request_path, "").await;
+            assert_eq!(events.last().unwrap().0, "error");
+            assert_eq!(
+                events.last().unwrap().1["error"]["reason"],
+                "authentication-required"
+            );
+        }
+        assert!(
+            operations
+                .archive
+                .google_drive_folder(&input.url.folder_id())
+                .await
+                .unwrap()
+                .entries
+                .is_empty()
+        );
+        assert!(matches!(
+            operations
+                .archive
+                .google_drive_folder(&"missing".to_owned().try_into().unwrap())
+                .await,
+            Err(crate::archive::Error::Missing)
+        ));
+        assert!(matches!(
+            operations
+                .archive
+                .material_detail(&"MAT1".to_owned().try_into().unwrap())
+                .await,
+            Err(crate::archive::Error::Missing)
+        ));
+        operations.shutdown().await;
+    }
+
+    #[test]
+    fn folder_entry_schema_disallows_saved_files_on_folders() {
+        let schema = validator(serde_json::json!({
+            "$ref": "#/components/schemas/GoogleDriveFolderEntry"
+        }));
+        let folder = serde_json::json!({
+            "kind": "folder", "id": "child", "name": "Child",
+            "url": "https://drive.google.com/drive/folders/child",
+            "observedInLatestRetrieval": true
+        });
+        assert!(schema.is_valid(&folder));
+        let mut invalid = folder;
+        invalid["savedFile"] = serde_json::json!({
+            "contentHash": "a".repeat(64), "originalFilename": "file.pdf", "originalSize": 1
+        });
+        assert!(!schema.is_valid(&invalid));
+        let google_drive = validator(serde_json::json!({
+            "$ref": "#/components/schemas/GoogleDrive"
+        }));
+        assert!(google_drive.is_valid(&serde_json::json!({ "kind": "folder", "id": "child" })));
+        assert!(!google_drive.is_valid(&serde_json::json!({
+            "kind": "folder", "id": "child", "savedFile": null
+        })));
     }
 
     #[tokio::test]

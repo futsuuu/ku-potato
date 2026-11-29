@@ -1,4 +1,4 @@
-# GoogleDriveUrl
+# GoogleDriveFileUrl
 
 **Type:** `string`, format: `uri`
 

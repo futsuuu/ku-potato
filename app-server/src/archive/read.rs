@@ -263,7 +263,7 @@ pub async fn material_detail(
                 }
                 crate::model::ResourceContent::External { url } => {
                     if let Ok(url) =
-                        crate::model::GoogleDriveUrl::try_from(url.as_ref().to_string())
+                        crate::model::GoogleDriveFileUrl::try_from(url.as_ref().to_string())
                     {
                         let id = url.file_id();
                         let saved_file =
@@ -274,8 +274,14 @@ pub async fn material_detail(
                             .await?
                             .map(TryInto::try_into)
                             .transpose()?;
-                        resource.google_drive_file =
-                            Some(crate::model::GoogleDriveFile { id, saved_file });
+                        resource.google_drive =
+                            Some(crate::model::GoogleDrive::File { id, saved_file });
+                    } else if let Ok(url) =
+                        crate::model::GoogleDriveFolderUrl::try_from(url.as_ref().to_string())
+                    {
+                        resource.google_drive = Some(crate::model::GoogleDrive::Folder {
+                            id: url.folder_id(),
+                        });
                     }
                 }
                 crate::model::ResourceContent::Unknown { .. } => (),

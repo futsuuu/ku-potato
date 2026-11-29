@@ -13,6 +13,8 @@
 | [lms_material_resource_retrievals](lms_material_resource_retrievals.md) | 5 | 教材ごとの資料一覧の取得履歴。未取得と、取得済みの空一覧を区別する | table |
 | [lms_material_resources](lms_material_resources.md) | 10 | 資料一覧のスナップショット。ファイルや外部リンクの情報を取得時点のまま保持する | table |
 | [lms_saved_files](lms_saved_files.md) | 8 | LMSのファイル資料ごとの現在の保存ファイル。成功時だけ置き換え、公開終了後も保持する | table |
+| [google_drive_folders](google_drive_folders.md) | 3 | Google Driveのフォルダーごとの最終取得情報。取得成功時だけ更新し、一覧の完全性は判定しない | table |
+| [google_drive_folder_entries](google_drive_folder_entries.md) | 6 | フォルダー直下の項目ごとの最終観測情報。再取得で未観測になっても保持し、古い属性は残さない | table |
 | [google_drive_saved_files](google_drive_saved_files.md) | 6 | Google Driveのファイルごとの現在の保存ファイル。LMSの取得履歴とは独立して保持する | table |
 | [lms_report_detail_retrievals](lms_report_detail_retrievals.md) | 5 | レポート教材ごとの詳細の取得履歴。取得ごとに追記する | table |
 | [lms_report_details](lms_report_details.md) | 11 | レポート詳細のスナップショット。提出期間・修正条件・回答形式を保持する | table |
@@ -28,6 +30,7 @@ erDiagram
 "lms_material_resources" |o--|| "lms_material_resource_retrievals" : "FOREIGN KEY (retrieval_id) REFERENCES lms_material_resource_retrievals (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "lms_saved_files" }o--|| "lms_material_resource_retrievals" : "FOREIGN KEY (resource_retrieval_id, lms_material_id) REFERENCES lms_material_resource_retrievals (id, lms_material_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "lms_saved_files" }o--|| "lms_material_resources" : "FOREIGN KEY (resource_retrieval_id, lms_resource_id) REFERENCES lms_material_resources (retrieval_id, lms_resource_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
+"google_drive_folder_entries" |o--|| "google_drive_folders" : "FOREIGN KEY (folder_id) REFERENCES google_drive_folders (folder_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "lms_report_details" |o--|| "lms_report_detail_retrievals" : "FOREIGN KEY (retrieval_id) REFERENCES lms_report_detail_retrievals (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "archive_state" {
@@ -107,6 +110,19 @@ erDiagram
   TEXT resource_retrieval_id FK
   INTEGER timestamp_millis
   INTEGER timestamp_counter
+}
+"google_drive_folders" {
+  TEXT folder_id PK
+  TEXT retrieval_id
+  INTEGER retrieved_at
+}
+"google_drive_folder_entries" {
+  TEXT folder_id PK
+  TEXT entry_id PK
+  TEXT retrieval_id
+  TEXT kind
+  TEXT name
+  TEXT url
 }
 "google_drive_saved_files" {
   TEXT file_id PK

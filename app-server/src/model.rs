@@ -120,9 +120,9 @@ impl AsRef<str> for ResourceId {
 )]
 #[serde(try_from = "String")]
 #[schema(min_length = 1, max_length = 256, pattern = "^[A-Za-z0-9_-]+$")]
-pub struct GoogleDriveFileId(String);
+pub struct GoogleDriveId(String);
 
-impl TryFrom<String> for GoogleDriveFileId {
+impl TryFrom<String> for GoogleDriveId {
     type Error = InvalidValue;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
@@ -133,14 +133,14 @@ impl TryFrom<String> for GoogleDriveFileId {
                 .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
         {
             return Err(InvalidValue {
-                field: "Google Drive file ID",
+                field: "Google Drive ID",
             });
         }
         Ok(Self(value))
     }
 }
 
-impl AsRef<str> for GoogleDriveFileId {
+impl AsRef<str> for GoogleDriveId {
     fn as_ref(&self) -> &str {
         &self.0
     }
@@ -150,9 +150,9 @@ impl AsRef<str> for GoogleDriveFileId {
     utoipa::ToSchema, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
 )]
 #[serde(try_from = "String")]
-pub struct GoogleDriveUrl(url::Url);
+pub struct GoogleDriveFileUrl(url::Url);
 
-impl TryFrom<String> for GoogleDriveUrl {
+impl TryFrom<String> for GoogleDriveFileUrl {
     type Error = InvalidValue;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
@@ -166,9 +166,9 @@ impl TryFrom<String> for GoogleDriveUrl {
     }
 }
 
-impl GoogleDriveUrl {
-    pub fn file_id(&self) -> GoogleDriveFileId {
-        GoogleDriveFileId(
+impl GoogleDriveFileUrl {
+    pub fn file_id(&self) -> GoogleDriveId {
+        GoogleDriveId(
             self.0
                 .query_pairs()
                 .find(|(key, _)| key == "id")
@@ -179,7 +179,46 @@ impl GoogleDriveUrl {
     }
 }
 
-impl AsRef<url::Url> for GoogleDriveUrl {
+impl AsRef<url::Url> for GoogleDriveFileUrl {
+    fn as_ref(&self) -> &url::Url {
+        &self.0
+    }
+}
+
+#[derive(
+    utoipa::ToSchema, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "String")]
+pub struct GoogleDriveFolderUrl(url::Url);
+
+impl TryFrom<String> for GoogleDriveFolderUrl {
+    type Error = InvalidValue;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        url::Url::parse(&value)
+            .ok()
+            .and_then(|url| google_drive::folder::view_url(&url))
+            .map(Self)
+            .ok_or(InvalidValue {
+                field: "Google Drive folder URL",
+            })
+    }
+}
+
+impl GoogleDriveFolderUrl {
+    pub fn folder_id(&self) -> GoogleDriveId {
+        GoogleDriveId(
+            self.0
+                .query_pairs()
+                .find(|(key, _)| key == "id")
+                .unwrap()
+                .1
+                .into_owned(),
+        )
+    }
+}
+
+impl AsRef<url::Url> for GoogleDriveFolderUrl {
     fn as_ref(&self) -> &url::Url {
         &self.0
     }
@@ -542,16 +581,69 @@ pub struct Resource {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved_file: Option<SavedFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub google_drive_file: Option<GoogleDriveFile>,
+    pub google_drive: Option<GoogleDrive>,
 }
 
 #[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[schema(example = json!({ "kind": "file", "id": "drive_file-123" }))]
+pub enum GoogleDrive {
+    File {
+        id: GoogleDriveId,
+        #[serde(rename = "savedFile", default, skip_serializing_if = "Option::is_none")]
+        saved_file: Option<SavedFile>,
+    },
+    #[schema(max_properties = 2)]
+    Folder { id: GoogleDriveId },
+}
+
+#[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-#[schema(example = json!({ "id": "drive_file-123" }))]
-pub struct GoogleDriveFile {
-    pub id: GoogleDriveFileId,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub saved_file: Option<SavedFile>,
+#[schema(
+    description = "Observed direct children, without recursive listing or file download. Completeness is unknown. Entries are sorted by last observed name, then ID; Google Drive folders have no intrinsic entry order. observedInLatestRetrieval=false means unobserved, not deleted or inaccessible.",
+    example = json!({
+        "folderId": "root",
+        "retrievedAt": "2026-04-01T00:00:00Z",
+        "completeness": "unknown",
+        "entries": [{
+            "kind": "folder", "id": "child", "name": "Child folder",
+            "url": "https://drive.google.com/drive/folders/child?resourcekey=key",
+            "observedInLatestRetrieval": true
+        }]
+    })
+)]
+pub struct GoogleDriveFolderContents {
+    pub folder_id: GoogleDriveId,
+    pub retrieved_at: chrono::DateTime<chrono::Utc>,
+    pub completeness: Unknown,
+    pub entries: Vec<GoogleDriveFolderEntry>,
+}
+
+#[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+#[schema(example = json!({
+    "kind": "file", "id": "file_123", "name": "Handout.pdf",
+    "url": "https://drive.google.com/file/d/file_123/view?resourcekey=key",
+    "observedInLatestRetrieval": false
+}))]
+pub enum GoogleDriveFolderEntry {
+    File {
+        id: GoogleDriveId,
+        name: String,
+        url: WebUrl,
+        #[serde(rename = "observedInLatestRetrieval")]
+        observed_in_latest_retrieval: bool,
+        #[serde(rename = "savedFile", skip_serializing_if = "Option::is_none")]
+        saved_file: Option<SavedFile>,
+    },
+    #[schema(max_properties = 5)]
+    Folder {
+        id: GoogleDriveId,
+        name: String,
+        url: WebUrl,
+        #[serde(rename = "observedInLatestRetrieval")]
+        observed_in_latest_retrieval: bool,
+    },
 }
 
 #[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
@@ -783,17 +875,17 @@ mod tests {
     #[test]
     fn google_drive_identifiers_and_urls_are_validated_independently_of_lms_ids() {
         for value in ["", "../file", "file/id", "id?key", &"a".repeat(257)] {
-            assert!(super::GoogleDriveFileId::try_from(value.to_owned()).is_err());
+            assert!(super::GoogleDriveId::try_from(value.to_owned()).is_err());
         }
-        assert!(super::GoogleDriveFileId::try_from("drive_file-123".to_owned()).is_ok());
+        assert!(super::GoogleDriveId::try_from("drive_file-123".to_owned()).is_ok());
         for value in [
             "https://example.com/file/d/drive_file-123/view",
             "https://drive.google.com/drive/folders/folder",
             "http://drive.google.com/file/d/drive_file-123/view",
         ] {
-            assert!(super::GoogleDriveUrl::try_from(value.to_owned()).is_err());
+            assert!(super::GoogleDriveFileUrl::try_from(value.to_owned()).is_err());
         }
-        let url = super::GoogleDriveUrl::try_from(
+        let url = super::GoogleDriveFileUrl::try_from(
             "https://drive.google.com/file/d/drive_file-123/view?resourcekey=secret".to_owned(),
         )
         .unwrap();
@@ -803,11 +895,57 @@ mod tests {
                 .query_pairs()
                 .any(|(key, value)| key == "resourcekey" && value == "secret")
         );
-        let alternate = super::GoogleDriveUrl::try_from(
+        let alternate = super::GoogleDriveFileUrl::try_from(
             "https://docs.google.com/document/d/drive_file-123/edit?resourcekey=secret".to_owned(),
         )
         .unwrap();
         assert_eq!(url, alternate);
+    }
+
+    #[test]
+    fn google_drive_folders_validate_urls_and_cannot_have_saved_files() {
+        for value in [
+            "https://example.com/drive/folders/root",
+            "https://drive.google.com/file/d/root/view",
+            "http://drive.google.com/drive/folders/root",
+            "https://drive.google.com/drive/u/1/folders/root",
+            "https://drive.google.com/embeddedfolderview?id=bad%2Fid",
+        ] {
+            assert!(super::GoogleDriveFolderUrl::try_from(value.to_owned()).is_err());
+        }
+        let url = super::GoogleDriveFolderUrl::try_from(
+            "https://drive.google.com/drive/folders/root?resourcekey=secret".to_owned(),
+        )
+        .unwrap();
+        let alternate = super::GoogleDriveFolderUrl::try_from(
+            "https://drive.google.com/embeddedfolderview?id=root&resourcekey=secret".to_owned(),
+        )
+        .unwrap();
+        assert_eq!(url, alternate);
+        assert_eq!(url.folder_id().as_ref(), "root");
+        assert!(
+            url.as_ref()
+                .query_pairs()
+                .any(|(key, value)| key == "resourcekey" && value == "secret")
+        );
+        assert!(
+            serde_json::from_value::<super::GoogleDrive>(serde_json::json!({
+                "kind": "folder", "id": "root"
+            }))
+            .is_ok()
+        );
+        assert!(
+            serde_json::from_value::<super::GoogleDrive>(serde_json::json!({
+                "kind": "folder", "id": "root", "savedFile": null
+            }))
+            .is_err()
+        );
+        assert!(
+            serde_json::from_value::<super::GoogleDrive>(serde_json::json!({
+                "id": "root"
+            }))
+            .is_err()
+        );
     }
 
     #[test]
