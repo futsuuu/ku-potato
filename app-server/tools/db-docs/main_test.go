@@ -68,7 +68,12 @@ func TestDocumentationMatchesSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(generated) != len(document.Tables)+len(document.Viewpoints)+1 {
-		t.Fatalf("generated %d files for %d tables and %d viewpoints", len(generated), len(document.Tables), len(document.Viewpoints))
+		t.Fatalf(
+			"generated %d files for %d tables and %d viewpoints",
+			len(generated),
+			len(document.Tables),
+			len(document.Viewpoints),
+		)
 	}
 	committed, err := os.ReadDir(c.DocPath)
 	if err != nil {
