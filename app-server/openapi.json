@@ -637,7 +637,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/GoogleDriveFileId"
+              "$ref": "#/components/schemas/GoogleDriveId"
             }
           },
           {
@@ -745,7 +745,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/GoogleDriveFileId"
+              "$ref": "#/components/schemas/GoogleDriveId"
             }
           },
           {
@@ -805,7 +805,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/GoogleDriveFileId"
+              "$ref": "#/components/schemas/GoogleDriveId"
             }
           }
         ],
@@ -847,6 +847,71 @@
             }
           },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/google-drive/folders/list": {
+      "get": {
+        "summary": "List the observed direct children of a Google Drive folder",
+        "description": "Valid requests return HTTP 200 with SSE status events followed by exactly one result or error event, then close. Operation outcomes do not change the HTTP status: authentication-required is blocked, cancelled is cancelled, and other errors are failed. HTTP errors describe request rejection before streaming. Disconnecting detaches observation; execution continues. Repeat the request to observe equivalent active work.",
+        "operationId": "listGoogleDriveFolder",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "example": "https://drive.google.com/drive/folders/folder_123?resourcekey=key"
+          },
+          {
+            "name": "sync",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "auto reads saved data or starts synchronization; false reads only; true starts synchronization.",
+              "enum": [
+                "auto",
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StreamEvent_GoogleDriveFolderContents"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1811,6 +1876,56 @@
           }
         }
       },
+      "Data_GoogleDriveFolderContents": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Observed direct children, without recursive listing or file download. Completeness is unknown. Entries are sorted by last observed name, then ID; Google Drive folders have no intrinsic entry order. observedInLatestRetrieval=false means unobserved, not deleted or inaccessible.",
+            "required": [
+              "folderId",
+              "retrievedAt",
+              "completeness",
+              "entries"
+            ],
+            "properties": {
+              "completeness": {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GoogleDriveFolderEntry"
+                }
+              },
+              "folderId": {
+                "$ref": "#/components/schemas/GoogleDriveId"
+              },
+              "retrievedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "example": {
+              "completeness": "unknown",
+              "entries": [
+                {
+                  "id": "child",
+                  "kind": "folder",
+                  "name": "Child folder",
+                  "observedInLatestRetrieval": true,
+                  "url": "https://drive.google.com/drive/folders/child?resourcekey=key"
+                }
+              ],
+              "folderId": "root",
+              "retrievedAt": "2026-04-01T00:00:00Z"
+            }
+          }
+        }
+      },
       "Data_Registration": {
         "type": "object",
         "required": [
@@ -2088,6 +2203,61 @@
           }
         }
       },
+      "GoogleDrive": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/GoogleDriveId"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "file"
+                ]
+              },
+              "savedFile": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SavedFile"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/GoogleDriveId"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "folder"
+                ]
+              }
+            },
+            "maxProperties": 2
+          }
+        ],
+        "example": {
+          "id": "drive_file-123",
+          "kind": "file"
+        }
+      },
       "GoogleDriveDownload": {
         "type": "object",
         "required": [
@@ -2110,7 +2280,7 @@
         ],
         "properties": {
           "url": {
-            "$ref": "#/components/schemas/GoogleDriveUrl"
+            "$ref": "#/components/schemas/GoogleDriveFileUrl"
           }
         },
         "additionalProperties": false,
@@ -2118,39 +2288,139 @@
           "url": "https://drive.google.com/file/d/drive_file-123/view"
         }
       },
-      "GoogleDriveFile": {
+      "GoogleDriveFileUrl": {
+        "type": "string",
+        "format": "uri"
+      },
+      "GoogleDriveFolderContents": {
         "type": "object",
+        "description": "Observed direct children, without recursive listing or file download. Completeness is unknown. Entries are sorted by last observed name, then ID; Google Drive folders have no intrinsic entry order. observedInLatestRetrieval=false means unobserved, not deleted or inaccessible.",
         "required": [
-          "id"
+          "folderId",
+          "retrievedAt",
+          "completeness",
+          "entries"
         ],
         "properties": {
-          "id": {
-            "$ref": "#/components/schemas/GoogleDriveFileId"
+          "completeness": {
+            "$ref": "#/components/schemas/Unknown"
           },
-          "savedFile": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SavedFile"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveFolderEntry"
+            }
+          },
+          "folderId": {
+            "$ref": "#/components/schemas/GoogleDriveId"
+          },
+          "retrievedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "example": {
-          "id": "drive_file-123"
+          "completeness": "unknown",
+          "entries": [
+            {
+              "id": "child",
+              "kind": "folder",
+              "name": "Child folder",
+              "observedInLatestRetrieval": true,
+              "url": "https://drive.google.com/drive/folders/child?resourcekey=key"
+            }
+          ],
+          "folderId": "root",
+          "retrievedAt": "2026-04-01T00:00:00Z"
         }
       },
-      "GoogleDriveFileId": {
+      "GoogleDriveFolderEntry": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "url",
+              "observedInLatestRetrieval",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/GoogleDriveId"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "file"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "observedInLatestRetrieval": {
+                "type": "boolean"
+              },
+              "savedFile": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SavedFile"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "url": {
+                "$ref": "#/components/schemas/WebUrl"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "url",
+              "observedInLatestRetrieval",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/GoogleDriveId"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "folder"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "observedInLatestRetrieval": {
+                "type": "boolean"
+              },
+              "url": {
+                "$ref": "#/components/schemas/WebUrl"
+              }
+            },
+            "maxProperties": 5
+          }
+        ],
+        "example": {
+          "id": "file_123",
+          "kind": "file",
+          "name": "Handout.pdf",
+          "observedInLatestRetrieval": false,
+          "url": "https://drive.google.com/file/d/file_123/view?resourcekey=key"
+        }
+      },
+      "GoogleDriveId": {
         "type": "string",
         "maxLength": 256,
         "minLength": 1,
         "pattern": "^[A-Za-z0-9_-]+$"
-      },
-      "GoogleDriveUrl": {
-        "type": "string",
-        "format": "uri"
       },
       "Health": {
         "type": "object",
@@ -2624,10 +2894,10 @@
                 ],
                 "format": "date"
               },
-              "googleDriveFile": {
+              "googleDrive": {
                 "oneOf": [
                   {
-                    "$ref": "#/components/schemas/GoogleDriveFile"
+                    "$ref": "#/components/schemas/GoogleDrive"
                   },
                   {
                     "type": "null"
@@ -3168,6 +3438,64 @@
             "properties": {
               "data": {
                 "$ref": "#/components/schemas/Data_GoogleDriveDownload"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "result"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "data",
+              "event"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/OperationErrorBody"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "error"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "StreamEvent_GoogleDriveFolderContents": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "data",
+              "event"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/OperationStatus"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "status"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "data",
+              "event"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Data_GoogleDriveFolderContents"
               },
               "event": {
                 "type": "string",

@@ -1,3 +1,4 @@
+mod drive_folder;
 mod entity;
 mod mapping;
 mod read;
@@ -121,7 +122,7 @@ impl Store {
 
     pub async fn google_drive_saved_file(
         &self,
-        file: &crate::model::GoogleDriveFileId,
+        file: &crate::model::GoogleDriveId,
     ) -> Result<crate::model::SavedFile, Error> {
         entity::google_drive_saved_files::Entity::find_by_id(file.as_ref())
             .one(&self.connection)
@@ -132,7 +133,7 @@ impl Store {
 
     pub async fn replace_google_drive_saved_file(
         &self,
-        id: &crate::model::GoogleDriveFileId,
+        id: &crate::model::GoogleDriveId,
         file: &crate::model::SavedFile,
     ) -> Result<Option<crate::model::SavedFile>, Error> {
         let transaction = self.connection.begin().await?;
@@ -333,7 +334,7 @@ mod tests {
             description: None,
             archived: false,
             saved_file: None,
-            google_drive_file: None,
+            google_drive: None,
         }
     }
 
@@ -610,7 +611,7 @@ mod tests {
     #[tokio::test]
     async fn google_drive_files_are_independent_and_shared_by_file_id() {
         let store = super::Store::open("sqlite::memory:").await.unwrap();
-        let id: crate::model::GoogleDriveFileId = "drive_file-1".to_owned().try_into().unwrap();
+        let id: crate::model::GoogleDriveId = "drive_file-1".to_owned().try_into().unwrap();
         let file = crate::model::SavedFile {
             content_hash: "a".repeat(64).try_into().unwrap(),
             original_filename: "drive.pdf".into(),
@@ -640,6 +641,7 @@ mod tests {
             ),
             ("SRS4", "https://drive.google.com/file/d/other/view"),
             ("SRS5", "https://example.com/file"),
+            ("SRS6", "https://drive.google.com/drive/folders/child"),
         ] {
             let mut resource = resource(resource_id);
             resource.content = crate::model::ResourceContent::External {
@@ -670,25 +672,31 @@ mod tests {
         }
         let detail = store.material_detail(&material_id).await.unwrap();
         assert!(detail.resources[0].saved_file.is_some());
-        assert!(detail.resources[0].google_drive_file.is_none());
+        assert!(detail.resources[0].google_drive.is_none());
         for resource in &detail.resources[1..3] {
             assert!(resource.saved_file.is_none());
-            let drive = resource.google_drive_file.as_ref().unwrap();
-            assert_eq!(drive.id, id);
-            assert_eq!(
-                drive.saved_file.as_ref().unwrap().content_hash,
-                file.content_hash
-            );
+            let crate::model::GoogleDrive::File {
+                id: drive_id,
+                saved_file,
+            } = resource.google_drive.as_ref().unwrap()
+            else {
+                panic!("expected a Google Drive file");
+            };
+            assert_eq!(drive_id, &id);
+            assert_eq!(saved_file.as_ref().unwrap().content_hash, file.content_hash);
         }
-        assert!(
-            detail.resources[3]
-                .google_drive_file
-                .as_ref()
-                .unwrap()
-                .saved_file
-                .is_none()
-        );
-        assert!(detail.resources[4].google_drive_file.is_none());
+        assert!(matches!(
+            detail.resources[3].google_drive,
+            Some(crate::model::GoogleDrive::File {
+                saved_file: None,
+                ..
+            })
+        ));
+        assert!(detail.resources[4].google_drive.is_none());
+        assert!(matches!(
+            &detail.resources[5].google_drive,
+            Some(crate::model::GoogleDrive::Folder { id }) if id.as_ref() == "child"
+        ));
         let mut updated = file.clone();
         updated.content_hash = "b".repeat(64).try_into().unwrap();
         let previous = store
@@ -718,17 +726,14 @@ mod tests {
             .unwrap();
         let detail = store.material_detail(&material_id).await.unwrap();
         assert!(detail.resources[1].archived);
-        assert_eq!(
-            detail.resources[1]
-                .google_drive_file
-                .as_ref()
-                .unwrap()
-                .saved_file
-                .as_ref()
-                .unwrap()
-                .content_hash,
-            updated.content_hash
-        );
+        let crate::model::GoogleDrive::File {
+            saved_file: Some(saved_file),
+            ..
+        } = detail.resources[1].google_drive.as_ref().unwrap()
+        else {
+            panic!("expected a saved Google Drive file");
+        };
+        assert_eq!(saved_file.content_hash, updated.content_hash);
     }
 
     #[tokio::test]
@@ -983,6 +988,8 @@ mod tests {
             names,
             [
                 "archive_state",
+                "google_drive_folder_entries",
+                "google_drive_folders",
                 "google_drive_saved_files",
                 "lms_course_material_folders",
                 "lms_course_material_retrievals",
@@ -1040,6 +1047,16 @@ mod tests {
         .await;
         entity_matches_schema(&store.connection, super::entity::lms_report_details::Entity).await;
         entity_matches_schema(&store.connection, super::entity::lms_saved_files::Entity).await;
+        entity_matches_schema(
+            &store.connection,
+            super::entity::google_drive_folders::Entity,
+        )
+        .await;
+        entity_matches_schema(
+            &store.connection,
+            super::entity::google_drive_folder_entries::Entity,
+        )
+        .await;
         entity_matches_schema(
             &store.connection,
             super::entity::google_drive_saved_files::Entity,

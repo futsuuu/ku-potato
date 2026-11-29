@@ -103,7 +103,7 @@ export const GoogleDriveFile: Story = {
       ...resource,
       type: "external",
       url: "https://drive.google.com/file/d/drive_file/view",
-      googleDriveFile: { id: "drive_file" },
+      googleDrive: { kind: "file", id: "drive_file" },
     },
   },
 };
@@ -157,7 +157,7 @@ export const ArchivedGoogleDriveFile: Story = {
       type: "external",
       url: "https://drive.google.com/file/d/drive_file/view",
       archived: true,
-      googleDriveFile: { id: "drive_file", savedFile: file },
+      googleDrive: { kind: "file", id: "drive_file", savedFile: file },
     },
   },
 };

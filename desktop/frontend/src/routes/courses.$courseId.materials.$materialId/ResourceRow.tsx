@@ -31,7 +31,10 @@ export default function ResourceRow(props: {
   reload: () => void;
 }) {
   const operation = createOperation<void>();
-  const savedFile = () => props.resource.googleDriveFile?.savedFile ?? props.resource.savedFile;
+  const savedFile = () =>
+    props.resource.googleDrive?.kind === "file"
+      ? props.resource.googleDrive.savedFile
+      : props.resource.savedFile;
   async function download(openAfter = true) {
     const { api, materialId, resource, reload } = untrack(() => ({
       api: props.api,
@@ -40,9 +43,9 @@ export default function ResourceRow(props: {
       reload: props.reload,
     }));
     await operation.run(async (observe) => {
-      if (resource.googleDriveFile) {
+      if (resource.googleDrive?.kind === "file") {
         await api.googleDrive.download(resource.url!, observe);
-        if (openAfter) await api.googleDrive.openFile(resource.googleDriveFile.id);
+        if (openAfter) await api.googleDrive.openFile(resource.googleDrive.id);
         return;
       }
       const result = await api.download(materialId, resource.lmsResourceId, observe);
@@ -60,14 +63,15 @@ export default function ResourceRow(props: {
       materialId: props.materialId,
       resource: props.resource,
     }));
-    if (resource.googleDriveFile?.savedFile) {
-      await operation.run(async () => api.googleDrive.openFile(resource.googleDriveFile!.id));
+    if (resource.googleDrive?.kind === "file" && resource.googleDrive.savedFile) {
+      const id = resource.googleDrive.id;
+      await operation.run(async () => api.googleDrive.openFile(id));
     } else if (resource.savedFile) {
       await operation.run(async () => api.openResource(materialId, resource.lmsResourceId));
     } else if (
-      (resource.archived && !resource.googleDriveFile) ||
+      (resource.archived && resource.googleDrive?.kind !== "file") ||
       resource.type === "unknown" ||
-      (resource.type === "external" && !resource.googleDriveFile)
+      (resource.type === "external" && resource.googleDrive?.kind !== "file")
     ) {
       await operation.run(async () => openExternal(resource.url!));
     } else {
@@ -90,7 +94,7 @@ export default function ResourceRow(props: {
           <BudouxText text={props.resource.name} />
         </button>
         <span class="resource-type">
-          {props.resource.googleDriveFile
+          {props.resource.googleDrive
             ? "Google Drive"
             : props.resource.type === "file"
               ? "ファイル"
@@ -115,7 +119,9 @@ export default function ResourceRow(props: {
             リンクを開く
           </ResourceActionButton>
         </Show>
-        <Show when={props.resource.googleDriveFile?.savedFile}>
+        <Show
+          when={props.resource.googleDrive?.kind === "file" && props.resource.googleDrive.savedFile}
+        >
           <ResourceActionButton disabled={operation.pending()} onClick={() => void download(false)}>
             <Download class="icon" aria-hidden="true" />
             再ダウンロード

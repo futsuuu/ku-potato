@@ -38,6 +38,9 @@ impl Error {
             }
             Self::Drive(crate::drive::Error::Download(google_drive::download::Error::Request(
                 google_drive::RequestError::AuthenticationRequired,
+            )))
+            | Self::Drive(crate::drive::Error::Folder(google_drive::folder::Error::Request(
+                google_drive::RequestError::AuthenticationRequired,
             ))) => Some(crate::user_browser::Provider::Google),
             _ => None,
         }
@@ -68,7 +71,21 @@ fn only_authentication_failures_select_a_provider() {
             crate::error::Reason::AuthenticationRequired
         );
     }
+    let folder_authentication = Error::from(crate::drive::Error::Folder(
+        google_drive::folder::Error::Request(google_drive::RequestError::AuthenticationRequired),
+    ));
+    assert_eq!(
+        folder_authentication.authentication_provider(),
+        Some(crate::user_browser::Provider::Google)
+    );
+    assert_eq!(
+        crate::error::Public::from(&folder_authentication).reason,
+        crate::error::Reason::AuthenticationRequired
+    );
     for error in [
+        Error::from(crate::drive::Error::Folder(
+            google_drive::folder::Error::Request(google_drive::RequestError::AccessDenied),
+        )),
         Error::from(crate::drive::Error::from(
             google_drive::download::Error::Request(google_drive::RequestError::AccessDenied),
         )),
@@ -113,7 +130,11 @@ pub enum Request {
         resource: crate::model::ResourceId,
     },
     DownloadGoogleDrive {
-        url: crate::model::GoogleDriveUrl,
+        url: crate::model::GoogleDriveFileUrl,
+    },
+    ListGoogleDriveFolder {
+        url: crate::model::GoogleDriveFolderUrl,
+        policy: crate::model::SyncPolicy,
     },
 }
 
@@ -123,7 +144,7 @@ enum FileTarget {
         resource: crate::model::ResourceId,
     },
     GoogleDrive {
-        file: crate::model::GoogleDriveFileId,
+        file: crate::model::GoogleDriveId,
     },
 }
 
@@ -153,7 +174,8 @@ impl Request {
             Self::Courses(policy)
             | Self::Materials { policy, .. }
             | Self::Assignments { policy, .. }
-            | Self::Detail { policy, .. } => *policy,
+            | Self::Detail { policy, .. }
+            | Self::ListGoogleDriveFolder { policy, .. } => *policy,
             _ => crate::model::SyncPolicy::Always,
         }
     }
@@ -163,7 +185,10 @@ impl Request {
             Self::Courses(policy)
             | Self::Materials { policy, .. }
             | Self::Assignments { policy, .. }
-            | Self::Detail { policy, .. } => *policy = crate::model::SyncPolicy::Always,
+            | Self::Detail { policy, .. }
+            | Self::ListGoogleDriveFolder { policy, .. } => {
+                *policy = crate::model::SyncPolicy::Always
+            }
             _ => (),
         }
     }
@@ -782,6 +807,9 @@ impl Coordinator {
     async fn load_from_archive(&self, request: &Request) -> Result<serde_json::Value, Error> {
         match request {
             Request::Courses(_) => Ok(serde_json::to_value(self.archive.courses().await?)?),
+            Request::ListGoogleDriveFolder { url, .. } => Ok(serde_json::to_value(
+                self.archive.google_drive_folder(&url.folder_id()).await?,
+            )?),
             Request::Materials { course, .. } => Ok(serde_json::to_value(
                 self.archive.course_materials(course).await?,
             )?),
@@ -1059,6 +1087,23 @@ impl Coordinator {
                         resource.as_ref()
                     ),
                 })?)
+            }
+            Request::ListGoogleDriveFolder { url, .. } => {
+                report_stage(sender, Stage::FetchingResources);
+                let cookies = self.user_browser.google_cookies().await?;
+                let client = google_drive::Client::new(std::sync::Arc::new(cookies))
+                    .map_err(crate::drive::Error::Client)?;
+                let listing = client
+                    .list_folder(url.as_ref())
+                    .await
+                    .map_err(crate::drive::Error::Folder)?;
+                report_stage(sender, Stage::Saving);
+                self.archive
+                    .update_google_drive_folder(&url.folder_id(), listing)
+                    .await?;
+                Ok(serde_json::to_value(
+                    self.archive.google_drive_folder(&url.folder_id()).await?,
+                )?)
             }
             Request::DownloadGoogleDrive { url } => {
                 report_stage(sender, Stage::Downloading);

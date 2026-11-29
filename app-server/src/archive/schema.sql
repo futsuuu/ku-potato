@@ -127,6 +127,23 @@ CREATE TABLE IF NOT EXISTS lms_saved_files (
 );
 CREATE INDEX IF NOT EXISTS lms_saved_files_content_hash ON lms_saved_files(content_hash);
 
+CREATE TABLE IF NOT EXISTS google_drive_folders (
+    -- Google Driveのフォルダーごとの最終取得情報。取得成功時だけ更新し、一覧の完全性は判定しない
+    folder_id TEXT PRIMARY KEY NOT NULL CHECK (length(folder_id) BETWEEN 1 AND 256 AND folder_id NOT GLOB '*[^A-Za-z0-9_-]*'), -- Google DriveのフォルダーID
+    retrieval_id TEXT NOT NULL, -- 最後に成功した一覧取得を識別するID（UUID）。取得履歴への参照ではない
+    retrieved_at INTEGER NOT NULL CHECK (retrieved_at >= 0) -- 最後に取得が成功した時刻（Unixミリ秒）
+);
+CREATE TABLE IF NOT EXISTS google_drive_folder_entries (
+    -- フォルダー直下の項目ごとの最終観測情報。再取得で未観測になっても保持し、古い属性は残さない
+    folder_id TEXT NOT NULL REFERENCES google_drive_folders(folder_id), -- 親のGoogle DriveフォルダーID
+    entry_id TEXT NOT NULL CHECK (length(entry_id) BETWEEN 1 AND 256 AND entry_id NOT GLOB '*[^A-Za-z0-9_-]*'), -- Google Driveのファイルまたは子フォルダーのID
+    retrieval_id TEXT NOT NULL, -- この項目を最後に観測した一覧の取得ID（UUID）
+    kind TEXT NOT NULL CHECK (kind IN ('file', 'folder')), -- 項目種別：file（ファイル）、folder（子フォルダー）
+    name TEXT NOT NULL, -- 最後に観測した表示名。同名の別項目も許可する
+    url TEXT NOT NULL, -- resourcekeyを保持した、最後に観測した項目URL
+    PRIMARY KEY (folder_id, entry_id)
+);
+
 CREATE TABLE IF NOT EXISTS google_drive_saved_files (
     -- Google Driveのファイルごとの現在の保存ファイル。LMSの取得履歴とは独立して保持する
     file_id TEXT PRIMARY KEY NOT NULL CHECK (length(file_id) BETWEEN 1 AND 256 AND file_id NOT GLOB '*[^A-Za-z0-9_-]*'), -- Google DriveのファイルID。同じファイルへの複数のリンクで保存情報を共有する
