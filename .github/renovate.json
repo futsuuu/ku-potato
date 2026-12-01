@@ -6,6 +6,9 @@
   "semanticCommits": "disabled",
   "commitMessagePrefix": "*:",
   "commitMessageAction": "update",
+  "lockFileMaintenance": {
+    "commitMessageAction": "lock file maintenance"
+  },
   "packageRules": [
     {
       "matchManagers": ["npm"],
