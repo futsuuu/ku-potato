@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["schedule:weekly", ":maintainLockFilesMonthly"],
+  "enabledManagers": ["npm", "cargo", "github-actions"],
+  "separateMajorMinor": false,
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "*:",
+  "commitMessageAction": "update",
+  "packageRules": [
+    {
+      "matchManagers": ["npm"],
+      "groupName": "pnpm dependencies"
+    },
+    {
+      "matchManagers": ["cargo"],
+      "groupName": "Cargo dependencies"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "extends": ["schedule:monthly"],
+      "groupName": "GitHub Actions",
+      "commitMessagePrefix": ".github/workflows:"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript"],
+      "separateMajorMinor": true
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
