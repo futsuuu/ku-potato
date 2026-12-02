@@ -10,7 +10,32 @@ export const materialTypes: Record<Schema["Material"]["type"], string> = {
   feedback: "フィードバック",
   unknown: "不明",
 };
-export function formatDate(value: string) {
+export const reportStatuses: Record<Schema["ReportStatus"], string> = {
+  unviewed: "未閲覧",
+  unsubmitted: "未提出",
+  submitted: "提出済み",
+  "resubmission-required": "再提出が必要",
+  evaluated: "評価済み",
+  unknown: "不明",
+};
+export const testStatuses: Record<Schema["TestStatus"], string> = {
+  "not-started": "未実施",
+  "in-progress": "実施中",
+  completed: "実施済み",
+  unknown: "不明",
+};
+export const questionnaireStatuses: Record<Schema["QuestionnaireStatus"], string> = {
+  unanswered: "未回答",
+  answered: "回答済み",
+  unknown: "不明",
+};
+
+export function hasMaterialDetail(type: Schema["Material"]["type"]) {
+  return type === "material" || type === "report" || type === "test" || type === "questionnaire";
+}
+
+export function formatDate(value: string | null | undefined) {
+  if (value == null) return "不明";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "不明"

@@ -37,6 +37,50 @@ const report: Schema["Report"] = {
   correctionMode: "unknown",
   promptHtml: "<p>講義の内容をまとめてください。</p>",
 };
+const testMaterial: Schema["Material"] = {
+  ...material,
+  lmsMaterialId: "TST1",
+  name: "確認テスト",
+  type: "test",
+  status: "completed",
+};
+const questionnaireMaterial: Schema["Material"] = {
+  ...material,
+  lmsMaterialId: "QUE1",
+  name: "講義アンケート",
+  type: "questionnaire",
+  status: "unanswered",
+};
+const testOverview: Schema["TestOverview"] = {
+  status: "completed",
+  maximumScore: 12.5,
+  remainingAttempts: 0,
+  closesAt: "2026-10-10T03:00:00Z",
+  submissionDueAt: "2026-10-10T04:00:00Z",
+  precautions: "時間内に提出してください。",
+};
+const questionnaire: Schema["Questionnaire"] = {
+  status: "unanswered",
+  anonymous: false,
+  correctionMode: "limited",
+  correctionLimit: 0,
+  retrievedAt: "2026-10-01T01:00:00Z",
+  questions: [
+    {
+      prompt: "どの教室ですか",
+      description: "ひとつ選んでください。",
+      required: true,
+      kind: "single-choice",
+      choices: ["西", "東", "西"],
+    },
+    {
+      prompt: "感想はありますか",
+      required: false,
+      kind: "free-response",
+      choices: [],
+    },
+  ],
+};
 const assignment: Schema["Assignment"] = {
   lmsCourseId: "C 1",
   folderName: "第1回",
@@ -64,15 +108,23 @@ const api = {
         name: "第1回",
         descriptionHtml:
           '<p>今週の教材です。</p><a href="https://example.com/guide">案内</a><script>alert(1)</script>',
-        materials: [material, reportMaterial],
+        materials: [material, reportMaterial, testMaterial, questionnaireMaterial],
       },
     ],
   })),
-  detail: vi.fn<API["detail"]>(async (id) =>
-    id === reportMaterial.lmsMaterialId
-      ? { course, material: reportMaterial, report, resources: [] }
-      : { course, material, resources: [] },
-  ),
+  detail: vi.fn<API["detail"]>(async (id) => {
+    const resources: Schema["Resource"][] = [];
+    switch (id) {
+      case reportMaterial.lmsMaterialId:
+        return { course, material: reportMaterial, report, resources };
+      case testMaterial.lmsMaterialId:
+        return { course, material: testMaterial, testOverview, resources };
+      case questionnaireMaterial.lmsMaterialId:
+        return { course, material: questionnaireMaterial, questionnaire, resources };
+      default:
+        return { course, material, resources };
+    }
+  }),
 };
 let dispose: (() => void) | undefined;
 
@@ -239,6 +291,162 @@ it("opens a report from the course list and displays its prompt", async () => {
   );
   expect(document.querySelector("h2")?.textContent).toBe("課題内容");
 });
+
+it("opens a test overview from the course list and separates the two deadlines", async () => {
+  mount("/courses/C%201");
+  const selector = 'a.item-link[href="/courses/C%201/materials/TST1"]';
+  await vi.waitFor(() => expect(document.querySelector(selector)).not.toBeNull());
+  click(selector);
+  await title(testMaterial.name);
+  expect(document.querySelector("h2")?.textContent).toBe("テスト概要");
+  const facts = new Map(
+    [...document.querySelectorAll(".material-detail-facts dt")].map((label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent,
+    ]),
+  );
+  expect(facts.get("公開終了")).toContain("12:00");
+  expect(facts.get("提出期限")).toContain("13:00");
+  expect(facts.get("残りの実施回数")).toBe("0回");
+  expect(facts.get("今回の実施回次")).toBe("不明");
+  expect(document.querySelector(".material-detail-text")?.textContent).toBe(
+    testOverview.precautions,
+  );
+  const sync = document.querySelector<HTMLButtonElement>('button[aria-label="テストを同期"]');
+  await vi.waitFor(() => expect(sync?.disabled).toBe(false));
+  sync?.click();
+  await vi.waitFor(() =>
+    expect(api.detail).toHaveBeenLastCalledWith("TST1", "true", expect.anything()),
+  );
+});
+
+it.each([testMaterial, questionnaireMaterial])(
+  "keeps $name visible when first-time detail synchronization fails",
+  async (material) => {
+    let failSync!: (error: Error) => void;
+    const syncResult = new Promise<never>((_resolve, reject) => {
+      failSync = reject;
+    });
+    api.detail
+      .mockResolvedValueOnce({ course, material, resources: [] })
+      .mockReturnValueOnce(syncResult);
+    mount(`/courses/C%201/materials/${material.lmsMaterialId}`);
+
+    await title(material.name);
+    expect(api.detail.mock.calls.map(([id, sync]) => [id, sync])).toEqual([
+      [material.lmsMaterialId, "auto"],
+      [material.lmsMaterialId, "true"],
+    ]);
+    expect(document.querySelector(".page-content")?.textContent).toContain("期限なし");
+    expect(document.querySelector(".operation-progress")).not.toBeNull();
+
+    failSync(new Error("認証が必要です。"));
+    await vi.waitFor(() =>
+      expect(document.querySelector(".error-message")?.textContent).toBe("認証が必要です。"),
+    );
+    await title(material.name);
+    expect(document.querySelector(".page-content")?.textContent).toContain("期限なし");
+  },
+);
+
+it("distinguishes the updated listing from a test overview retained after synchronization", async () => {
+  const retrievedAt = "2026-10-01T01:00:00Z";
+  const oldDetail = {
+    course,
+    material: { ...testMaterial, status: "not-started" as const, retrievedAt },
+    resources: [],
+    testOverview: {
+      ...testOverview,
+      status: "not-started" as const,
+      remainingAttempts: 4,
+      retrievedAt,
+    },
+  };
+  api.detail.mockResolvedValueOnce(oldDetail).mockResolvedValueOnce({
+    ...oldDetail,
+    material: {
+      ...testMaterial,
+      archived: false,
+      materialLinkAvailable: false,
+      retrievedAt: "2026-10-02T01:00:00Z",
+    },
+  });
+  mount("/courses/C%201/materials/TST1");
+  await title(testMaterial.name);
+  expect(document.querySelector(".material-detail-section")?.textContent).toContain(
+    "詳細の取得日時",
+  );
+  click('button[aria-label="テストを同期"]');
+  await vi.waitFor(() =>
+    expect(document.querySelector(".page-content")?.textContent).toContain(
+      "教材一覧での状況: 実施済み",
+    ),
+  );
+
+  const section = document.querySelector(".material-detail-section");
+  expect(section?.textContent).toContain("過去の取得データ");
+  expect(section?.querySelector("time")?.dateTime).toBe(retrievedAt);
+  expect(section?.textContent).toContain("未実施");
+  expect(section?.textContent).toContain("4回");
+});
+
+it("opens a questionnaire from upcoming assignments and displays ordered read-only questions", async () => {
+  api.assignments.mockResolvedValueOnce({
+    assignments: [
+      {
+        ...assignment,
+        material: {
+          ...questionnaireMaterial,
+          publicationDeadlineKind: "at",
+          publicationDeadlineAt: "2099-12-20T14:59:00Z",
+        },
+      },
+    ],
+    failures: [],
+  });
+  mount("/assignments");
+  const selector = 'a.item-link[href="/courses/C%201/materials/QUE1"]';
+  await vi.waitFor(() => expect(document.querySelector(selector)).not.toBeNull());
+  click(selector);
+  await title(questionnaireMaterial.name);
+  const content = document.querySelector(".material-detail-section")!;
+  expect(content.textContent).toContain("記名");
+  expect(content.textContent).toContain("0回まで");
+  expect(content.textContent).toContain("単一選択・必須");
+  expect(content.textContent).toContain("ひとつ選んでください。");
+  expect(
+    [...content.querySelectorAll("ol > li > p:first-child")].map((node) => node.textContent),
+  ).toEqual(["どの教室ですか", "感想はありますか"]);
+  expect([...content.querySelectorAll("ol ul li")].map((node) => node.textContent)).toEqual([
+    "西",
+    "東",
+    "西",
+  ]);
+  expect(content.querySelector("input, textarea, button")).toBeNull();
+  expect(content.textContent).not.toContain("過去の取得データ");
+});
+
+it.each([false, true])(
+  "distinguishes an empty questionnaire snapshot from no snapshot (%s)",
+  async (retrieved) => {
+    api.detail.mockResolvedValueOnce({
+      course,
+      material: { ...questionnaireMaterial, archived: true },
+      resources: [],
+      questionnaire: retrieved ? { ...questionnaire, questions: [] } : undefined,
+    });
+    mount("/courses/C%201/materials/QUE1");
+    await title(questionnaireMaterial.name);
+    expect(document.querySelector(".no-content")?.textContent).toBe(
+      retrieved
+        ? "取得した詳細に設問はありません。"
+        : "過去に取得したアンケートの詳細はありません。",
+    );
+    expect(document.querySelector(".page-content")?.textContent?.includes("過去の取得データ")).toBe(
+      retrieved,
+    );
+  },
+);
 
 it("keeps Wails navigation on the root document with hash history", async () => {
   mount("/courses/C%201/materials/M%201", true);

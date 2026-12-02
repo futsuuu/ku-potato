@@ -28,7 +28,7 @@ export const Empty: Story = {
 export const Loading: Story = {
   args: {
     api: createStoryAPI({
-      detail: (_id, _sync, observe) => pending(observe, "fetching-resources"),
+      detail: (_id, _sync, observe) => pending(observe, "fetching-material-detail"),
     }),
   },
 };
