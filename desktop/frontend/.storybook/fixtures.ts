@@ -53,21 +53,29 @@ export const reportMaterial = {
   publicationDeadlineAt: "2099-12-15T14:59:00Z",
 } satisfies Schema["Material"];
 
+export const testMaterial = {
+  lmsMaterialId: "test-1",
+  name: "理解度テスト",
+  type: "test",
+  status: "not-started",
+  materialLinkAvailable: true,
+  publicationDeadlineKind: "at",
+  publicationDeadlineAt: "2099-12-18T14:59:00Z",
+} satisfies Schema["Material"];
+
+export const questionnaireMaterial = {
+  lmsMaterialId: "questionnaire-1",
+  name: "授業アンケート",
+  type: "questionnaire",
+  status: "unanswered",
+  materialLinkAvailable: true,
+  publicationDeadlineKind: "at",
+  publicationDeadlineAt: "2099-12-19T14:59:00Z",
+} satisfies Schema["Material"];
+
 export const otherMaterials: Schema["Material"][] = [
-  {
-    ...material,
-    lmsMaterialId: "test-1",
-    name: "理解度テスト",
-    type: "test",
-    status: "not-started",
-  },
-  {
-    ...material,
-    lmsMaterialId: "questionnaire-1",
-    name: "授業アンケート",
-    type: "questionnaire",
-    status: "answered",
-  },
+  testMaterial,
+  questionnaireMaterial,
   {
     ...material,
     lmsMaterialId: "learning-1",
@@ -191,6 +199,51 @@ export const report = {
     "<p>講義で学んだ内容をもとに、<strong>コンポーネント設計</strong>について1,000字程度で論じてください。</p><p>提出形式はPDFとします。</p>",
 } satisfies Schema["Report"];
 
+export const testOverview = {
+  status: testMaterial.status,
+  questionCount: 12,
+  maximumScore: 100,
+  timeLimitMinutes: 30,
+  opensAt: "2099-12-10T00:00:00Z",
+  closesAt: testMaterial.publicationDeadlineAt,
+  submissionDueAt: "2099-12-18T12:00:00Z",
+  resultsAvailableAt: "2099-12-22T00:00:00Z",
+  attemptNumber: 1,
+  remainingAttempts: 3,
+  precautions: "開始前に通信環境を確認してください。\n制限時間内に提出してください。",
+} satisfies Schema["TestOverview"];
+
+export const questionnaire = {
+  status: questionnaireMaterial.status,
+  anonymous: false,
+  opensAt: "2099-12-10T00:00:00Z",
+  closesAt: questionnaireMaterial.publicationDeadlineAt,
+  resultsAvailableAt: "2099-12-22T00:00:00Z",
+  correctionMode: "limited",
+  correctionLimit: 2,
+  questions: [
+    {
+      prompt: "今回の授業の難易度はどうでしたか。",
+      required: true,
+      kind: "single-choice",
+      choices: ["易しかった", "ちょうどよかった", "難しかった"],
+    },
+    {
+      prompt: "理解の助けになった教材はどれですか。",
+      description: "当てはまるものをすべて選んでください。",
+      required: true,
+      kind: "multiple-choice",
+      choices: ["講義スライド", "演習問題", "参考資料"],
+    },
+    {
+      prompt: "次回の授業に向けて希望があれば教えてください。",
+      required: false,
+      kind: "free-response",
+      choices: [],
+    },
+  ],
+} satisfies Schema["Questionnaire"];
+
 export const assignments: Result<"listAssignments"> = {
   assignments: [
     { lmsCourseId: course.lmsCourseId, folderName: folders[0].name, material: reportMaterial },
@@ -198,6 +251,11 @@ export const assignments: Result<"listAssignments"> = {
       lmsCourseId: "course-2",
       folderName: folders[1].name,
       material: getCourseFolders("course-2")[1].materials[0],
+    },
+    {
+      lmsCourseId: course.lmsCourseId,
+      folderName: folders[1].name,
+      material: questionnaireMaterial,
     },
   ],
   failures: [],
@@ -276,15 +334,24 @@ export function createStoryAPI(overrides: Partial<API> = {}): API {
           .flatMap((folder) => folder.materials)
           .find((item) => item.lmsMaterialId === id);
         if (!selected) continue;
-        return selected.type === "report"
-          ? { course: owner, material: selected, report, resources: [] }
-          : {
-              course: owner,
-              material: selected,
+        const detail = { course: owner, material: selected, resources: [] };
+        switch (selected.type) {
+          case "report":
+            return { ...detail, report };
+          case "test":
+            return { ...detail, testOverview };
+          case "questionnaire":
+            return { ...detail, questionnaire };
+          case "material":
+            return {
+              ...detail,
               resources: selected.archived
                 ? resources.map((resource) => ({ ...resource, archived: true }))
                 : resources,
             };
+          default:
+            return detail;
+        }
       }
       throw new Error(`Unknown story material: ${id}`);
     },

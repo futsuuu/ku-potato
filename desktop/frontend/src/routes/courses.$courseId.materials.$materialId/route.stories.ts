@@ -5,11 +5,14 @@ import {
   createStoryAPI,
   material,
   pending,
+  questionnaireMaterial,
   report,
   reportMaterial,
   resources,
+  testMaterial,
   unavailable,
 } from "../../../.storybook/fixtures";
+import { materialPath } from "../../workspace";
 
 const meta = {
   title: "Pages/MaterialDetail",
@@ -89,6 +92,41 @@ export const ArchivedReportNotRetrieved: Story = {
       detail: async () => ({
         course,
         material: { ...reportMaterial, archived: true },
+        resources: [],
+      }),
+    }),
+  },
+};
+export const TestOverview: Story = {
+  args: { path: materialPath(course.lmsCourseId, testMaterial.lmsMaterialId) },
+};
+export const TestOverviewNotRetrieved: Story = {
+  args: {
+    path: materialPath(course.lmsCourseId, testMaterial.lmsMaterialId),
+    api: createStoryAPI({
+      detail: async () => ({
+        course,
+        material: { ...testMaterial, materialLinkAvailable: false },
+        resources: [],
+      }),
+    }),
+  },
+};
+export const Questionnaire: Story = {
+  args: { path: materialPath(course.lmsCourseId, questionnaireMaterial.lmsMaterialId) },
+};
+export const ArchivedQuestionnaireNotRetrieved: Story = {
+  args: {
+    path: materialPath(course.lmsCourseId, questionnaireMaterial.lmsMaterialId),
+    api: createStoryAPI({
+      detail: async () => ({
+        course,
+        material: {
+          ...questionnaireMaterial,
+          archived: true,
+          publicationDeadlineKind: "closed",
+          materialLinkAvailable: false,
+        },
         resources: [],
       }),
     }),
