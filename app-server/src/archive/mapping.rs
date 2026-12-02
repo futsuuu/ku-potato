@@ -142,7 +142,57 @@ impl TryFrom<super::entity::lms_report_details::Model> for crate::model::Report 
             "textAnswerAllowed": row.text_answer_allowed,
             "fileAnswerAllowed": row.file_answer_allowed,
             "maxTotalFileBytes": row.max_total_file_bytes,
+            "retrievedAt": timestamp(row.retrieved_at)?,
         }))?)
+    }
+}
+
+impl TryFrom<super::entity::lms_test_overviews::Model> for crate::model::TestOverview {
+    type Error = super::Error;
+
+    fn try_from(row: super::entity::lms_test_overviews::Model) -> Result<Self, Self::Error> {
+        Ok(Self {
+            status: parse_enum(row.status)?,
+            question_count: decode_test_count(row.question_count)?,
+            maximum_score: row.maximum_score,
+            time_limit_minutes: decode_test_count(row.time_limit_minutes)?,
+            opens_at: row.opens_at.map(timestamp).transpose()?,
+            closes_at: row.closes_at.map(timestamp).transpose()?,
+            results_available_at: row.results_available_at.map(timestamp).transpose()?,
+            submission_due_at: row.submission_due_at.map(timestamp).transpose()?,
+            attempt_number: decode_test_count(row.attempt_number)?,
+            remaining_attempts: decode_test_count(row.remaining_attempts)?,
+            precautions: row.precautions,
+            retrieved_at: Some(timestamp(row.retrieved_at)?),
+        })
+    }
+}
+
+fn decode_test_count(value: Option<i64>) -> Result<Option<u32>, super::Error> {
+    value
+        .map(u32::try_from)
+        .transpose()
+        .map_err(|_| super::Error::InvalidData("stored test count"))
+}
+
+impl super::entity::lms_questionnaires::Model {
+    pub fn into_questionnaire(
+        self,
+        questions: Vec<crate::model::QuestionnaireQuestion>,
+    ) -> Result<crate::model::Questionnaire, super::Error> {
+        Ok(crate::model::Questionnaire {
+            status: parse_enum(self.status)?,
+            opens_at: self.opens_at.map(timestamp).transpose()?,
+            closes_at: self.closes_at.map(timestamp).transpose()?,
+            results_available_at: self.results_available_at.map(timestamp).transpose()?,
+            anonymous: self.anonymous,
+            correction: serde_json::from_value(serde_json::json!({
+                "correctionMode": self.correction_mode,
+                "correctionLimit": self.correction_limit,
+            }))?,
+            questions,
+            retrieved_at: Some(timestamp(self.retrieved_at)?),
+        })
     }
 }
 
@@ -303,32 +353,10 @@ impl TryFrom<crate::model::Report> for super::entity::lms_report_details::Active
                 ..Default::default()
             },
         };
-        let correction = match report.correction {
-            crate::model::Correction::Unknown => Self {
-                correction_mode: sea_orm::ActiveValue::Set("unknown".into()),
-                correction_limit: sea_orm::ActiveValue::Set(None),
-                ..submission
-            },
-            crate::model::Correction::NotAllowed => Self {
-                correction_mode: sea_orm::ActiveValue::Set("not-allowed".into()),
-                correction_limit: sea_orm::ActiveValue::Set(None),
-                ..submission
-            },
-            crate::model::Correction::Unlimited => Self {
-                correction_mode: sea_orm::ActiveValue::Set("unlimited".into()),
-                correction_limit: sea_orm::ActiveValue::Set(None),
-                ..submission
-            },
-            crate::model::Correction::Limited { limit } => Self {
-                correction_mode: sea_orm::ActiveValue::Set("limited".into()),
-                correction_limit: sea_orm::ActiveValue::Set(Some(
-                    i64::try_from(limit)
-                        .map_err(|_| super::Error::InvalidData("correction limit overflow"))?,
-                )),
-                ..submission
-            },
-        };
+        let correction = correction_columns(&report.correction)?;
         Ok(Self {
+            correction_mode: sea_orm::ActiveValue::Set(correction.mode.into()),
+            correction_limit: sea_orm::ActiveValue::Set(correction.limit),
             prompt_html: sea_orm::ActiveValue::Set(report.prompt_html),
             status: sea_orm::ActiveValue::Set(enum_text(&report.status)?),
             text_answer_allowed: sea_orm::ActiveValue::Set(report.text_answer_allowed),
@@ -342,9 +370,70 @@ impl TryFrom<crate::model::Report> for super::entity::lms_report_details::Active
                     })
                     .transpose()?,
             ),
-            ..correction
+            ..submission
         })
     }
+}
+
+impl TryFrom<crate::model::TestOverview> for super::entity::lms_test_overviews::ActiveModel {
+    type Error = super::Error;
+
+    fn try_from(test: crate::model::TestOverview) -> Result<Self, Self::Error> {
+        if test
+            .maximum_score
+            .is_some_and(|score| !score.is_finite() || score < 0.0)
+        {
+            return Err(super::Error::InvalidData("maximum score"));
+        }
+        Ok(Self {
+            status: sea_orm::ActiveValue::Set(enum_text(&test.status)?),
+            question_count: sea_orm::ActiveValue::Set(test.question_count.map(i64::from)),
+            maximum_score: sea_orm::ActiveValue::Set(test.maximum_score),
+            time_limit_minutes: sea_orm::ActiveValue::Set(test.time_limit_minutes.map(i64::from)),
+            opens_at: sea_orm::ActiveValue::Set(
+                test.opens_at.map(|value| value.timestamp_millis()),
+            ),
+            closes_at: sea_orm::ActiveValue::Set(
+                test.closes_at.map(|value| value.timestamp_millis()),
+            ),
+            results_available_at: sea_orm::ActiveValue::Set(
+                test.results_available_at
+                    .map(|value| value.timestamp_millis()),
+            ),
+            submission_due_at: sea_orm::ActiveValue::Set(
+                test.submission_due_at.map(|value| value.timestamp_millis()),
+            ),
+            attempt_number: sea_orm::ActiveValue::Set(test.attempt_number.map(i64::from)),
+            remaining_attempts: sea_orm::ActiveValue::Set(test.remaining_attempts.map(i64::from)),
+            precautions: sea_orm::ActiveValue::Set(test.precautions),
+            ..Default::default()
+        })
+    }
+}
+
+pub struct CorrectionColumns {
+    pub mode: &'static str,
+    pub limit: Option<i64>,
+}
+
+pub fn correction_columns(
+    correction: &crate::model::Correction,
+) -> Result<CorrectionColumns, super::Error> {
+    let mode = match correction {
+        crate::model::Correction::Unknown => "unknown",
+        crate::model::Correction::NotAllowed => "not-allowed",
+        crate::model::Correction::Unlimited => "unlimited",
+        crate::model::Correction::Limited { limit } => {
+            return Ok(CorrectionColumns {
+                mode: "limited",
+                limit: Some(
+                    i64::try_from(*limit)
+                        .map_err(|_| super::Error::InvalidData("correction limit overflow"))?,
+                ),
+            });
+        }
+    };
+    Ok(CorrectionColumns { mode, limit: None })
 }
 
 #[cfg(test)]
@@ -494,11 +583,15 @@ mod tests {
                     text_answer_allowed: Some(true),
                     file_answer_allowed: Some(false),
                     max_total_file_bytes: Some(1024),
-                    retrieved_at: None,
+                    retrieved_at: Some(chrono::DateTime::UNIX_EPOCH),
                 };
                 let expected = serde_json::to_value(&report).unwrap();
                 let row = crate::archive::entity::lms_report_details::ActiveModel {
-                    retrieval_id: sea_orm::ActiveValue::Set("retrieval".into()),
+                    id: sea_orm::ActiveValue::Set("retrieval".into()),
+                    lms_material_id: sea_orm::ActiveValue::Set("REP1".into()),
+                    retrieved_at: sea_orm::ActiveValue::Set(0),
+                    timestamp_millis: sea_orm::ActiveValue::Set(0),
+                    timestamp_counter: sea_orm::ActiveValue::Set(0),
                     ..report.try_into().unwrap()
                 }
                 .try_into_model()

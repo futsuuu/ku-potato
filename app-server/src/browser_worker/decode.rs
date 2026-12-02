@@ -365,28 +365,6 @@ fn report(value: super::protocol::Report) -> Result<crate::model::Report, super:
             crate::model::SubmissionPeriod::Unknown
         }
     };
-    let correction = match required(
-        required(value.correction_policy, "correction policy")?.kind,
-        "correction kind",
-    )? {
-        super::protocol::correction_policy::Kind::Unknown(()) => crate::model::Correction::Unknown,
-        super::protocol::correction_policy::Kind::NotAllowed(()) => {
-            crate::model::Correction::NotAllowed
-        }
-        super::protocol::correction_policy::Kind::Unlimited(()) => {
-            crate::model::Correction::Unlimited
-        }
-        super::protocol::correction_policy::Kind::Limited(limit) => {
-            crate::model::Correction::Limited {
-                limit: limit.try_into().map_err(|_| {
-                    super::Error::invalid_response(
-                        "correction limit",
-                        serde_json::json!({ "value": limit }),
-                    )
-                })?,
-            }
-        }
-    };
     Ok(crate::model::Report {
         prompt_html: value.prompt_html,
         status: enumeration(
@@ -395,7 +373,7 @@ fn report(value: super::protocol::Report) -> Result<crate::model::Report, super:
             |value: super::protocol::ReportStatus| value.as_str_name(),
         )?,
         submission,
-        correction,
+        correction: decode_correction(value.correction_policy)?,
         text_answer_allowed: value.text_answer_allowed,
         file_answer_allowed: value.file_answer_allowed,
         max_total_file_bytes: value
@@ -409,6 +387,125 @@ fn report(value: super::protocol::Report) -> Result<crate::model::Report, super:
                 })
             })
             .transpose()?,
+        retrieved_at: None,
+    })
+}
+
+fn decode_correction(
+    policy: Option<super::protocol::CorrectionPolicy>,
+) -> Result<crate::model::Correction, super::Error> {
+    Ok(
+        match required(
+            required(policy, "correction policy")?.kind,
+            "correction kind",
+        )? {
+            super::protocol::correction_policy::Kind::Unknown(()) => {
+                crate::model::Correction::Unknown
+            }
+            super::protocol::correction_policy::Kind::NotAllowed(()) => {
+                crate::model::Correction::NotAllowed
+            }
+            super::protocol::correction_policy::Kind::Unlimited(()) => {
+                crate::model::Correction::Unlimited
+            }
+            super::protocol::correction_policy::Kind::Limited(limit) => {
+                crate::model::Correction::Limited {
+                    limit: limit.try_into().map_err(|_| {
+                        super::Error::invalid_response(
+                            "correction limit",
+                            serde_json::json!({ "value": limit }),
+                        )
+                    })?,
+                }
+            }
+        },
+    )
+}
+
+fn check_publication_window(
+    opens_at: Option<chrono::DateTime<chrono::Utc>>,
+    closes_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> Result<(), super::Error> {
+    if opens_at
+        .zip(closes_at)
+        .is_some_and(|(opens, closes)| closes < opens)
+    {
+        return Err(super::Error::invalid_response(
+            "publication window",
+            serde_json::json!({ "opensAt": opens_at, "closesAt": closes_at }),
+        ));
+    }
+    Ok(())
+}
+
+fn decode_test_overview(
+    value: super::protocol::TestOverview,
+) -> Result<crate::model::TestOverview, super::Error> {
+    let opens_at = value.opens_at.map(timestamp).transpose()?;
+    let closes_at = value.closes_at.map(timestamp).transpose()?;
+    check_publication_window(opens_at, closes_at)?;
+    if let Some(score) = value.maximum_score
+        && (!score.is_finite() || score < 0.0)
+    {
+        return Err(super::Error::invalid_response(
+            "maximum score",
+            serde_json::json!({ "value": score.to_string() }),
+        ));
+    }
+    Ok(crate::model::TestOverview {
+        status: enumeration(
+            value.status,
+            "TEST_STATUS_",
+            |value: super::protocol::TestStatus| value.as_str_name(),
+        )?,
+        question_count: value.question_count,
+        maximum_score: value.maximum_score,
+        time_limit_minutes: value.time_limit_minutes,
+        opens_at,
+        closes_at,
+        results_available_at: value.results_available_at.map(timestamp).transpose()?,
+        submission_due_at: value.submission_due_at.map(timestamp).transpose()?,
+        attempt_number: value.attempt_number,
+        remaining_attempts: value.remaining_attempts,
+        precautions: value.precautions,
+        retrieved_at: None,
+    })
+}
+
+fn decode_questionnaire(
+    value: super::protocol::Questionnaire,
+) -> Result<crate::model::Questionnaire, super::Error> {
+    let opens_at = value.opens_at.map(timestamp).transpose()?;
+    let closes_at = value.closes_at.map(timestamp).transpose()?;
+    check_publication_window(opens_at, closes_at)?;
+    Ok(crate::model::Questionnaire {
+        status: enumeration(
+            value.status,
+            "QUESTIONNAIRE_STATUS_",
+            |value: super::protocol::QuestionnaireStatus| value.as_str_name(),
+        )?,
+        opens_at,
+        closes_at,
+        results_available_at: value.results_available_at.map(timestamp).transpose()?,
+        anonymous: value.anonymous,
+        correction: decode_correction(value.correction_policy)?,
+        questions: value
+            .questions
+            .into_iter()
+            .map(|question| {
+                Ok(crate::model::QuestionnaireQuestion {
+                    prompt: question.prompt,
+                    description: question.description,
+                    required: question.required,
+                    kind: enumeration(
+                        question.kind,
+                        "QUESTIONNAIRE_QUESTION_KIND_",
+                        |value: super::protocol::QuestionnaireQuestionKind| value.as_str_name(),
+                    )?,
+                    choices: question.choices,
+                })
+            })
+            .collect::<Result<_, super::Error>>()?,
         retrieved_at: None,
     })
 }
@@ -448,9 +545,15 @@ pub fn snapshot(value: super::protocol::Snapshot) -> Result<crate::model::Snapsh
                 material_id: id.value.try_into()?,
                 resources,
                 report: value.report.map(report).transpose()?,
+                test_overview: value.test_overview.map(decode_test_overview).transpose()?,
+                questionnaire: value.questionnaire.map(decode_questionnaire).transpose()?,
             })
         }
-        None if value.resource_list.is_some() || value.report.is_some() => {
+        None if value.resource_list.is_some()
+            || value.report.is_some()
+            || value.test_overview.is_some()
+            || value.questionnaire.is_some() =>
+        {
             return Err(super::Error::invalid_response(
                 "contents material ID",
                 serde_json::Value::Null,
@@ -463,6 +566,39 @@ pub fn snapshot(value: super::protocol::Snapshot) -> Result<crate::model::Snapsh
         materials: value.course_materials.map(materials).transpose()?,
         contents,
     })
+}
+
+#[test]
+fn test_overview_rejects_invalid_scores_and_publication_order() {
+    for score in [f64::NAN, f64::INFINITY, -1.0] {
+        assert!(matches!(
+            decode_test_overview(super::protocol::TestOverview {
+                maximum_score: Some(score),
+                ..Default::default()
+            }),
+            Err(super::Error::InvalidResponse {
+                field: "maximum score",
+                ..
+            })
+        ));
+    }
+    assert!(matches!(
+        decode_test_overview(super::protocol::TestOverview {
+            opens_at: Some(prost_types::Timestamp {
+                seconds: 2,
+                nanos: 0
+            }),
+            closes_at: Some(prost_types::Timestamp {
+                seconds: 1,
+                nanos: 0
+            }),
+            ..Default::default()
+        }),
+        Err(super::Error::InvalidResponse {
+            field: "publication window",
+            ..
+        })
+    ));
 }
 
 #[test]

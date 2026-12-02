@@ -64,6 +64,7 @@ pub(crate) mod tests {
     pub(crate) struct Service {
         pub courses_calls: std::sync::atomic::AtomicUsize,
         pub cookie_calls: std::sync::atomic::AtomicUsize,
+        pub snapshot_override: std::sync::Mutex<Option<crate::browser_worker::protocol::Snapshot>>,
         pub require_renewal: std::sync::atomic::AtomicBool,
         pub renewed: std::sync::atomic::AtomicBool,
         pub truncated: std::sync::atomic::AtomicBool,
@@ -298,9 +299,17 @@ pub(crate) mod tests {
             if request.get_ref().course_id.as_ref().unwrap().value == "missing-snapshot" {
                 return Ok(tonic::Response::new(Default::default()));
             }
-            let mut value = snapshot();
+            let mut value = self
+                .snapshot_override
+                .lock()
+                .unwrap()
+                .clone()
+                .unwrap_or_else(snapshot);
             value.material_id = None;
             value.resource_list = None;
+            value.report = None;
+            value.test_overview = None;
+            value.questionnaire = None;
             Ok(tonic::Response::new(
                 crate::browser_worker::protocol::MaterialsResponse {
                     snapshot: Some(value),
@@ -319,7 +328,13 @@ pub(crate) mod tests {
             Ok(tonic::Response::new(
                 crate::browser_worker::protocol::ResourcesResponse {
                     snapshot: (request.get_ref().material_id.as_ref().unwrap().value != "MAT0")
-                        .then(snapshot),
+                        .then(|| {
+                            self.snapshot_override
+                                .lock()
+                                .unwrap()
+                                .clone()
+                                .unwrap_or_else(snapshot)
+                        }),
                 },
             ))
         }

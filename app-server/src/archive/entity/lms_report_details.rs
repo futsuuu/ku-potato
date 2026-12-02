@@ -6,7 +6,12 @@ use sea_orm::entity::prelude::*;
 #[sea_orm(table_name = "lms_report_details")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false, column_type = "Text")]
-    pub retrieval_id: String,
+    pub id: String,
+    pub retrieved_at: i64,
+    pub timestamp_millis: i64,
+    pub timestamp_counter: i64,
+    #[sea_orm(column_type = "Text")]
+    pub lms_material_id: String,
     #[sea_orm(column_type = "Text", nullable)]
     pub prompt_html: Option<String>,
     #[sea_orm(column_type = "Text")]
@@ -24,21 +29,6 @@ pub struct Model {
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
-    #[sea_orm(
-        belongs_to = "super::lms_report_detail_retrievals::Entity",
-        from = "Column::RetrievalId",
-        to = "super::lms_report_detail_retrievals::Column::Id",
-        on_update = "NoAction",
-        on_delete = "NoAction"
-    )]
-    LmsReportDetailRetrievals,
-}
-
-impl Related<super::lms_report_detail_retrievals::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::LmsReportDetailRetrievals.def()
-    }
-}
+pub enum Relation {}
 
 impl ActiveModelBehavior for ActiveModel {}

@@ -100,28 +100,115 @@ pub async fn append(
             });
         }
         if let Some(report) = contents.report {
-            let id = uuid::Uuid::new_v4().to_string();
-            super::entity::lms_report_detail_retrievals::ActiveModel {
-                id: sea_orm::ActiveValue::Set(id.clone()),
+            super::entity::lms_report_details::ActiveModel {
+                id: sea_orm::ActiveValue::Set(uuid::Uuid::new_v4().to_string()),
                 retrieved_at: sea_orm::ActiveValue::Set(timestamp.retrieved_at_millis),
                 timestamp_millis: sea_orm::ActiveValue::Set(timestamp.logical_millis),
                 timestamp_counter: sea_orm::ActiveValue::Set(timestamp.logical_counter),
                 lms_material_id: sea_orm::ActiveValue::Set(
                     contents.material_id.as_ref().to_owned(),
                 ),
-            }
-            .insert(connection)
-            .await?;
-
-            super::entity::lms_report_details::ActiveModel {
-                retrieval_id: sea_orm::ActiveValue::Set(id),
                 ..report.try_into()?
             }
             .insert(connection)
             .await?;
         }
+        if let Some(test) = contents.test_overview {
+            super::entity::lms_test_overviews::ActiveModel {
+                id: sea_orm::ActiveValue::Set(uuid::Uuid::new_v4().to_string()),
+                retrieved_at: sea_orm::ActiveValue::Set(timestamp.retrieved_at_millis),
+                timestamp_millis: sea_orm::ActiveValue::Set(timestamp.logical_millis),
+                timestamp_counter: sea_orm::ActiveValue::Set(timestamp.logical_counter),
+                lms_material_id: sea_orm::ActiveValue::Set(
+                    contents.material_id.as_ref().to_owned(),
+                ),
+                ..test.try_into()?
+            }
+            .insert(connection)
+            .await?;
+        }
+        if let Some(questionnaire) = contents.questionnaire {
+            insert_questionnaire(connection, &timestamp, &contents.material_id, questionnaire)
+                .await?;
+        }
     }
     Ok(resource_retrieval)
+}
+
+async fn insert_questionnaire(
+    connection: &sea_orm::DatabaseTransaction,
+    timestamp: &super::Timestamp,
+    material: &crate::model::MaterialId,
+    questionnaire: crate::model::Questionnaire,
+) -> Result<(), super::Error> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let correction = super::mapping::correction_columns(&questionnaire.correction)?;
+    super::entity::lms_questionnaires::ActiveModel {
+        id: sea_orm::ActiveValue::Set(id.clone()),
+        retrieved_at: sea_orm::ActiveValue::Set(timestamp.retrieved_at_millis),
+        timestamp_millis: sea_orm::ActiveValue::Set(timestamp.logical_millis),
+        timestamp_counter: sea_orm::ActiveValue::Set(timestamp.logical_counter),
+        lms_material_id: sea_orm::ActiveValue::Set(material.as_ref().to_owned()),
+        status: sea_orm::ActiveValue::Set(super::mapping::enum_text(&questionnaire.status)?),
+        opens_at: sea_orm::ActiveValue::Set(
+            questionnaire.opens_at.map(|value| value.timestamp_millis()),
+        ),
+        closes_at: sea_orm::ActiveValue::Set(
+            questionnaire
+                .closes_at
+                .map(|value| value.timestamp_millis()),
+        ),
+        results_available_at: sea_orm::ActiveValue::Set(
+            questionnaire
+                .results_available_at
+                .map(|value| value.timestamp_millis()),
+        ),
+        anonymous: sea_orm::ActiveValue::Set(questionnaire.anonymous),
+        correction_mode: sea_orm::ActiveValue::Set(correction.mode.into()),
+        correction_limit: sea_orm::ActiveValue::Set(correction.limit),
+    }
+    .insert(connection)
+    .await?;
+    // Keep each statement within SQLite's conservative 999-bind limit.
+    const QUESTION_BATCH_SIZE: usize = 999 / 6;
+    const CHOICE_BATCH_SIZE: usize = 999 / 4;
+    let mut pending = questionnaire.questions.into_iter().enumerate().peekable();
+    while pending.peek().is_some() {
+        let mut questions = Vec::new();
+        let mut choices = Vec::new();
+        for (position, question) in pending.by_ref().take(QUESTION_BATCH_SIZE) {
+            questions.push(super::entity::lms_questionnaire_questions::ActiveModel {
+                retrieval_id: sea_orm::ActiveValue::Set(id.clone()),
+                position: sea_orm::ActiveValue::Set(position as i64),
+                prompt: sea_orm::ActiveValue::Set(question.prompt),
+                description: sea_orm::ActiveValue::Set(question.description),
+                required: sea_orm::ActiveValue::Set(question.required),
+                kind: sea_orm::ActiveValue::Set(super::mapping::enum_text(&question.kind)?),
+            });
+            choices.extend(question.choices.into_iter().enumerate().map(
+                |(choice_position, label)| {
+                    super::entity::lms_questionnaire_question_choices::ActiveModel {
+                        retrieval_id: sea_orm::ActiveValue::Set(id.clone()),
+                        question_position: sea_orm::ActiveValue::Set(position as i64),
+                        position: sea_orm::ActiveValue::Set(choice_position as i64),
+                        label: sea_orm::ActiveValue::Set(label),
+                    }
+                },
+            ));
+        }
+        super::entity::lms_questionnaire_questions::Entity::insert_many(questions)
+            .exec_without_returning(connection)
+            .await?;
+        let mut choices = choices.into_iter().peekable();
+        while choices.peek().is_some() {
+            super::entity::lms_questionnaire_question_choices::Entity::insert_many(
+                choices.by_ref().take(CHOICE_BATCH_SIZE),
+            )
+            .exec_without_returning(connection)
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 pub async fn courses(
@@ -391,33 +478,122 @@ pub async fn material_detail(
             resources.push(resource);
         }
     }
-    let mut report = None;
-    if matches!(material.kind, crate::model::MaterialKind::Report { .. }) {
-        let retrieval = super::entity::lms_report_detail_retrievals::Entity::find()
-            .filter(
-                super::entity::lms_report_detail_retrievals::Column::LmsMaterialId.eq(id.as_ref()),
-            )
-            .order_by_desc(super::entity::lms_report_detail_retrievals::Column::TimestampMillis)
-            .order_by_desc(super::entity::lms_report_detail_retrievals::Column::TimestampCounter)
-            .order_by_desc(super::entity::lms_report_detail_retrievals::Column::Id)
-            .one(connection)
-            .await?;
-        if let Some(retrieval) = retrieval {
-            let row = super::entity::lms_report_details::Entity::find_by_id(retrieval.id)
-                .one(connection)
-                .await?
-                .ok_or(super::Error::InvalidData("stored report"))?;
-            let mut detail: crate::model::Report = row.try_into()?;
-            detail.retrieved_at = Some(super::mapping::timestamp(retrieval.retrieved_at)?);
-            report = Some(detail);
-        }
-    }
-    Ok(crate::model::Detail {
+    let mut detail = crate::model::Detail {
         course,
         material,
         resources,
-        report,
-    })
+        report: None,
+        test_overview: None,
+        questionnaire: None,
+    };
+    match detail.material.kind {
+        crate::model::MaterialKind::Report { .. } => {
+            detail.report = super::entity::lms_report_details::Entity::find()
+                .filter(super::entity::lms_report_details::Column::LmsMaterialId.eq(id.as_ref()))
+                .order_by_desc(super::entity::lms_report_details::Column::TimestampMillis)
+                .order_by_desc(super::entity::lms_report_details::Column::TimestampCounter)
+                .order_by_desc(super::entity::lms_report_details::Column::Id)
+                .one(connection)
+                .await?
+                .map(TryInto::try_into)
+                .transpose()?;
+        }
+        crate::model::MaterialKind::Test { .. } => {
+            detail.test_overview = super::entity::lms_test_overviews::Entity::find()
+                .filter(super::entity::lms_test_overviews::Column::LmsMaterialId.eq(id.as_ref()))
+                .order_by_desc(super::entity::lms_test_overviews::Column::TimestampMillis)
+                .order_by_desc(super::entity::lms_test_overviews::Column::TimestampCounter)
+                .order_by_desc(super::entity::lms_test_overviews::Column::Id)
+                .one(connection)
+                .await?
+                .map(TryInto::try_into)
+                .transpose()?;
+        }
+        crate::model::MaterialKind::Questionnaire { .. } => {
+            detail.questionnaire = latest_questionnaire(connection, id).await?;
+        }
+        _ => (),
+    }
+    Ok(detail)
+}
+
+async fn latest_questionnaire(
+    connection: &impl sea_orm::ConnectionTrait,
+    id: &crate::model::MaterialId,
+) -> Result<Option<crate::model::Questionnaire>, super::Error> {
+    let Some(row) = super::entity::lms_questionnaires::Entity::find()
+        .filter(super::entity::lms_questionnaires::Column::LmsMaterialId.eq(id.as_ref()))
+        .order_by_desc(super::entity::lms_questionnaires::Column::TimestampMillis)
+        .order_by_desc(super::entity::lms_questionnaires::Column::TimestampCounter)
+        .order_by_desc(super::entity::lms_questionnaires::Column::Id)
+        .one(connection)
+        .await?
+    else {
+        return Ok(None);
+    };
+    let questions = super::entity::lms_questionnaire_questions::Entity::find()
+        .find_with_related(super::entity::lms_questionnaire_question_choices::Entity)
+        .filter(super::entity::lms_questionnaire_questions::Column::RetrievalId.eq(&row.id))
+        .order_by_asc(super::entity::lms_questionnaire_questions::Column::Position)
+        .order_by_asc(super::entity::lms_questionnaire_question_choices::Column::Position)
+        .all(connection)
+        .await?
+        .into_iter()
+        .map(|(question, choices)| {
+            Ok(crate::model::QuestionnaireQuestion {
+                prompt: question.prompt,
+                description: question.description,
+                required: question.required,
+                kind: super::mapping::parse_enum(question.kind)?,
+                choices: choices.into_iter().map(|choice| choice.label).collect(),
+            })
+        })
+        .collect::<Result<_, super::Error>>()?;
+    Ok(Some(row.into_questionnaire(questions)?))
+}
+
+#[tokio::test]
+async fn questionnaire_batches_preserve_question_and_choice_order() {
+    use sea_orm::TransactionTrait as _;
+
+    let store = super::Store::open("sqlite::memory:").await.unwrap();
+    let material = "QUE1".to_owned().try_into().unwrap();
+    let questions: Vec<_> = (0..170)
+        .map(|position| crate::model::QuestionnaireQuestion {
+            prompt: format!("Question {position}"),
+            description: (position % 2 == 0).then(|| "Pick one".into()),
+            required: position % 2 == 0,
+            kind: crate::model::QuestionnaireQuestionKind::SingleChoice,
+            choices: (0..if position == 0 { 260 } else { 2 })
+                .map(|choice| format!("Choice {}", choice % 259))
+                .collect(),
+        })
+        .collect();
+    let expected = serde_json::to_value(&questions).unwrap();
+    let transaction = store.connection.begin().await.unwrap();
+    insert_questionnaire(
+        &transaction,
+        &super::next_timestamp(&transaction).await.unwrap(),
+        &material,
+        crate::model::Questionnaire {
+            status: crate::model::QuestionnaireStatus::Unanswered,
+            opens_at: None,
+            closes_at: None,
+            results_available_at: None,
+            anonymous: None,
+            correction: crate::model::Correction::Unknown,
+            questions,
+            retrieved_at: None,
+        },
+    )
+    .await
+    .unwrap();
+    transaction.commit().await.unwrap();
+    let actual = latest_questionnaire(&store.connection, &material)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(serde_json::to_value(actual.questions).unwrap(), expected);
 }
 
 pub async fn saved_file(
