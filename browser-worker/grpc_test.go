@@ -49,18 +49,22 @@ func (s *fakeSource) Courses(context.Context) (*workerproto.CoursesResponse, err
 	}, nil
 }
 
-func (*fakeSource) Materials(context.Context, string) (*workerproto.Snapshot, error) {
+func (*fakeSource) Materials(_ context.Context, course string) (*workerproto.Snapshot, error) {
 	return &workerproto.Snapshot{
-		MaterialId:   &workerproto.MaterialId{Value: "SRY1"},
-		ResourceList: &workerproto.ResourceList{},
+		CourseMaterials: &workerproto.CourseMaterials{
+			CourseId: &workerproto.CourseId{Value: course},
+		},
 	}, nil
 }
 
-func (*fakeSource) Resources(_ context.Context, material, _ string) (*workerproto.Snapshot, error) {
+func (*fakeSource) MaterialContents(
+	_ context.Context,
+	material, _ string,
+) (*workerproto.Snapshot, error) {
+	snapshot := &workerproto.Snapshot{MaterialId: &workerproto.MaterialId{Value: material}}
 	switch material {
 	case "TES1":
-		return &workerproto.Snapshot{
-			MaterialId: &workerproto.MaterialId{Value: material},
+		snapshot.Detail = &workerproto.Snapshot_TestOverview{
 			TestOverview: &workerproto.TestOverview{
 				Status:            workerproto.TestStatus_TEST_STATUS_NOT_STARTED,
 				QuestionCount:     new(uint32(3)),
@@ -69,10 +73,9 @@ func (*fakeSource) Resources(_ context.Context, material, _ string) (*workerprot
 				Precautions:       new("Submit within the time limit."),
 				SubmissionDueAt:   &timestamppb.Timestamp{Seconds: 42},
 			},
-		}, nil
+		}
 	case "ANK1":
-		return &workerproto.Snapshot{
-			MaterialId: &workerproto.MaterialId{Value: material},
+		snapshot.Detail = &workerproto.Snapshot_Questionnaire{
 			Questionnaire: &workerproto.Questionnaire{
 				Status:    workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED,
 				Anonymous: new(false),
@@ -84,12 +87,13 @@ func (*fakeSource) Resources(_ context.Context, material, _ string) (*workerprot
 					},
 				},
 			},
-		}, nil
+		}
+	default:
+		snapshot.Detail = &workerproto.Snapshot_ResourceList{
+			ResourceList: &workerproto.ResourceList{},
+		}
 	}
-	return &workerproto.Snapshot{
-		MaterialId:   &workerproto.MaterialId{Value: "SRY1"},
-		ResourceList: &workerproto.ResourceList{},
-	}, nil
+	return snapshot, nil
 }
 
 func (s *fakeSource) Download(
@@ -106,8 +110,10 @@ func (s *fakeSource) Download(
 	}
 	return browser.DownloadResult{
 		Snapshot: &workerproto.Snapshot{
-			MaterialId:   &workerproto.MaterialId{Value: "SRY1"},
-			ResourceList: &workerproto.ResourceList{},
+			MaterialId: &workerproto.MaterialId{Value: "SRY1"},
+			Detail: &workerproto.Snapshot_ResourceList{
+				ResourceList: &workerproto.ResourceList{},
+			},
 		},
 		Path:     s.path,
 		Filename: "handout.pdf",
@@ -215,16 +221,19 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		ctx,
 		&workerproto.MaterialsRequest{CourseId: &workerproto.CourseId{Value: "KOG1"}},
 	)
-	if err != nil || snapshot.GetSnapshot().GetResourceList() == nil {
-		t.Fatalf("empty fetched resource list lost: %v %v", snapshot, err)
+	if err != nil ||
+		snapshot.GetSnapshot().GetCourseMaterials().GetCourseId().GetValue() != "KOG1" ||
+		snapshot.GetSnapshot().GetDetail() != nil {
+		t.Fatalf("course materials snapshot lost: %v %v", snapshot, err)
 	}
-	resources, err := client.Resources(ctx, &workerproto.ResourcesRequest{
+	resources, err := client.MaterialContents(ctx, &workerproto.MaterialContentsRequest{
 		MaterialId: &workerproto.MaterialId{Value: "SRY1"},
 	})
-	if err != nil || !proto.Equal(resources.GetSnapshot(), snapshot.GetSnapshot()) {
-		t.Fatalf("resource snapshot lost: %v %v", resources, err)
+	if err != nil || resources.GetSnapshot().GetResourceList() == nil ||
+		resources.GetSnapshot().GetMaterialId().GetValue() != "SRY1" {
+		t.Fatalf("empty fetched resource list lost: %v %v", resources, err)
 	}
-	test, err := client.Resources(ctx, &workerproto.ResourcesRequest{
+	test, err := client.MaterialContents(ctx, &workerproto.MaterialContentsRequest{
 		MaterialId: &workerproto.MaterialId{Value: "TES1"},
 	})
 	overview := test.GetSnapshot().GetTestOverview()
@@ -238,7 +247,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		test.GetSnapshot().GetResourceList() != nil {
 		t.Fatalf("test overview lost: %v %v", test, err)
 	}
-	questionnaireResponse, err := client.Resources(ctx, &workerproto.ResourcesRequest{
+	questionnaireResponse, err := client.MaterialContents(ctx, &workerproto.MaterialContentsRequest{
 		MaterialId: &workerproto.MaterialId{Value: "ANK1"},
 	})
 	questionnaire := questionnaireResponse.GetSnapshot().GetQuestionnaire()
@@ -284,8 +293,8 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		},
 	}
 	source.result = &browser.DownloadResult{Snapshot: &workerproto.Snapshot{
-		MaterialId:   &workerproto.MaterialId{Value: "SRY1"},
-		ResourceList: &workerproto.ResourceList{},
+		MaterialId: &workerproto.MaterialId{Value: "SRY1"},
+		Detail:     &workerproto.Snapshot_ResourceList{ResourceList: &workerproto.ResourceList{}},
 	}}
 	failureStream, err := client.Download(
 		ctx,

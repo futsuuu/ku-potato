@@ -760,13 +760,11 @@ async fn resource_retrieval(operations: &Coordinator) -> crate::archive::Resourc
         .fetch_material_contents(&"MAT1".to_owned().try_into().unwrap(), None)
         .await
         .unwrap();
-    let resources = snapshot
-        .contents
-        .as_mut()
-        .unwrap()
-        .resources
-        .as_mut()
-        .unwrap();
+    let Some(crate::model::MaterialContent::Resources(resources)) =
+        &mut snapshot.contents.as_mut().unwrap().detail
+    else {
+        panic!("expected resource list in fixture");
+    };
     let mut second = resources[0].clone();
     second.id = "SRS2".to_owned().try_into().unwrap();
     resources.push(second);

@@ -2436,7 +2436,7 @@ mod tests {
             })
             .collect();
         wire.material_id = None;
-        wire.resource_list = None;
+        wire.detail = None;
         *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
         let events = stream(&router, "GET", "/courses/course1/materials?sync=true", "").await;
         assert_eq!(events.last().unwrap().0, "result", "{events:?}");
@@ -2453,46 +2453,49 @@ mod tests {
             }
 
             wire.material_id = Some(protocol::MaterialId { value: id.into() });
-            wire.test_overview = (id == "TST1").then(|| protocol::TestOverview {
-                status: protocol::TestStatus::Completed.into(),
-                opens_at: Some(prost_types::Timestamp {
-                    seconds: 10,
-                    nanos: 0,
-                }),
-                closes_at: Some(prost_types::Timestamp {
-                    seconds: 20,
-                    nanos: 0,
-                }),
-                submission_due_at: Some(prost_types::Timestamp {
-                    seconds: 30,
-                    nanos: 0,
-                }),
-                maximum_score: Some(12.5),
-                remaining_attempts: Some(0),
-                precautions: Some("read carefully".into()),
-                ..Default::default()
-            });
-            wire.questionnaire = (id == "QUE1").then(|| protocol::Questionnaire {
-                status: protocol::QuestionnaireStatus::Unanswered.into(),
-                anonymous: Some(false),
-                correction_policy: Some(protocol::CorrectionPolicy {
-                    kind: Some(protocol::correction_policy::Kind::Limited(0)),
-                }),
-                questions: vec![
-                    protocol::QuestionnaireQuestion {
-                        prompt: "Place".into(),
-                        description: Some("Pick one".into()),
-                        required: true,
-                        kind: protocol::QuestionnaireQuestionKind::SingleChoice.into(),
-                        choices: vec!["West".into(), "East".into(), "West".into()],
-                    },
-                    protocol::QuestionnaireQuestion {
-                        prompt: "Why?".into(),
-                        kind: protocol::QuestionnaireQuestionKind::FreeResponse.into(),
-                        ..Default::default()
-                    },
-                ],
-                ..Default::default()
+            wire.detail = Some(if id == "TST1" {
+                protocol::snapshot::Detail::TestOverview(protocol::TestOverview {
+                    status: protocol::TestStatus::Completed.into(),
+                    opens_at: Some(prost_types::Timestamp {
+                        seconds: 10,
+                        nanos: 0,
+                    }),
+                    closes_at: Some(prost_types::Timestamp {
+                        seconds: 20,
+                        nanos: 0,
+                    }),
+                    submission_due_at: Some(prost_types::Timestamp {
+                        seconds: 30,
+                        nanos: 0,
+                    }),
+                    maximum_score: Some(12.5),
+                    remaining_attempts: Some(0),
+                    precautions: Some("read carefully".into()),
+                    ..Default::default()
+                })
+            } else {
+                protocol::snapshot::Detail::Questionnaire(protocol::Questionnaire {
+                    status: protocol::QuestionnaireStatus::Unanswered.into(),
+                    anonymous: Some(false),
+                    correction_policy: Some(protocol::CorrectionPolicy {
+                        kind: Some(protocol::correction_policy::Kind::Limited(0)),
+                    }),
+                    questions: vec![
+                        protocol::QuestionnaireQuestion {
+                            prompt: "Place".into(),
+                            description: Some("Pick one".into()),
+                            required: true,
+                            kind: protocol::QuestionnaireQuestionKind::SingleChoice.into(),
+                            choices: vec!["West".into(), "East".into(), "West".into()],
+                        },
+                        protocol::QuestionnaireQuestion {
+                            prompt: "Why?".into(),
+                            kind: protocol::QuestionnaireQuestionKind::FreeResponse.into(),
+                            ..Default::default()
+                        },
+                    ],
+                    ..Default::default()
+                })
             });
             *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
             let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
@@ -2528,20 +2531,28 @@ mod tests {
                 assert_eq!(events.last().unwrap().1, *result);
             }
 
-            wire.test_overview = None;
-            wire.questionnaire = None;
-            *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
+            let mut listing_only = wire.clone();
+            listing_only.detail = None;
+            let material = &mut listing_only.course_materials.as_mut().unwrap().folders[0]
+                .materials[usize::from(id == "QUE1")];
+            material.material_link_available = false;
+            *fixture.service.snapshot_override.lock().unwrap() = Some(listing_only);
             let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
-            assert_eq!(&events.last().unwrap().1["data"][field], detail);
+            let data = &events.last().unwrap().1["data"];
+            assert_eq!(data["material"]["archived"], false);
+            assert_eq!(data["material"]["materialLinkAvailable"], false);
+            assert_eq!(&data[field], detail);
         }
 
-        wire.questionnaire = Some(protocol::Questionnaire {
-            status: protocol::QuestionnaireStatus::Answered.into(),
-            correction_policy: Some(protocol::CorrectionPolicy {
-                kind: Some(protocol::correction_policy::Kind::Unknown(())),
-            }),
-            ..Default::default()
-        });
+        wire.detail = Some(protocol::snapshot::Detail::Questionnaire(
+            protocol::Questionnaire {
+                status: protocol::QuestionnaireStatus::Answered.into(),
+                correction_policy: Some(protocol::CorrectionPolicy {
+                    kind: Some(protocol::correction_policy::Kind::Unknown(())),
+                }),
+                ..Default::default()
+            },
+        ));
         *fixture.service.snapshot_override.lock().unwrap() = Some(wire);
         let events = stream(&router, "GET", "/materials/QUE1?sync=true", "").await;
         let detail = &events.last().unwrap().1["data"]["questionnaire"];

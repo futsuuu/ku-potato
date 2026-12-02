@@ -337,7 +337,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		items[2].GetTest().GetStatus() != workerproto.TestStatus_TEST_STATUS_NOT_STARTED {
 		t.Fatal("report or test status missing from the material listing", items)
 	}
-	report, err := browser.Resources(ctx, "REP1", "KOG1")
+	report, err := browser.MaterialContents(ctx, "REP1", "KOG1")
 	if err != nil {
 		t.Fatal("report", err)
 	}
@@ -366,7 +366,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		report.GetResourceList() != nil || report.GetTestOverview() != nil {
 		t.Fatal("incorrect report details", detail)
 	}
-	test, err := browser.Resources(ctx, "TES1", "KOG1")
+	test, err := browser.MaterialContents(ctx, "TES1", "KOG1")
 	if err != nil {
 		t.Fatal("test", err)
 	}
@@ -393,7 +393,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	if unanswered.GetStatus() != workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNANSWERED {
 		t.Fatal("unanswered questionnaire status not extracted", unanswered)
 	}
-	questionnaireSnapshot, err := browser.Resources(ctx, "ANK1", "KOG2")
+	questionnaireSnapshot, err := browser.MaterialContents(ctx, "ANK1", "KOG2")
 	if err != nil {
 		t.Fatal("questionnaire", err)
 	}
@@ -421,7 +421,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		t.Fatal("incorrect questionnaire", questionnaire)
 	}
 	assertQuestionnaireQuestions(t, questionnaire.GetQuestions())
-	privateQuestionnaire, err := browser.Resources(ctx, "ANK2", "KOG1")
+	privateQuestionnaire, err := browser.MaterialContents(ctx, "ANK2", "KOG1")
 	if err != nil || privateQuestionnaire.GetQuestionnaire() != nil ||
 		privateQuestionnaire.GetCourseMaterials() == nil {
 		t.Fatal(
@@ -430,11 +430,11 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 			err,
 		)
 	}
-	privateReport, err := browser.Resources(ctx, "REP2", "KOG1")
+	privateReport, err := browser.MaterialContents(ctx, "REP2", "KOG1")
 	if err != nil || privateReport.GetReport() != nil || privateReport.GetCourseMaterials() == nil {
 		t.Fatal("inaccessible report lost its listing or gained a detail", privateReport, err)
 	}
-	resources, err := browser.Resources(ctx, "SRY1", "KOG1")
+	resources, err := browser.MaterialContents(ctx, "SRY1", "KOG1")
 	if err != nil || len(resources.GetResourceList().GetResources()) != 2 ||
 		resources.GetResourceList().GetResources()[0].GetId().GetValue() != "SRS1" {
 		t.Fatal("resources", resources, err)
@@ -456,7 +456,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		t.Fatal(external, err)
 	}
 	materialPrivate.Store(true)
-	private, err := browser.Resources(ctx, "SRY1", "KOG1")
+	private, err := browser.MaterialContents(ctx, "SRY1", "KOG1")
 	if err != nil || private.GetResourceList() != nil || private.GetCourseMaterials() == nil ||
 		private.GetCourseMaterials().GetFolders()[0].GetMaterials()[0].GetDocument().
 			GetResourceAvailability() !=
@@ -464,7 +464,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		t.Fatal("private material must not become a fetched empty list", private, err)
 	}
 	materialRemoved.Store(true)
-	removed, err := browser.Resources(ctx, "SRY1", "KOG1")
+	removed, err := browser.MaterialContents(ctx, "SRY1", "KOG1")
 	if err != nil || removed.GetResourceList() != nil || removed.GetCourseMaterials() == nil ||
 		len(removed.GetCourseMaterials().GetFolders()[0].GetMaterials()) != 5 {
 		t.Fatal("removed material must keep the latest listing observation", removed, err)
@@ -484,7 +484,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		(*workerproto.Failure)(failure).GetCourseId().GetValue() != "missing-course" {
 		t.Fatalf("missing course lost its ID: %v", err)
 	}
-	_, err = browser.Resources(ctx, "SRY2", "")
+	_, err = browser.MaterialContents(ctx, "SRY2", "")
 	failure, ok = errors.AsType[*adapter.Failure](err)
 	if !ok || failure.Reason != workerproto.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND ||
 		(*workerproto.Failure)(failure).GetMaterialId().GetValue() != "SRY2" {

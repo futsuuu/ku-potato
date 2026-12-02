@@ -19,11 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	BrowserWorkerService_Courses_FullMethodName       = "/kupotato.browserworker.v1.BrowserWorkerService/Courses"
-	BrowserWorkerService_Materials_FullMethodName     = "/kupotato.browserworker.v1.BrowserWorkerService/Materials"
-	BrowserWorkerService_Resources_FullMethodName     = "/kupotato.browserworker.v1.BrowserWorkerService/Resources"
-	BrowserWorkerService_Download_FullMethodName      = "/kupotato.browserworker.v1.BrowserWorkerService/Download"
-	BrowserWorkerService_SetSSOCookies_FullMethodName = "/kupotato.browserworker.v1.BrowserWorkerService/SetSSOCookies"
+	BrowserWorkerService_Courses_FullMethodName          = "/kupotato.browserworker.v1.BrowserWorkerService/Courses"
+	BrowserWorkerService_Materials_FullMethodName        = "/kupotato.browserworker.v1.BrowserWorkerService/Materials"
+	BrowserWorkerService_MaterialContents_FullMethodName = "/kupotato.browserworker.v1.BrowserWorkerService/MaterialContents"
+	BrowserWorkerService_Download_FullMethodName         = "/kupotato.browserworker.v1.BrowserWorkerService/Download"
+	BrowserWorkerService_SetSSOCookies_FullMethodName    = "/kupotato.browserworker.v1.BrowserWorkerService/SetSSOCookies"
 )
 
 // BrowserWorkerServiceClient is the client API for BrowserWorkerService service.
@@ -32,7 +32,7 @@ const (
 type BrowserWorkerServiceClient interface {
 	Courses(ctx context.Context, in *CoursesRequest, opts ...grpc.CallOption) (*CoursesResponse, error)
 	Materials(ctx context.Context, in *MaterialsRequest, opts ...grpc.CallOption) (*MaterialsResponse, error)
-	Resources(ctx context.Context, in *ResourcesRequest, opts ...grpc.CallOption) (*ResourcesResponse, error)
+	MaterialContents(ctx context.Context, in *MaterialContentsRequest, opts ...grpc.CallOption) (*MaterialContentsResponse, error)
 	Download(ctx context.Context, in *DownloadRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[DownloadResponse], error)
 	SetSSOCookies(ctx context.Context, in *SetSSOCookiesRequest, opts ...grpc.CallOption) (*SetSSOCookiesResponse, error)
 }
@@ -65,10 +65,10 @@ func (c *browserWorkerServiceClient) Materials(ctx context.Context, in *Material
 	return out, nil
 }
 
-func (c *browserWorkerServiceClient) Resources(ctx context.Context, in *ResourcesRequest, opts ...grpc.CallOption) (*ResourcesResponse, error) {
+func (c *browserWorkerServiceClient) MaterialContents(ctx context.Context, in *MaterialContentsRequest, opts ...grpc.CallOption) (*MaterialContentsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ResourcesResponse)
-	err := c.cc.Invoke(ctx, BrowserWorkerService_Resources_FullMethodName, in, out, cOpts...)
+	out := new(MaterialContentsResponse)
+	err := c.cc.Invoke(ctx, BrowserWorkerService_MaterialContents_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (c *browserWorkerServiceClient) SetSSOCookies(ctx context.Context, in *SetS
 type BrowserWorkerServiceServer interface {
 	Courses(context.Context, *CoursesRequest) (*CoursesResponse, error)
 	Materials(context.Context, *MaterialsRequest) (*MaterialsResponse, error)
-	Resources(context.Context, *ResourcesRequest) (*ResourcesResponse, error)
+	MaterialContents(context.Context, *MaterialContentsRequest) (*MaterialContentsResponse, error)
 	Download(*DownloadRequest, grpc.ServerStreamingServer[DownloadResponse]) error
 	SetSSOCookies(context.Context, *SetSSOCookiesRequest) (*SetSSOCookiesResponse, error)
 	mustEmbedUnimplementedBrowserWorkerServiceServer()
@@ -129,8 +129,8 @@ func (UnimplementedBrowserWorkerServiceServer) Courses(context.Context, *Courses
 func (UnimplementedBrowserWorkerServiceServer) Materials(context.Context, *MaterialsRequest) (*MaterialsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Materials not implemented")
 }
-func (UnimplementedBrowserWorkerServiceServer) Resources(context.Context, *ResourcesRequest) (*ResourcesResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method Resources not implemented")
+func (UnimplementedBrowserWorkerServiceServer) MaterialContents(context.Context, *MaterialContentsRequest) (*MaterialContentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MaterialContents not implemented")
 }
 func (UnimplementedBrowserWorkerServiceServer) Download(*DownloadRequest, grpc.ServerStreamingServer[DownloadResponse]) error {
 	return status.Error(codes.Unimplemented, "method Download not implemented")
@@ -195,20 +195,20 @@ func _BrowserWorkerService_Materials_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
-func _BrowserWorkerService_Resources_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ResourcesRequest)
+func _BrowserWorkerService_MaterialContents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MaterialContentsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(BrowserWorkerServiceServer).Resources(ctx, in)
+		return srv.(BrowserWorkerServiceServer).MaterialContents(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: BrowserWorkerService_Resources_FullMethodName,
+		FullMethod: BrowserWorkerService_MaterialContents_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(BrowserWorkerServiceServer).Resources(ctx, req.(*ResourcesRequest))
+		return srv.(BrowserWorkerServiceServer).MaterialContents(ctx, req.(*MaterialContentsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -258,8 +258,8 @@ var BrowserWorkerService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _BrowserWorkerService_Materials_Handler,
 		},
 		{
-			MethodName: "Resources",
-			Handler:    _BrowserWorkerService_Resources_Handler,
+			MethodName: "MaterialContents",
+			Handler:    _BrowserWorkerService_MaterialContents_Handler,
 		},
 		{
 			MethodName: "SetSSOCookies",

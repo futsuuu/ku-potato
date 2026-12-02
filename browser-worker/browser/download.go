@@ -25,7 +25,9 @@ func (b *Browser) Download(
 		if err != nil {
 			return err
 		}
-		snapshot.ResourceList = resources
+		if resources != nil {
+			snapshot.Detail = &workerproto.Snapshot_ResourceList{ResourceList: resources}
+		}
 		download.Snapshot = snapshot
 		position := -1
 		var selected *workerproto.Resource

@@ -210,7 +210,8 @@ pub(crate) mod tests {
             material_id: Some(crate::browser_worker::protocol::MaterialId {
                 value: "MAT1".into(),
             }),
-            resource_list: Some(crate::browser_worker::protocol::ResourceList {
+            detail: Some(crate::browser_worker::protocol::snapshot::Detail::ResourceList(
+                crate::browser_worker::protocol::ResourceList {
                 resources: vec![crate::browser_worker::protocol::Resource {
                     id: Some(crate::browser_worker::protocol::ResourceId {
                         value: "SRS1".into(),
@@ -224,8 +225,8 @@ pub(crate) mod tests {
                     )),
                     ..Default::default()
                 }],
-            }),
-            ..Default::default()
+                },
+            )),
         }
     }
 
@@ -306,10 +307,7 @@ pub(crate) mod tests {
                 .clone()
                 .unwrap_or_else(snapshot);
             value.material_id = None;
-            value.resource_list = None;
-            value.report = None;
-            value.test_overview = None;
-            value.questionnaire = None;
+            value.detail = None;
             Ok(tonic::Response::new(
                 crate::browser_worker::protocol::MaterialsResponse {
                     snapshot: Some(value),
@@ -317,16 +315,16 @@ pub(crate) mod tests {
             ))
         }
 
-        async fn resources(
+        async fn material_contents(
             &self,
-            request: tonic::Request<crate::browser_worker::protocol::ResourcesRequest>,
+            request: tonic::Request<crate::browser_worker::protocol::MaterialContentsRequest>,
         ) -> Result<
-            tonic::Response<crate::browser_worker::protocol::ResourcesResponse>,
+            tonic::Response<crate::browser_worker::protocol::MaterialContentsResponse>,
             tonic::Status,
         > {
             check(&request, "x-ku-potato-worker-token", "worker-secret")?;
             Ok(tonic::Response::new(
-                crate::browser_worker::protocol::ResourcesResponse {
+                crate::browser_worker::protocol::MaterialContentsResponse {
                     snapshot: (request.get_ref().material_id.as_ref().unwrap().value != "MAT0")
                         .then(|| {
                             self.snapshot_override
