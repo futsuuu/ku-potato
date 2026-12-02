@@ -48,6 +48,7 @@ export const stages: Record<Schema["Progress"]["stage"], string> = {
   registering: "認証デバイスを登録中",
   "fetching-courses": "講義を取得中",
   "fetching-materials": "教材を取得中",
+  "fetching-material-detail": "教材の詳細を取得中",
   "fetching-resources": "資料を取得中",
   downloading: "ダウンロード中",
   saving: "保存中",

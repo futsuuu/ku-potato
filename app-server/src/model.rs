@@ -743,12 +743,88 @@ pub struct Report {
 }
 
 #[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[schema(description = "Read-only test overview. Does not include test questions or answers.")]
+pub struct TestOverview {
+    pub status: TestStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maximum_score: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_limit_minutes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opens_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closes_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub results_available_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub submission_due_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attempt_number: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remaining_attempts: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub precautions: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retrieved_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum QuestionnaireQuestionKind {
+    SingleChoice,
+    MultipleChoice,
+    FreeResponse,
+    Unknown,
+}
+
+#[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuestionnaireQuestion {
+    pub prompt: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub required: bool,
+    pub kind: QuestionnaireQuestionKind,
+    pub choices: Vec<String>,
+}
+
+#[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[schema(
+    description = "Read-only questionnaire details. Questions and choices are ordered as displayed by the LMS. Does not include submitted or draft answers."
+)]
+pub struct Questionnaire {
+    pub status: QuestionnaireStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opens_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closes_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub results_available_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub anonymous: Option<bool>,
+    #[serde(flatten)]
+    pub correction: Correction,
+    pub questions: Vec<QuestionnaireQuestion>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retrieved_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+#[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Detail {
     pub course: Course,
     pub material: Material,
     pub resources: Vec<Resource>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub report: Option<Report>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_overview: Option<TestOverview>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub questionnaire: Option<Questionnaire>,
 }
 
 pub struct CourseListing {
@@ -766,6 +842,8 @@ pub struct MaterialContents {
     pub material_id: MaterialId,
     pub resources: Option<Vec<Resource>>,
     pub report: Option<Report>,
+    pub test_overview: Option<TestOverview>,
+    pub questionnaire: Option<Questionnaire>,
 }
 
 #[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]

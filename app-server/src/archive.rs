@@ -284,6 +284,8 @@ mod tests {
                 material_id: "MAT1".to_owned().try_into().unwrap(),
                 resources: Some(resources),
                 report: None,
+                test_overview: None,
+                questionnaire: None,
             }),
         }
     }
@@ -743,6 +745,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn material_detail_constraints_reject_invalid_values_and_orphans() {
+        let store = super::Store::open("sqlite::memory:").await.unwrap();
+        store.connection.execute_unprepared(
+            "INSERT INTO lms_test_overviews (id, retrieved_at, timestamp_millis, timestamp_counter, lms_material_id, status) VALUES ('test', 0, 0, 0, 'TST1', 'unknown');
+             INSERT INTO lms_questionnaires (id, retrieved_at, timestamp_millis, timestamp_counter, lms_material_id, status, correction_mode) VALUES ('questionnaire', 0, 0, 0, 'QUE1', 'unanswered', 'unknown');
+             INSERT INTO lms_questionnaire_questions (retrieval_id, position, prompt, required, kind) VALUES ('questionnaire', 0, 'First', 0, 'unknown');",
+        ).await.unwrap();
+        for statement in [
+            "UPDATE lms_test_overviews SET status = 'unanswered'",
+            "UPDATE lms_test_overviews SET opens_at = 2, closes_at = 1",
+            "UPDATE lms_test_overviews SET remaining_attempts = -1",
+            "UPDATE lms_test_overviews SET question_count = 1.5",
+            "UPDATE lms_test_overviews SET time_limit_minutes = 4294967296",
+            "UPDATE lms_test_overviews SET maximum_score = 1e999",
+            "UPDATE lms_questionnaires SET anonymous = 2",
+            "UPDATE lms_questionnaires SET correction_mode = 'limited'",
+            "UPDATE lms_questionnaires SET correction_limit = 1",
+            "UPDATE lms_questionnaire_questions SET kind = 'other'",
+            "UPDATE lms_questionnaire_questions SET retrieval_id = 'missing'",
+            "INSERT INTO lms_questionnaire_question_choices VALUES ('questionnaire', 1, 0, 'Orphan')",
+        ] {
+            assert!(
+                store
+                    .connection
+                    .execute_unprepared(statement)
+                    .await
+                    .is_err(),
+                "{statement}"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn report_constraints_and_all_statuses_round_trip() {
         let store = super::Store::open("sqlite::memory:").await.unwrap();
         let statuses = [
@@ -783,6 +818,8 @@ mod tests {
                         material_id: "REP1".to_owned().try_into().unwrap(),
                         resources: None,
                         report: Some(report),
+                        test_overview: None,
+                        questionnaire: None,
                     }),
                 })
                 .await
@@ -799,7 +836,13 @@ mod tests {
             ));
             assert_eq!(report.file_answer_allowed, Some(false));
             assert_eq!(report.max_total_file_bytes, Some(1024));
+            assert!(report.retrieved_at.is_some());
         }
+        let history = super::entity::lms_report_details::Entity::find()
+            .all(&store.connection)
+            .await
+            .unwrap();
+        assert_eq!(history.len(), statuses.len());
     }
 
     #[tokio::test]
@@ -930,9 +973,12 @@ mod tests {
                 "lms_courses",
                 "lms_material_resource_retrievals",
                 "lms_material_resources",
-                "lms_report_detail_retrievals",
+                "lms_questionnaire_question_choices",
+                "lms_questionnaire_questions",
+                "lms_questionnaires",
                 "lms_report_details",
                 "lms_saved_files",
+                "lms_test_overviews",
             ]
         );
     }
@@ -972,12 +1018,19 @@ mod tests {
             super::entity::lms_material_resources::Entity,
         )
         .await;
+        entity_matches_schema(&store.connection, super::entity::lms_report_details::Entity).await;
+        entity_matches_schema(&store.connection, super::entity::lms_test_overviews::Entity).await;
+        entity_matches_schema(&store.connection, super::entity::lms_questionnaires::Entity).await;
         entity_matches_schema(
             &store.connection,
-            super::entity::lms_report_detail_retrievals::Entity,
+            super::entity::lms_questionnaire_questions::Entity,
         )
         .await;
-        entity_matches_schema(&store.connection, super::entity::lms_report_details::Entity).await;
+        entity_matches_schema(
+            &store.connection,
+            super::entity::lms_questionnaire_question_choices::Entity,
+        )
+        .await;
         entity_matches_schema(&store.connection, super::entity::lms_saved_files::Entity).await;
         entity_matches_schema(
             &store.connection,

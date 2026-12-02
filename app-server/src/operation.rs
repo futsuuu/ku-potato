@@ -208,6 +208,7 @@ pub enum Stage {
     Registering,
     FetchingCourses,
     FetchingMaterials,
+    FetchingMaterialDetail,
     FetchingResources,
     Downloading,
     Saving,
@@ -1031,7 +1032,7 @@ impl Coordinator {
                 ))?)
             }
             Request::Detail { material, .. } => {
-                report_stage(sender, Stage::FetchingResources);
+                report_stage(sender, Stage::FetchingMaterialDetail);
                 let preferred = self.archive.find_course_for_material(material).await?;
                 self.archive_snapshot(
                     self.with_lms_session(|| {

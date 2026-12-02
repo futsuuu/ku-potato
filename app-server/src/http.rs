@@ -2411,6 +2411,146 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn material_details_synchronize_and_read_back_from_the_archive() {
+        use crate::browser_worker::protocol;
+
+        let fixture = crate::rpc::tests::Fixture::new().await;
+        let operations = fixture.operations().await;
+        let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
+        let mut wire = crate::rpc::tests::snapshot();
+        let materials = &mut wire.course_materials.as_mut().unwrap().folders[0].materials;
+        let test_kind = protocol::material::Kind::Test(protocol::TestMaterial {
+            status: protocol::TestStatus::NotStarted.into(),
+        });
+        let questionnaire_kind =
+            protocol::material::Kind::Questionnaire(protocol::QuestionnaireMaterial {
+                status: protocol::QuestionnaireStatus::Unanswered.into(),
+            });
+        *materials = [("TST1", test_kind), ("QUE1", questionnaire_kind)]
+            .into_iter()
+            .map(|(id, kind)| protocol::Material {
+                id: Some(protocol::MaterialId { value: id.into() }),
+                name: id.into(),
+                kind: Some(kind),
+                ..materials[0].clone()
+            })
+            .collect();
+        wire.material_id = None;
+        wire.resource_list = None;
+        *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
+        let events = stream(&router, "GET", "/courses/course1/materials?sync=true", "").await;
+        assert_eq!(events.last().unwrap().0, "result", "{events:?}");
+
+        for (id, field) in [("TST1", "testOverview"), ("QUE1", "questionnaire")] {
+            let path = format!("/materials/{id}");
+            let saved_path = format!("{path}?sync=false");
+            for read_path in [&saved_path, &path] {
+                let events = stream(&router, "GET", read_path, "").await;
+                assert_eq!(events.last().unwrap().0, "result");
+                let data = &events.last().unwrap().1["data"];
+                assert_eq!(data["material"]["lmsMaterialId"], id);
+                assert!(data.get(field).is_none());
+            }
+
+            wire.material_id = Some(protocol::MaterialId { value: id.into() });
+            wire.test_overview = (id == "TST1").then(|| protocol::TestOverview {
+                status: protocol::TestStatus::Completed.into(),
+                opens_at: Some(prost_types::Timestamp {
+                    seconds: 10,
+                    nanos: 0,
+                }),
+                closes_at: Some(prost_types::Timestamp {
+                    seconds: 20,
+                    nanos: 0,
+                }),
+                submission_due_at: Some(prost_types::Timestamp {
+                    seconds: 30,
+                    nanos: 0,
+                }),
+                maximum_score: Some(12.5),
+                remaining_attempts: Some(0),
+                precautions: Some("read carefully".into()),
+                ..Default::default()
+            });
+            wire.questionnaire = (id == "QUE1").then(|| protocol::Questionnaire {
+                status: protocol::QuestionnaireStatus::Unanswered.into(),
+                anonymous: Some(false),
+                correction_policy: Some(protocol::CorrectionPolicy {
+                    kind: Some(protocol::correction_policy::Kind::Limited(0)),
+                }),
+                questions: vec![
+                    protocol::QuestionnaireQuestion {
+                        prompt: "Place".into(),
+                        description: Some("Pick one".into()),
+                        required: true,
+                        kind: protocol::QuestionnaireQuestionKind::SingleChoice.into(),
+                        choices: vec!["West".into(), "East".into(), "West".into()],
+                    },
+                    protocol::QuestionnaireQuestion {
+                        prompt: "Why?".into(),
+                        kind: protocol::QuestionnaireQuestionKind::FreeResponse.into(),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            });
+            *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
+            let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
+            let (event, result) = events.last().unwrap();
+            assert_eq!(event, "result", "{result}");
+            let detail = &result["data"][field];
+            assert!(detail["retrievedAt"].is_string());
+            if id == "TST1" {
+                assert_eq!(detail["status"], "completed");
+                assert_eq!(detail["maximumScore"], 12.5);
+                assert_eq!(detail["remainingAttempts"], 0);
+                assert!(detail.get("attemptNumber").is_none());
+                assert_eq!(detail["closesAt"], "1970-01-01T00:00:20Z");
+                assert_eq!(detail["submissionDueAt"], "1970-01-01T00:00:30Z");
+            } else {
+                assert_eq!(detail["anonymous"], false);
+                assert_eq!(detail["correctionMode"], "limited");
+                assert_eq!(detail["correctionLimit"], 0);
+                assert_eq!(detail["questions"][0]["prompt"], "Place");
+                assert_eq!(detail["questions"][0]["description"], "Pick one");
+                assert_eq!(detail["questions"][0]["required"], true);
+                assert_eq!(
+                    detail["questions"][0]["choices"],
+                    serde_json::json!(["West", "East", "West"])
+                );
+                assert_eq!(detail["questions"][1]["prompt"], "Why?");
+                assert_eq!(detail["questions"][1]["choices"], serde_json::json!([]));
+            }
+
+            *fixture.service.snapshot_override.lock().unwrap() = None;
+            for path in [&saved_path, &path] {
+                let events = stream(&router, "GET", path, "").await;
+                assert_eq!(events.last().unwrap().1, *result);
+            }
+
+            wire.test_overview = None;
+            wire.questionnaire = None;
+            *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
+            let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
+            assert_eq!(&events.last().unwrap().1["data"][field], detail);
+        }
+
+        wire.questionnaire = Some(protocol::Questionnaire {
+            status: protocol::QuestionnaireStatus::Answered.into(),
+            correction_policy: Some(protocol::CorrectionPolicy {
+                kind: Some(protocol::correction_policy::Kind::Unknown(())),
+            }),
+            ..Default::default()
+        });
+        *fixture.service.snapshot_override.lock().unwrap() = Some(wire);
+        let events = stream(&router, "GET", "/materials/QUE1?sync=true", "").await;
+        let detail = &events.last().unwrap().1["data"]["questionnaire"];
+        assert_eq!(detail["questions"], serde_json::json!([]));
+        assert!(detail.get("anonymous").is_none());
+        operations.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn assignments_deduplicate_history_and_synchronize_only_the_selected_lms_year() {
         let fixture = crate::rpc::tests::Fixture::new().await;
         let operations = fixture.operations().await;

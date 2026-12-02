@@ -2,15 +2,19 @@
 
 ## Description
 
-レポート詳細のスナップショット。提出期間・修正条件・回答形式を保持する
+レポート詳細のスナップショット。取得ごとに追記する
 
 <details>
 <summary><strong>Table Definition</strong></summary>
 
 ```sql
 CREATE TABLE lms_report_details (
-    -- レポート詳細のスナップショット。提出期間・修正条件・回答形式を保持する
-    retrieval_id TEXT PRIMARY KEY NOT NULL REFERENCES lms_report_detail_retrievals(id), -- レポート詳細の取得ID。1回の取得に1行が対応する
+    -- レポート詳細のスナップショット。取得ごとに追記する
+    id TEXT PRIMARY KEY NOT NULL, -- 種類ごとに独立した、端末間で一意な取得ID（UUID）
+    retrieved_at INTEGER NOT NULL CHECK (retrieved_at >= 0), -- 取得時刻（Unixミリ秒）。表示用の日時
+    timestamp_millis INTEGER NOT NULL CHECK (timestamp_millis >= retrieved_at), -- 取得順序を比較する論理タイムスタンプのミリ秒部分。取得日時とは別に保持する
+    timestamp_counter INTEGER NOT NULL CHECK (timestamp_counter >= 0), -- 論理タイムスタンプの同一ミリ秒内の連番。同値の場合は取得IDで順序を決める
+    lms_material_id TEXT NOT NULL, -- 取得対象のLMS教材ID
     prompt_html TEXT, -- 課題本文のHTML。取得できない場合はNULL
     status TEXT NOT NULL CHECK (status IN ('unviewed', 'unsubmitted', 'submitted', 'resubmission-required', 'evaluated', 'unknown')), -- 提出状態：unviewed、unsubmitted、submitted、resubmission-required、evaluated、unknown
     submission_period_kind TEXT NOT NULL CHECK (submission_period_kind IN ('at', 'unlisted', 'unknown')), -- 提出期間の区分：at（開始または締切あり）、unlisted（掲載なし）、unknown（不明）
@@ -36,7 +40,11 @@ CREATE TABLE lms_report_details (
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| retrieval_id | TEXT |  | false |  | [lms_report_detail_retrievals](lms_report_detail_retrievals.md) | レポート詳細の取得ID。1回の取得に1行が対応する |
+| id | TEXT |  | false |  |  | 種類ごとに独立した、端末間で一意な取得ID（UUID） |
+| retrieved_at | INTEGER |  | false |  |  | 取得時刻（Unixミリ秒）。表示用の日時 |
+| timestamp_millis | INTEGER |  | false |  |  | 取得順序を比較する論理タイムスタンプのミリ秒部分。取得日時とは別に保持する |
+| timestamp_counter | INTEGER |  | false |  |  | 論理タイムスタンプの同一ミリ秒内の連番。同値の場合は取得IDで順序を決める |
+| lms_material_id | TEXT |  | false |  |  | 取得対象のLMS教材ID |
 | prompt_html | TEXT |  | true |  |  | 課題本文のHTML。取得できない場合はNULL |
 | status | TEXT |  | false |  |  | 提出状態：unviewed、unsubmitted、submitted、resubmission-required、evaluated、unknown |
 | submission_period_kind | TEXT |  | false |  |  | 提出期間の区分：at（開始または締切あり）、unlisted（掲載なし）、unknown（不明） |
@@ -58,9 +66,11 @@ CREATE TABLE lms_report_details (
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| retrieval_id | PRIMARY KEY | PRIMARY KEY (retrieval_id) |
-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (retrieval_id) REFERENCES lms_report_detail_retrievals (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
-| sqlite_autoindex_lms_report_details_1 | PRIMARY KEY | PRIMARY KEY (retrieval_id) |
+| id | PRIMARY KEY | PRIMARY KEY (id) |
+| sqlite_autoindex_lms_report_details_1 | PRIMARY KEY | PRIMARY KEY (id) |
+| - | CHECK | CHECK (retrieved_at >= 0) |
+| - | CHECK | CHECK (timestamp_millis >= retrieved_at) |
+| - | CHECK | CHECK (timestamp_counter >= 0) |
 | - | CHECK | CHECK (status IN ('unviewed', 'unsubmitted', 'submitted', 'resubmission-required', 'evaluated', 'unknown')) |
 | - | CHECK | CHECK (submission_period_kind IN ('at', 'unlisted', 'unknown')) |
 | - | CHECK | CHECK (correction_mode IN ('unknown', 'not-allowed', 'unlimited', 'limited')) |
@@ -76,17 +86,21 @@ CREATE TABLE lms_report_details (
 
 | Name | Definition |
 | ---- | ---------- |
-| sqlite_autoindex_lms_report_details_1 | PRIMARY KEY (retrieval_id) |
+| lms_report_details_material | CREATE INDEX lms_report_details_material ON lms_report_details(lms_material_id, timestamp_millis, timestamp_counter, id) |
+| sqlite_autoindex_lms_report_details_1 | PRIMARY KEY (id) |
 
 ## Relations
 
 ```mermaid
 erDiagram
 
-"lms_report_details" |o--|| "lms_report_detail_retrievals" : "FOREIGN KEY (retrieval_id) REFERENCES lms_report_detail_retrievals (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 
 "lms_report_details" {
-  TEXT retrieval_id PK
+  TEXT id PK
+  INTEGER retrieved_at
+  INTEGER timestamp_millis
+  INTEGER timestamp_counter
+  TEXT lms_material_id
   TEXT prompt_html
   TEXT status
   TEXT submission_period_kind
@@ -97,13 +111,6 @@ erDiagram
   BOOLEAN text_answer_allowed
   BOOLEAN file_answer_allowed
   INTEGER max_total_file_bytes
-}
-"lms_report_detail_retrievals" {
-  TEXT id PK
-  INTEGER retrieved_at
-  INTEGER timestamp_millis
-  INTEGER timestamp_counter
-  TEXT lms_material_id
 }
 ```
 

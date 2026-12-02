@@ -155,18 +155,13 @@ CREATE TABLE IF NOT EXISTS google_drive_saved_files (
 );
 CREATE INDEX IF NOT EXISTS google_drive_saved_files_content_hash ON google_drive_saved_files(content_hash);
 
-CREATE TABLE IF NOT EXISTS lms_report_detail_retrievals (
-    -- レポート教材ごとの詳細の取得履歴。取得ごとに追記する
+CREATE TABLE IF NOT EXISTS lms_report_details (
+    -- レポート詳細のスナップショット。取得ごとに追記する
     id TEXT PRIMARY KEY NOT NULL, -- 種類ごとに独立した、端末間で一意な取得ID（UUID）
     retrieved_at INTEGER NOT NULL CHECK (retrieved_at >= 0), -- 取得時刻（Unixミリ秒）。表示用の日時
     timestamp_millis INTEGER NOT NULL CHECK (timestamp_millis >= retrieved_at), -- 取得順序を比較する論理タイムスタンプのミリ秒部分。取得日時とは別に保持する
     timestamp_counter INTEGER NOT NULL CHECK (timestamp_counter >= 0), -- 論理タイムスタンプの同一ミリ秒内の連番。同値の場合は取得IDで順序を決める
-    lms_material_id TEXT NOT NULL -- 取得対象のLMS教材ID
-);
-CREATE INDEX IF NOT EXISTS lms_report_retrievals_material ON lms_report_detail_retrievals(lms_material_id, timestamp_millis, timestamp_counter, id);
-CREATE TABLE IF NOT EXISTS lms_report_details (
-    -- レポート詳細のスナップショット。提出期間・修正条件・回答形式を保持する
-    retrieval_id TEXT PRIMARY KEY NOT NULL REFERENCES lms_report_detail_retrievals(id), -- レポート詳細の取得ID。1回の取得に1行が対応する
+    lms_material_id TEXT NOT NULL, -- 取得対象のLMS教材ID
     prompt_html TEXT, -- 課題本文のHTML。取得できない場合はNULL
     status TEXT NOT NULL CHECK (status IN ('unviewed', 'unsubmitted', 'submitted', 'resubmission-required', 'evaluated', 'unknown')), -- 提出状態：unviewed、unsubmitted、submitted、resubmission-required、evaluated、unknown
     submission_period_kind TEXT NOT NULL CHECK (submission_period_kind IN ('at', 'unlisted', 'unknown')), -- 提出期間の区分：at（開始または締切あり）、unlisted（掲載なし）、unknown（不明）
@@ -183,4 +178,67 @@ CREATE TABLE IF NOT EXISTS lms_report_details (
     ),
     CHECK (submission_starts_at IS NULL OR submission_due_at IS NULL OR submission_due_at >= submission_starts_at),
     CHECK ((correction_mode = 'limited') = (correction_limit IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS lms_report_details_material ON lms_report_details(lms_material_id, timestamp_millis, timestamp_counter, id);
+
+CREATE TABLE IF NOT EXISTS lms_test_overviews (
+    -- テスト概要のスナップショット。取得ごとに追記し、テストの問題や解答は保存しない
+    id TEXT PRIMARY KEY NOT NULL, -- 種類ごとに独立した、端末間で一意な取得ID（UUID）
+    retrieved_at INTEGER NOT NULL CHECK (retrieved_at >= 0), -- 取得時刻（Unixミリ秒）。表示用の日時
+    timestamp_millis INTEGER NOT NULL CHECK (timestamp_millis >= retrieved_at), -- 取得順序を比較する論理タイムスタンプのミリ秒部分。取得日時とは別に保持する
+    timestamp_counter INTEGER NOT NULL CHECK (timestamp_counter >= 0), -- 論理タイムスタンプの同一ミリ秒内の連番。同値の場合は取得IDで順序を決める
+    lms_material_id TEXT NOT NULL, -- 取得対象のLMS教材ID
+    status TEXT NOT NULL CHECK (status IN ('not-started', 'in-progress', 'completed', 'unknown')), -- 取得時の実施状況：not-started（未実施）、in-progress（実施中）、completed（実施済み）、unknown（不明）
+    question_count INTEGER CHECK (typeof(question_count) = 'integer' AND question_count BETWEEN 0 AND 4294967295 OR question_count IS NULL), -- 問題数。不明・未掲載の場合はNULL
+    maximum_score REAL CHECK (maximum_score BETWEEN 0 AND 1.7976931348623157e308), -- 満点（点）。不明・未掲載の場合はNULL
+    time_limit_minutes INTEGER CHECK (typeof(time_limit_minutes) = 'integer' AND time_limit_minutes BETWEEN 0 AND 4294967295 OR time_limit_minutes IS NULL), -- 制限時間（分）。不明・未掲載の場合はNULL
+    opens_at INTEGER, -- 公開開始時刻（Unixミリ秒）。不明・未掲載の場合はNULL
+    closes_at INTEGER, -- 公開終了時刻（Unixミリ秒）。不明・未掲載の場合はNULL
+    results_available_at INTEGER, -- 結果公開時刻（Unixミリ秒）。不明・未掲載の場合はNULL
+    submission_due_at INTEGER, -- テストの提出期限（Unixミリ秒）。公開終了時刻とは別項目。不明・未掲載の場合はNULL
+    attempt_number INTEGER CHECK (typeof(attempt_number) = 'integer' AND attempt_number BETWEEN 0 AND 4294967295 OR attempt_number IS NULL), -- LMSに表示された今回の実施回次。不明・未掲載の場合はNULL
+    remaining_attempts INTEGER CHECK (typeof(remaining_attempts) = 'integer' AND remaining_attempts BETWEEN 0 AND 4294967295 OR remaining_attempts IS NULL), -- 残りの実施回数。残り0回と、不明・未掲載を表すNULLを区別する
+    precautions TEXT, -- テスト概要に表示された注意事項。不明・未掲載の場合はNULL
+    CHECK (opens_at IS NULL OR closes_at IS NULL OR closes_at >= opens_at)
+);
+CREATE INDEX IF NOT EXISTS lms_test_overviews_material ON lms_test_overviews(lms_material_id, timestamp_millis, timestamp_counter, id);
+
+CREATE TABLE IF NOT EXISTS lms_questionnaires (
+    -- アンケート詳細のスナップショット。設問が0件でも、取得ごとに追記する
+    id TEXT PRIMARY KEY NOT NULL, -- 種類ごとに独立した、端末間で一意な取得ID（UUID）
+    retrieved_at INTEGER NOT NULL CHECK (retrieved_at >= 0), -- 取得時刻（Unixミリ秒）。表示用の日時
+    timestamp_millis INTEGER NOT NULL CHECK (timestamp_millis >= retrieved_at), -- 取得順序を比較する論理タイムスタンプのミリ秒部分。取得日時とは別に保持する
+    timestamp_counter INTEGER NOT NULL CHECK (timestamp_counter >= 0), -- 論理タイムスタンプの同一ミリ秒内の連番。同値の場合は取得IDで順序を決める
+    lms_material_id TEXT NOT NULL, -- 取得対象のLMS教材ID
+    status TEXT NOT NULL CHECK (status IN ('unanswered', 'answered', 'unknown')), -- 取得時の回答状況：unanswered（未回答）、answered（回答済み）、unknown（不明）
+    opens_at INTEGER, -- 公開開始時刻（Unixミリ秒）。不明・未掲載の場合はNULL
+    closes_at INTEGER, -- 公開終了時刻（Unixミリ秒）。不明・未掲載の場合はNULL
+    results_available_at INTEGER, -- 結果公開時刻（Unixミリ秒）。不明・未掲載の場合はNULL
+    anonymous BOOLEAN CHECK (anonymous IN (0, 1)), -- 匿名種別（0＝記名、1＝匿名、NULL＝不明）
+    correction_mode TEXT NOT NULL CHECK (correction_mode IN ('unknown', 'not-allowed', 'unlimited', 'limited')), -- 回答の訂正条件：unknown（不明）、not-allowed（不可）、unlimited（無制限）、limited（回数制限）
+    correction_limit INTEGER CHECK (typeof(correction_limit) = 'integer' AND correction_limit >= 0 OR correction_limit IS NULL), -- 訂正回数の上限（0以上）。correction_modeがlimitedの場合のみ値を持つ
+    CHECK (opens_at IS NULL OR closes_at IS NULL OR closes_at >= opens_at),
+    CHECK ((correction_mode = 'limited') = (correction_limit IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS lms_questionnaires_material ON lms_questionnaires(lms_material_id, timestamp_millis, timestamp_counter, id);
+
+CREATE TABLE IF NOT EXISTS lms_questionnaire_questions (
+    -- アンケートの取得時に表示された設問。回答は保存しない
+    retrieval_id TEXT NOT NULL REFERENCES lms_questionnaires(id), -- アンケート詳細の取得ID
+    position INTEGER NOT NULL CHECK (typeof(position) = 'integer' AND position >= 0), -- アンケート内の設問の表示順（0始まり）
+    prompt TEXT NOT NULL, -- 設問文
+    description TEXT, -- 設問の補足説明。不明・未掲載の場合はNULL
+    required BOOLEAN NOT NULL CHECK (required IN (0, 1)), -- 回答が必須か（0＝任意、1＝必須）
+    kind TEXT NOT NULL CHECK (kind IN ('single-choice', 'multiple-choice', 'free-response', 'unknown')), -- 回答形式：single-choice（単一選択）、multiple-choice（複数選択）、free-response（自由記述）、unknown（不明）
+    PRIMARY KEY (retrieval_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS lms_questionnaire_question_choices (
+    -- アンケートの取得時に表示された、設問ごとの選択肢
+    retrieval_id TEXT NOT NULL, -- アンケート詳細の取得ID
+    question_position INTEGER NOT NULL, -- アンケート内の親設問の表示順（0始まり）
+    position INTEGER NOT NULL CHECK (typeof(position) = 'integer' AND position >= 0), -- 設問内の選択肢の表示順（0始まり）
+    label TEXT NOT NULL, -- 選択肢の文言。異なる選択肢に同じ文言が表示される場合も順序どおりに保持する
+    PRIMARY KEY (retrieval_id, question_position, position),
+    FOREIGN KEY (retrieval_id, question_position) REFERENCES lms_questionnaire_questions(retrieval_id, position)
 );
