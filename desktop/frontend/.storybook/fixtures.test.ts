@@ -4,9 +4,13 @@ import {
   createStoryAPI,
   folders,
   material,
+  questionnaire,
+  questionnaireMaterial,
   report,
   reportMaterial,
   resources,
+  testMaterial,
+  testOverview,
 } from "./fixtures";
 
 vi.mock("storybook/actions", () => ({ action: () => vi.fn() }));
@@ -40,6 +44,22 @@ it("preserves the original course material and report fixtures", async () => {
     course,
     material: reportMaterial,
     report,
+    resources: [],
+  });
+});
+
+it("returns read-only test and questionnaire details without resources", async () => {
+  const api = createStoryAPI();
+  expect(await api.detail(testMaterial.lmsMaterialId, "auto")).toEqual({
+    course,
+    material: testMaterial,
+    testOverview,
+    resources: [],
+  });
+  expect(await api.detail(questionnaireMaterial.lmsMaterialId, "auto")).toEqual({
+    course,
+    material: questionnaireMaterial,
+    questionnaire,
     resources: [],
   });
 });
