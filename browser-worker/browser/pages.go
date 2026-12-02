@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -142,8 +143,8 @@ func (b *Browser) openCourse(ctx context.Context, id string) error {
 }
 
 type rawMaterial struct {
-	ID, Name, Type, Deadline string
-	Linked                   bool
+	ID, Name, Type, Deadline, Status string
+	Linked                           bool
 }
 type rawFolder struct {
 	Name, Date      string
@@ -261,9 +262,9 @@ func parseCalendarDate(raw string) (string, error) {
 	return "", Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "LMSの日付を解析できません。")
 }
 
-func parseDate(raw string) (string, error) {
+func parseDate(raw string) (*time.Time, error) {
 	if optional(raw) {
-		return "", nil
+		return nil, nil
 	}
 	// LMS represents the end of a publication day as 24:00. Validate the
 	// original calendar date at midnight before advancing it by one day.
@@ -277,10 +278,10 @@ func parseDate(raw string) (string, error) {
 			if endOfDay {
 				date = date.AddDate(0, 0, 1)
 			}
-			return date.UTC().Format(time.RFC3339), nil
+			return new(date.Truncate(time.Second)), nil
 		}
 	}
-	return "", Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "LMSの日付を解析できません。")
+	return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "LMSの日付を解析できません。")
 }
 
 func parseDeadline(raw string) (string, error) {
@@ -288,10 +289,13 @@ func parseDeadline(raw string) (string, error) {
 		return "unavailable", nil
 	}
 	date, err := parseDate(raw)
-	if date == "" && err == nil {
+	if err != nil {
+		return "", err
+	}
+	if date == nil {
 		return "no-deadline", nil
 	}
-	return date, err
+	return date.UTC().Format(time.RFC3339), nil
 }
 
 type rawResource struct {
@@ -368,95 +372,61 @@ func (b *Browser) readResources(ctx context.Context) (*workerproto.ResourceList,
 	return resources, nil
 }
 
-func (b *Browser) materialSnapshot(
+func (b *Browser) findMaterial(
 	ctx context.Context,
 	material, preferred string,
-) (*workerproto.Snapshot, error) {
+) (*workerproto.Snapshot, *workerproto.Material, error) {
 	courses, err := b.readCourses(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	ids := []string{}
-	seen := map[string]bool{}
-	missing := &workerproto.Snapshot{
+	snapshot := &workerproto.Snapshot{
 		AcademicYear: courses.AcademicYear,
 		Courses:      courses.Courses,
 		MaterialId:   &workerproto.MaterialId{Value: material},
 	}
+	var ids []string
+	seen := map[string]bool{}
 	for _, c := range courses.Courses {
-		id := c.GetAvailable().GetValue()
-		if c.GetAvailable() != nil && id == preferred && !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
+		available := c.GetAvailable()
+		if available == nil || seen[available.GetValue()] {
+			continue
 		}
-	}
-	for _, c := range courses.Courses {
-		id := c.GetAvailable().GetValue()
-		if c.GetAvailable() != nil && id != preferred && !seen[id] {
-			seen[id] = true
+		id := available.GetValue()
+		seen[id] = true
+		if id == preferred {
+			ids = slices.Insert(ids, 0, id)
+		} else {
 			ids = append(ids, id)
 		}
 	}
 	for _, id := range ids {
 		if err = b.home(ctx); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err = b.openCourse(ctx, id); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		materials, err := b.readMaterials(ctx, id)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if id == preferred {
-			missing.CourseMaterials = materials
+			snapshot.CourseMaterials = materials
 		}
 		for _, folder := range materials.Folders {
 			for _, m := range folder.Materials {
-				if m.GetId().GetValue() != material {
-					continue
+				if m.GetId().GetValue() == material {
+					snapshot.CourseMaterials = materials
+					return snapshot, m, nil
 				}
-				snapshot := &workerproto.Snapshot{
-					AcademicYear:    courses.AcademicYear,
-					Courses:         courses.Courses,
-					CourseMaterials: materials,
-					MaterialId:      &workerproto.MaterialId{Value: material},
-				}
-				if m.GetDocument().GetResourceAvailability() !=
-					workerproto.LinkAvailability_LINK_AVAILABILITY_AVAILABLE {
-					return snapshot, nil
-				}
-				if err = cd.Run(
-					ctx,
-					cd.Evaluate(
-						fmt.Sprintf(
-							`document.querySelector('td.kyozaititleCell#%s a').click()`,
-							material,
-						),
-						nil,
-					),
-				); err != nil {
-					return snapshot, err
-				}
-				if err = poll(
-					ctx,
-					`location.origin === `+js(b.opts.LMSURL)+`
-						&& /^\/lms\/corsColl\/doLinkKyozaiTitle(?:;|$)/.test(location.pathname)
-						&& [...document.querySelectorAll('th')].some(
-							e => e.textContent.trim() === '資料名'
-						)`,
-				); err != nil {
-					return snapshot, err
-				}
-				snapshot.ResourceList, err = b.readResources(ctx)
-				return snapshot, err
 			}
 		}
 	}
 	if preferred != "" {
-		return missing, nil
+		return snapshot, nil, nil
 	}
-	return nil, &Failure{
+	return nil, nil, &Failure{
 		Reason:  workerproto.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND,
 		Message: "The material is not in the current LMS listing. Refer to saved data.",
 		Target: &workerproto.Failure_MaterialId{
@@ -502,9 +472,13 @@ func (b *Browser) Resources(
 	material, preferred string,
 ) (snapshot *workerproto.Snapshot, err error) {
 	err = b.withPage(ctx, func(tab context.Context) error {
+		var selected *workerproto.Material
 		var e error
-		snapshot, e = b.materialSnapshot(tab, material, preferred)
-		return e
+		snapshot, selected, e = b.findMaterial(tab, material, preferred)
+		if e != nil {
+			return e
+		}
+		return b.readMaterialDetails(tab, snapshot, selected)
 	})
 	return
 }

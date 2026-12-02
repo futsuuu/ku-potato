@@ -224,7 +224,7 @@ pub(crate) mod tests {
                     ..Default::default()
                 }],
             }),
-            report: None,
+            ..Default::default()
         }
     }
 

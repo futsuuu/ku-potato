@@ -17,14 +17,19 @@ func (b *Browser) Download(
 	material, resource, preferred string,
 ) (download DownloadResult, err error) {
 	err = b.withPage(ctx, func(tab context.Context) error {
-		snapshot, err := b.materialSnapshot(tab, material, preferred)
+		snapshot, selectedMaterial, err := b.findMaterial(tab, material, preferred)
 		if err != nil {
 			return err
 		}
+		resources, err := b.readDocumentResources(tab, selectedMaterial)
+		if err != nil {
+			return err
+		}
+		snapshot.ResourceList = resources
 		download.Snapshot = snapshot
 		position := -1
 		var selected *workerproto.Resource
-		for i, r := range snapshot.GetResourceList().GetResources() {
+		for i, r := range resources.GetResources() {
 			if r.GetId().GetValue() == resource {
 				position = i
 				selected = r

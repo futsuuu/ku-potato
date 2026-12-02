@@ -16,6 +16,7 @@ import (
 	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
 
 	adapter "github.com/futsuuu/ku-potato/browser-worker/browser"
+	"google.golang.org/protobuf/proto"
 )
 
 func chrome(t *testing.T) string {
@@ -34,6 +35,39 @@ func chrome(t *testing.T) string {
 	return ""
 }
 
+func assertQuestionnaireQuestions(t *testing.T, questions []*workerproto.QuestionnaireQuestion) {
+	t.Helper()
+	want := []*workerproto.QuestionnaireQuestion{
+		{
+			Prompt:      "コメント",
+			Description: new("理由も 書いてください。"),
+			Required:    true,
+			Kind:        workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_FREE_RESPONSE,
+		},
+		{
+			Prompt:      "該当するもの",
+			Description: new("複数選択可"),
+			Kind:        workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_MULTIPLE_CHOICE,
+			Choices:     []string{"項目A", "項目B"},
+		},
+		{
+			Prompt:  "どちらを選びますか",
+			Kind:    workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE,
+			Choices: []string{"選択肢1", "選択肢2"},
+		},
+		{
+			Prompt: "回答欄が非表示の設問",
+			Kind:   workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_UNKNOWN,
+		},
+	}
+	if !proto.Equal(
+		&workerproto.Questionnaire{Questions: questions},
+		&workerproto.Questionnaire{Questions: want},
+	) {
+		t.Fatalf("questionnaire questions = %v, want %v", questions, want)
+	}
+}
+
 func TestBrowserAgainstLocalLMS(t *testing.T) {
 	executable := chrome(t)
 	ssoSystem := httptest.NewServer(
@@ -48,6 +82,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	var materialPrivate atomic.Bool
 	var materialRemoved atomic.Bool
 	var requireHomeToken atomic.Bool
+	var reportPageLoads, materialActions atomic.Int32
 	lms := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		switch r.URL.Path {
@@ -139,12 +174,88 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 					)
 				}
 			}
-			fmt.Fprint(
+			reportStatus := "未参照"
+			if reportPageLoads.Load() > 0 {
+				reportStatus = "未提出"
+			}
+			fmt.Fprintf(
 				w,
-				`<tr><td class="kyozaititleCell" id="REP1"><i title="レポート"></i>Report</td><td>－</td></tr></table></div></td></tr></table>`,
+				`<tr><td class="hide" hidden>02</td><td class="kyozaititleCell" id="REP1"><i title="レポート"></i><a href="/lms/corsColl/doLinkKyozaiTitle?id=REP1">Report</a></td><td>2026/10/31 24:00</td><td><span>%s</span></td></tr>
+<tr><td class="hide" hidden>03</td><td class="kyozaititleCell" id="TES1"><i title="テスト"></i><a href="/lms/corsColl/doLinkKyozaiTitle?id=TES1">Test</a></td><td>－</td><td>未実施</td></tr>
+<tr><td class="kyozaititleCell" id="REP2"><i title="レポート"></i>Private report</td><td>公開終了</td><td>提出済</td></tr>
+<tr><td class="hide" hidden>04</td><td class="kyozaititleCell" id="ANK1"><i title="アンケート"></i><a href="/lms/corsColl/doLinkKyozaiTitle?id=ANK1">Questionnaire</a></td><td>－</td><td>回答済</td></tr>
+<tr><td class="kyozaititleCell" id="ANK2"><i title="アンケート"></i>Private questionnaire</td><td>公開終了</td><td>未回答</td></tr>
+</table></div></td></tr></table>`,
+				reportStatus,
 			)
+		case "/lms/materialAction":
+			materialActions.Add(1)
+			http.Error(w, "material must not be started or submitted", http.StatusForbidden)
 		case "/lms/corsColl/doLinkKyozaiTitle":
 			fmt.Fprint(w, `<a href="/lms/homeRedirect/?sid=fixture">HOME</a>`)
+			switch r.URL.Query().Get("id") {
+			case "REP1":
+				reportPageLoads.Add(1)
+				fmt.Fprint(w, `<script>window.Map = function Map() {};</script>
+<table class="lms-form-table">
+<tr><th>提出期間</th><td>2026/10/01 (木) 15:00 から<span>2026/10/31 (土) 24:00 まで</span></td></tr>
+<tr><th>状況</th><td><span>未提出</span></td><th>提出後の訂正</th><td>可(回数制限なし)</td></tr>
+</table>
+<div id="HTMLEditor_subject"><p>課題文<br>詳細を記入してください。</p></div>
+<form action="/lms/materialAction" method="post">
+<div id="text_input" hidden><textarea name="answer"></textarea></div>
+<div id="file_input"><p class="cs_bottom5">※ファイル容量は合計で5MBまでに制限されています。</p><input type="file" hidden><button type="button">ファイルを選択</button></div>
+<button type="submit">提出</button>
+</form>`)
+				return
+			case "TES1":
+				fmt.Fprint(w, `<div id="cs_centerinVox"><table class="lms-form-table">
+<tr><th>問題数</th><td>3</td><th>満点</th><td>15.5点</td><th>制限時間</th><td>30分</td></tr>
+<tr><th>状況</th><td>未実施</td><th>実施回数</th><td>1回目</td><th>実施可能回数</th><td>残り4回</td></tr>
+<tr><th>公開期間</th><td>2026/10/05 (月) 14:40 から 2026/10/08 (木) 23:59 まで</td></tr>
+<tr><th>テスト提出期限</th><td>2026/10/08 (木) 24:00 まで</td></tr>
+<tr><th>結果公開日時</th><td>2026/10/10 (土) 09:00</td></tr>
+</table>
+<div class="lms-category-title"><h3>注意事項</h3></div>
+<p class="box01">時間内に提出してください。<br>提出後は閉じてください。</p>
+<p class="box05">別の案内</p>
+</div>
+<form action="/lms/materialAction" method="post"><button type="submit">テスト開始</button></form>`)
+				return
+			case "ANK1":
+				fmt.Fprint(w, `<table class="lms-form-table">
+<tr><th>公開期間</th><td>2026/10/01 (木) 09:00 から2026/10/15 (木) 24:00 まで</td></tr>
+<tr><th>匿名種別</th><td>記名</td></tr>
+<tr><th>結果の公開日時</th><td>2026/10/20 (火) 12:00</td></tr>
+<tr><th>提出後の訂正</th><td>訂正1回目(回数制限なし)</td></tr>
+</table>
+<form id="prvrForm" action="/lms/materialAction" method="post">
+<div id="lms-centerinVox">
+<div class="lms-category-title">
+<h3>コメント<span class="lms-required">入力必須</span></h3>
+<p class="box02">理由も<br>書いてください。</p>
+<table class="lms-form-table"><tr><td><textarea name="answer">A private answer</textarea></td></tr></table>
+</div>
+<div class="lms-category-title">
+<h3>該当するもの</h3>
+<p class="box02">複数選択可<br>
+<nobr><span class="lms-checkbox"><input type="checkbox" checked value="student-selection"></span>項目A</nobr><br>
+<nobr><span class="lms-checkbox"><input type="checkbox"></span>項目B</nobr>
+</p>
+</div>
+<div class="lms-category-title">
+<h3>どちらを選びますか</h3>
+<p class="box02"><input type="radio" id="option1" name="option"><label for="option1">選択肢1</label>
+<input type="radio" id="option2" name="option" checked><label for="option2">選択肢2</label></p>
+</div>
+<div class="lms-category-title">
+<h3>回答欄が非表示の設問</h3><p class="box02">A previously submitted answer</p>
+</div>
+</div>
+<button type="submit">提出</button>
+</form>`)
+				return
+			}
 			fmt.Fprint(
 				w,
 				`<table><tr><th>資料名</th></tr><tr><td data-label="資料名"><i title="ファイル資料"></i><a href="javascript:downloadFile('FIL1','SRS1')">handout.txt</a></td></tr><tr><td data-label="資料名"><i title="外部資料"></i><a href="/external?syosaiId=SRS2&amp;fileurl=https%3A%2F%2Fexample.org%2Fresource%23anchor">External</a></td></tr></table><script>function downloadFile(){location.href='/file'}</script>`,
@@ -219,6 +330,110 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		*got != "<p>今週の教材<br>予習してください。</p>" {
 		t.Fatalf("folder description = %v", got)
 	}
+	items := materials.GetCourseMaterials().GetFolders()[0].GetMaterials()
+	if items[1].GetReport().
+		GetStatus() !=
+		workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED ||
+		items[2].GetTest().GetStatus() != workerproto.TestStatus_TEST_STATUS_NOT_STARTED {
+		t.Fatal("report or test status missing from the material listing", items)
+	}
+	report, err := browser.Resources(ctx, "REP1", "KOG1")
+	if err != nil {
+		t.Fatal("report", err)
+	}
+	currentReport := report.GetCourseMaterials().GetFolders()[0].GetMaterials()[1].GetReport()
+	if currentReport.GetStatus() != workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED {
+		t.Fatal("report listing still shows the pre-navigation status", currentReport)
+	}
+	detail := report.GetReport()
+	if detail.GetPromptHtml() != "<p>課題文<br>詳細を記入してください。</p>" ||
+		detail.GetStatus() != workerproto.ReportStatus_REPORT_STATUS_UNSUBMITTED ||
+		detail.GetSubmissionPeriod().
+			GetAt().
+			GetDueAt().
+			AsTime().
+			Format(time.RFC3339) !=
+			"2026-10-31T15:00:00Z" ||
+		detail.GetSubmissionPeriod().
+			GetAt().
+			GetStartsAt().
+			AsTime().
+			Format(time.RFC3339) !=
+			"2026-10-01T06:00:00Z" ||
+		detail.GetCorrectionPolicy().GetUnlimited() == nil ||
+		detail.TextAnswerAllowed == nil || detail.GetTextAnswerAllowed() || !detail.GetFileAnswerAllowed() ||
+		detail.GetMaxTotalFileBytes() != 5<<20 ||
+		report.GetResourceList() != nil || report.GetTestOverview() != nil {
+		t.Fatal("incorrect report details", detail)
+	}
+	test, err := browser.Resources(ctx, "TES1", "KOG1")
+	if err != nil {
+		t.Fatal("test", err)
+	}
+	overview := test.GetTestOverview()
+	if overview == nil || overview.GetStatus() != workerproto.TestStatus_TEST_STATUS_NOT_STARTED ||
+		overview.GetQuestionCount() != 3 || overview.GetMaximumScore() != 15.5 ||
+		overview.GetTimeLimitMinutes() != 30 || overview.GetAttemptNumber() != 1 ||
+		overview.GetRemainingAttempts() != 4 ||
+		overview.GetPrecautions() != "時間内に提出してください。\n提出後は閉じてください。" ||
+		overview.GetOpensAt().AsTime().Format(time.RFC3339) != "2026-10-05T05:40:00Z" ||
+		overview.GetClosesAt().AsTime().Format(time.RFC3339) != "2026-10-08T14:59:00Z" ||
+		overview.GetSubmissionDueAt().AsTime().Format(time.RFC3339) != "2026-10-08T15:00:00Z" ||
+		overview.GetResultsAvailableAt().AsTime().Format(time.RFC3339) != "2026-10-10T00:00:00Z" ||
+		test.GetResourceList() != nil || test.GetReport() != nil {
+		t.Fatal("incorrect test overview", overview)
+	}
+	var unanswered *workerproto.QuestionnaireMaterial
+	for _, item := range items {
+		if item.GetId().GetValue() == "ANK2" {
+			unanswered = item.GetQuestionnaire()
+			break
+		}
+	}
+	if unanswered.GetStatus() != workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNANSWERED {
+		t.Fatal("unanswered questionnaire status not extracted", unanswered)
+	}
+	questionnaireSnapshot, err := browser.Resources(ctx, "ANK1", "KOG2")
+	if err != nil {
+		t.Fatal("questionnaire", err)
+	}
+	if got := questionnaireSnapshot.GetCourseMaterials().GetCourseId().GetValue(); got != "KOG2" {
+		t.Fatalf("questionnaire found in course %q instead of the preferred course", got)
+	}
+	questionnaire := questionnaireSnapshot.GetQuestionnaire()
+	if questionnaire == nil ||
+		questionnaire.GetStatus() != workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED ||
+		questionnaire.Anonymous == nil || questionnaire.GetAnonymous() ||
+		questionnaire.GetOpensAt().
+			AsTime().
+			Format(time.RFC3339) !=
+			"2026-10-01T00:00:00Z" ||
+		questionnaire.GetClosesAt().
+			AsTime().
+			Format(time.RFC3339) !=
+			"2026-10-15T15:00:00Z" ||
+		questionnaire.GetResultsAvailableAt().
+			AsTime().
+			Format(time.RFC3339) !=
+			"2026-10-20T03:00:00Z" ||
+		questionnaire.GetCorrectionPolicy().GetUnlimited() == nil ||
+		questionnaireSnapshot.GetResourceList() != nil || questionnaireSnapshot.GetReport() != nil || questionnaireSnapshot.GetTestOverview() != nil {
+		t.Fatal("incorrect questionnaire", questionnaire)
+	}
+	assertQuestionnaireQuestions(t, questionnaire.GetQuestions())
+	privateQuestionnaire, err := browser.Resources(ctx, "ANK2", "KOG1")
+	if err != nil || privateQuestionnaire.GetQuestionnaire() != nil ||
+		privateQuestionnaire.GetCourseMaterials() == nil {
+		t.Fatal(
+			"inaccessible questionnaire lost its listing or gained a detail",
+			privateQuestionnaire,
+			err,
+		)
+	}
+	privateReport, err := browser.Resources(ctx, "REP2", "KOG1")
+	if err != nil || privateReport.GetReport() != nil || privateReport.GetCourseMaterials() == nil {
+		t.Fatal("inaccessible report lost its listing or gained a detail", privateReport, err)
+	}
 	resources, err := browser.Resources(ctx, "SRY1", "KOG1")
 	if err != nil || len(resources.GetResourceList().GetResources()) != 2 ||
 		resources.GetResourceList().GetResources()[0].GetId().GetValue() != "SRS1" {
@@ -251,7 +466,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	materialRemoved.Store(true)
 	removed, err := browser.Resources(ctx, "SRY1", "KOG1")
 	if err != nil || removed.GetResourceList() != nil || removed.GetCourseMaterials() == nil ||
-		len(removed.GetCourseMaterials().GetFolders()[0].GetMaterials()) != 1 {
+		len(removed.GetCourseMaterials().GetFolders()[0].GetMaterials()) != 5 {
 		t.Fatal("removed material must keep the latest listing observation", removed, err)
 	}
 	materialMalformed.Store(true)
@@ -280,5 +495,15 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	if !ok || failure.Reason != workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND ||
 		(*workerproto.Failure)(failure).GetResourceId().GetValue() != "SRS3" {
 		t.Fatalf("missing resource lost its ID: %v", err)
+	}
+	reportPageLoadsBeforeDownload := reportPageLoads.Load()
+	_, err = browser.Download(ctx, "REP1", "SRS1", "KOG1")
+	if failure, ok := errors.AsType[*adapter.Failure](err); !ok ||
+		failure.Reason != workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND ||
+		reportPageLoads.Load() != reportPageLoadsBeforeDownload {
+		t.Fatalf("requesting a report download must not open the report page: %v", err)
+	}
+	if materialActions.Load() != 0 {
+		t.Fatal("reading material details triggered a submission or attempt")
 	}
 }

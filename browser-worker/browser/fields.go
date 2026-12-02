@@ -105,31 +105,29 @@ func material(raw rawMaterial, kind, deadline string) (*workerproto.Material, er
 		}
 		result.Kind = &workerproto.Material_Document{
 			Document: &workerproto.DocumentMaterial{
-				Status:               workerproto.DocumentStatus_DOCUMENT_STATUS_UNKNOWN,
+				Status:               documentMaterialStatus(raw.Status),
 				ResourceAvailability: availability,
 			},
 		}
 	case "report":
 		result.Kind = &workerproto.Material_Report{
 			Report: &workerproto.ReportMaterial{
-				Status: workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN,
+				Status: reportMaterialStatus(raw.Status),
 			},
 		}
 	case "test":
 		result.Kind = &workerproto.Material_Test{
-			Test: &workerproto.TestMaterial{Status: workerproto.TestStatus_TEST_STATUS_UNKNOWN},
+			Test: &workerproto.TestMaterial{Status: testMaterialStatus(raw.Status)},
 		}
 	case "questionnaire":
 		result.Kind = &workerproto.Material_Questionnaire{
 			Questionnaire: &workerproto.QuestionnaireMaterial{
-				Status: workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNKNOWN,
+				Status: questionnaireMaterialStatus(raw.Status),
 			},
 		}
 	case "e-learning":
 		result.Kind = &workerproto.Material_ELearning{
-			ELearning: &workerproto.ELearningMaterial{
-				Status: workerproto.ELearningStatus_E_LEARNING_STATUS_UNKNOWN,
-			},
+			ELearning: &workerproto.ELearningMaterial{Status: eLearningMaterialStatus(raw.Status)},
 		}
 	case "board":
 		result.Kind = &workerproto.Material_Board{
@@ -147,6 +145,73 @@ func material(raw rawMaterial, kind, deadline string) (*workerproto.Material, er
 		return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "未対応の教材種別です。")
 	}
 	return result, nil
+}
+
+func documentMaterialStatus(value string) workerproto.DocumentStatus {
+	switch value {
+	case "未参照":
+		return workerproto.DocumentStatus_DOCUMENT_STATUS_UNVIEWED
+	case "参照済":
+		return workerproto.DocumentStatus_DOCUMENT_STATUS_VIEWED
+	case "一部参照":
+		return workerproto.DocumentStatus_DOCUMENT_STATUS_PARTIALLY_VIEWED
+	default:
+		return workerproto.DocumentStatus_DOCUMENT_STATUS_UNKNOWN
+	}
+}
+
+func reportMaterialStatus(value string) workerproto.ReportMaterialStatus {
+	switch value {
+	case "未参照":
+		return workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED
+	case "未提出":
+		return workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED
+	case "提出済":
+		return workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_SUBMITTED
+	case "再提出":
+		return workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_RESUBMISSION_REQUIRED
+	case "評価済":
+		return workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_EVALUATED
+	default:
+		return workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN
+	}
+}
+
+func testMaterialStatus(value string) workerproto.TestStatus {
+	switch value {
+	case "未実施":
+		return workerproto.TestStatus_TEST_STATUS_NOT_STARTED
+	case "実施中":
+		return workerproto.TestStatus_TEST_STATUS_IN_PROGRESS
+	case "実施済":
+		return workerproto.TestStatus_TEST_STATUS_COMPLETED
+	default:
+		return workerproto.TestStatus_TEST_STATUS_UNKNOWN
+	}
+}
+
+func questionnaireMaterialStatus(value string) workerproto.QuestionnaireStatus {
+	switch value {
+	case "未回答":
+		return workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNANSWERED
+	case "回答済":
+		return workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED
+	default:
+		return workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNKNOWN
+	}
+}
+
+func eLearningMaterialStatus(value string) workerproto.ELearningStatus {
+	switch value {
+	case "未実施":
+		return workerproto.ELearningStatus_E_LEARNING_STATUS_NOT_STARTED
+	case "実施中":
+		return workerproto.ELearningStatus_E_LEARNING_STATUS_IN_PROGRESS
+	case "実施済":
+		return workerproto.ELearningStatus_E_LEARNING_STATUS_COMPLETED
+	default:
+		return workerproto.ELearningStatus_E_LEARNING_STATUS_UNKNOWN
+	}
 }
 
 func resource(id, name, kind, rawURL string) (*workerproto.Resource, error) {

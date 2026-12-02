@@ -14,6 +14,7 @@
         name: text(cell),
         type: cell.querySelector("i[title]")?.getAttribute("title"),
         deadline: text(cell.nextElementSibling),
+        status: text(cell.nextElementSibling?.nextElementSibling),
         linked: !!cell.querySelector("a"),
       })),
     };

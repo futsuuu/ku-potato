@@ -35,6 +35,37 @@ func TestMaterialKindsUseProtocolVariants(t *testing.T) {
 	}
 }
 
+func TestDocumentMaterialStatuses(t *testing.T) {
+	for label, want := range map[string]workerproto.DocumentStatus{
+		"未参照":  workerproto.DocumentStatus_DOCUMENT_STATUS_UNVIEWED,
+		"一部参照": workerproto.DocumentStatus_DOCUMENT_STATUS_PARTIALLY_VIEWED,
+		"参照済":  workerproto.DocumentStatus_DOCUMENT_STATUS_VIEWED,
+		"":     workerproto.DocumentStatus_DOCUMENT_STATUS_UNKNOWN,
+	} {
+		doc, err := material(rawMaterial{ID: "SRY1", Status: label}, "material", "unknown")
+		if err != nil || doc.GetDocument().GetStatus() != want {
+			t.Fatalf("status for %q: got %v (%v), want %s", label, doc, err, want)
+		}
+	}
+}
+
+func TestELearningMaterialStatus(t *testing.T) {
+	lesson, err := material(rawMaterial{ID: "ELN1", Status: "実施済"}, "e-learning", "unknown")
+	if err != nil ||
+		lesson.GetELearning().
+			GetStatus() !=
+			workerproto.ELearningStatus_E_LEARNING_STATUS_COMPLETED {
+		t.Fatalf("e-learning status: %v (%v)", lesson, err)
+	}
+}
+
+func TestReportMaterialStatusRecognizesUnviewedLabel(t *testing.T) {
+	got := reportMaterialStatus("未参照")
+	if got != workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED {
+		t.Fatalf("status = %s, want unviewed", got)
+	}
+}
+
 func TestProtocolFieldsPreserveAbsenceAndRejectInvalidValues(t *testing.T) {
 	date, err := publicationDeadline("2026-10-31T15:00:00Z")
 	if err != nil || !date.GetAt().AsTime().Equal(time.Date(2026, 10, 31, 15, 0, 0, 0, time.UTC)) {

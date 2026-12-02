@@ -17,12 +17,15 @@ import (
 
 // The CDP target belongs to the server lifetime. Only the operation is cancelled.
 func operationContext(page, request context.Context) (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithCancel(trace.ContextWithSpan(page, trace.SpanFromContext(request)))
-	stop := context.AfterFunc(request, cancel)
+	ctx, cancel := context.WithCancelCause(
+		trace.ContextWithSpan(page, trace.SpanFromContext(request)),
+	)
+	propagate := func() { cancel(context.Cause(request)) }
+	stop := context.AfterFunc(request, propagate)
 	if request.Err() != nil {
-		cancel()
+		propagate()
 	}
-	return ctx, func() { stop(); cancel() }
+	return ctx, func() { stop(); cancel(nil) }
 }
 
 func (b *Browser) reset(slot *pageSlot) {
