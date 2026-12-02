@@ -26,7 +26,7 @@ var (
 type source interface {
 	Courses(context.Context) (*workerproto.CoursesResponse, error)
 	Materials(context.Context, string) (*workerproto.Snapshot, error)
-	Resources(context.Context, string, string) (*workerproto.Snapshot, error)
+	MaterialContents(context.Context, string, string) (*workerproto.Snapshot, error)
 	Download(context.Context, string, string, string) (chromedp.DownloadResult, error)
 }
 
@@ -230,10 +230,10 @@ func (s *Server) Materials(
 	return &workerproto.MaterialsResponse{Snapshot: snapshot}, nil
 }
 
-func (s *Server) Resources(
+func (s *Server) MaterialContents(
 	ctx context.Context,
-	req *workerproto.ResourcesRequest,
-) (*workerproto.ResourcesResponse, error) {
+	req *workerproto.MaterialContentsRequest,
+) (*workerproto.MaterialContentsResponse, error) {
 	material, err := materialIDValue(req.GetMaterialId())
 	if err != nil {
 		return nil, err
@@ -244,9 +244,9 @@ func (s *Server) Resources(
 	}
 	result, err := s.scheduler.Run(
 		ctx,
-		"resources:"+material+":"+preferred,
+		"material-contents:"+material+":"+preferred,
 		func(ctx context.Context) (any, error) {
-			return s.browser.Resources(ctx, material, preferred)
+			return s.browser.MaterialContents(ctx, material, preferred)
 		},
 	)
 	if err != nil {
@@ -256,7 +256,7 @@ func (s *Server) Resources(
 	if !ok || snapshot == nil {
 		return nil, status.Error(codes.Internal, "invalid browser snapshot")
 	}
-	return &workerproto.ResourcesResponse{Snapshot: snapshot}, nil
+	return &workerproto.MaterialContentsResponse{Snapshot: snapshot}, nil
 }
 
 func (s *Server) Download(

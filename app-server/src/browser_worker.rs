@@ -192,7 +192,7 @@ impl Client {
         let snapshot = self
             .inner
             .clone()
-            .resources(protocol::ResourcesRequest {
+            .material_contents(protocol::MaterialContentsRequest {
                 material_id: Some(protocol::MaterialId {
                     value: material.as_ref().to_owned(),
                 }),
@@ -204,7 +204,7 @@ impl Client {
             .map_err(map_status)?
             .into_inner();
         let snapshot = decode::snapshot(snapshot.snapshot.ok_or_else(|| {
-            Error::invalid_response("resources snapshot", serde_json::Value::Null)
+            Error::invalid_response("material contents snapshot", serde_json::Value::Null)
         })?)?;
         if snapshot
             .contents
@@ -243,7 +243,7 @@ async fn missing_snapshots_are_rejected() {
             .fetch_material_contents(&"MAT0".to_owned().try_into().unwrap(), None)
             .await,
         Err(Error::InvalidResponse {
-            field: "resources snapshot",
+            field: "material contents snapshot",
             ..
         })
     ));

@@ -510,6 +510,45 @@ fn decode_questionnaire(
     })
 }
 
+fn decode_resource_list(
+    list: super::protocol::ResourceList,
+) -> Result<Vec<crate::model::Resource>, super::Error> {
+    let resources = list
+        .resources
+        .into_iter()
+        .map(resource)
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut seen = std::collections::HashSet::new();
+    for resource in &resources {
+        if !seen.insert(&resource.id) {
+            return Err(super::Error::invalid_response(
+                "resource ID",
+                serde_json::json!({ "duplicate": resource.id }),
+            ));
+        }
+    }
+    Ok(resources)
+}
+
+fn decode_material_content(
+    detail: super::protocol::snapshot::Detail,
+) -> Result<crate::model::MaterialContent, super::Error> {
+    Ok(match detail {
+        super::protocol::snapshot::Detail::ResourceList(list) => {
+            crate::model::MaterialContent::Resources(decode_resource_list(list)?)
+        }
+        super::protocol::snapshot::Detail::Report(value) => {
+            crate::model::MaterialContent::Report(report(value)?)
+        }
+        super::protocol::snapshot::Detail::TestOverview(value) => {
+            crate::model::MaterialContent::TestOverview(decode_test_overview(value)?)
+        }
+        super::protocol::snapshot::Detail::Questionnaire(value) => {
+            crate::model::MaterialContent::Questionnaire(decode_questionnaire(value)?)
+        }
+    })
+}
+
 pub fn snapshot(value: super::protocol::Snapshot) -> Result<crate::model::Snapshot, super::Error> {
     let courses = if value.academic_year == 0 && value.courses.is_empty() {
         None
@@ -520,40 +559,11 @@ pub fn snapshot(value: super::protocol::Snapshot) -> Result<crate::model::Snapsh
         })?)
     };
     let contents = match value.material_id {
-        Some(id) => {
-            let resources = value
-                .resource_list
-                .map(|list| {
-                    let resources = list
-                        .resources
-                        .into_iter()
-                        .map(resource)
-                        .collect::<Result<Vec<_>, _>>()?;
-                    let mut seen = std::collections::HashSet::new();
-                    for resource in &resources {
-                        if !seen.insert(&resource.id) {
-                            return Err(super::Error::invalid_response(
-                                "resource ID",
-                                serde_json::json!({ "duplicate": resource.id }),
-                            ));
-                        }
-                    }
-                    Ok(resources)
-                })
-                .transpose()?;
-            Some(crate::model::MaterialContents {
-                material_id: id.value.try_into()?,
-                resources,
-                report: value.report.map(report).transpose()?,
-                test_overview: value.test_overview.map(decode_test_overview).transpose()?,
-                questionnaire: value.questionnaire.map(decode_questionnaire).transpose()?,
-            })
-        }
-        None if value.resource_list.is_some()
-            || value.report.is_some()
-            || value.test_overview.is_some()
-            || value.questionnaire.is_some() =>
-        {
+        Some(id) => Some(crate::model::MaterialContents {
+            material_id: id.value.try_into()?,
+            detail: value.detail.map(decode_material_content).transpose()?,
+        }),
+        None if value.detail.is_some() => {
             return Err(super::Error::invalid_response(
                 "contents material ID",
                 serde_json::Value::Null,
@@ -601,6 +611,16 @@ fn test_overview_rejects_invalid_scores_and_publication_order() {
     ));
 }
 
+#[cfg(test)]
+fn snapshot_resources_mut(
+    value: &mut super::protocol::Snapshot,
+) -> &mut Vec<super::protocol::Resource> {
+    let Some(super::protocol::snapshot::Detail::ResourceList(list)) = &mut value.detail else {
+        panic!("expected resource list in fixture");
+    };
+    &mut list.resources
+}
+
 #[test]
 fn duplicate_responses_preserve_the_conflicting_identifier() {
     let mut value = crate::rpc::tests::snapshot();
@@ -612,7 +632,7 @@ fn duplicate_responses_preserve_the_conflicting_identifier() {
             if details == serde_json::json!({ "duplicate": "MAT1" })
     ));
     let mut value = crate::rpc::tests::snapshot();
-    let resources = &mut value.resource_list.as_mut().unwrap().resources;
+    let resources = snapshot_resources_mut(&mut value);
     resources.push(resources[0].clone());
     assert!(matches!(
         snapshot(value),
@@ -631,7 +651,7 @@ fn malformed_wire_values_preserve_the_invalid_data() {
             if details == serde_json::json!({ "value": 10000 })
     ));
     let mut value = crate::rpc::tests::snapshot();
-    value.resource_list.as_mut().unwrap().resources[0].status = 999;
+    snapshot_resources_mut(&mut value)[0].status = 999;
     assert!(matches!(
         snapshot(value),
         Err(super::Error::InvalidResponse { field, details, .. })
@@ -639,12 +659,11 @@ fn malformed_wire_values_preserve_the_invalid_data() {
             && details == serde_json::json!({ "value": 999 })
     ));
     let mut value = crate::rpc::tests::snapshot();
-    value.resource_list.as_mut().unwrap().resources[0].registered_on =
-        Some(super::protocol::CalendarDate {
-            year: 2026,
-            month: 2,
-            day: 30,
-        });
+    snapshot_resources_mut(&mut value)[0].registered_on = Some(super::protocol::CalendarDate {
+        year: 2026,
+        month: 2,
+        day: 30,
+    });
     assert!(matches!(
         snapshot(value),
         Err(super::Error::InvalidResponse { field: "calendar date", details, .. })

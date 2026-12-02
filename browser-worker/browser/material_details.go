@@ -35,18 +35,33 @@ func (b *Browser) readMaterialDetails(
 		return nil
 	}
 	id := material.GetId().GetValue()
-	var err error
 	switch kind := material.GetKind().(type) {
 	case *workerproto.Material_Document:
-		snapshot.ResourceList, err = b.readDocumentResources(ctx, material)
+		resources, err := b.readDocumentResources(ctx, material)
+		if resources != nil {
+			snapshot.Detail = &workerproto.Snapshot_ResourceList{ResourceList: resources}
+		}
+		return err
 	case *workerproto.Material_Report:
-		snapshot.Report, err = b.readReport(ctx, id, kind.Report)
+		report, err := b.readReport(ctx, id, kind.Report)
+		if err == nil {
+			snapshot.Detail = &workerproto.Snapshot_Report{Report: report}
+		}
+		return err
 	case *workerproto.Material_Test:
-		snapshot.TestOverview, err = b.readTestOverview(ctx, id, kind.Test.GetStatus())
+		overview, err := b.readTestOverview(ctx, id, kind.Test.GetStatus())
+		if err == nil {
+			snapshot.Detail = &workerproto.Snapshot_TestOverview{TestOverview: overview}
+		}
+		return err
 	case *workerproto.Material_Questionnaire:
-		snapshot.Questionnaire, err = b.readQuestionnaire(ctx, id, kind.Questionnaire.GetStatus())
+		questionnaire, err := b.readQuestionnaire(ctx, id, kind.Questionnaire.GetStatus())
+		if err == nil {
+			snapshot.Detail = &workerproto.Snapshot_Questionnaire{Questionnaire: questionnaire}
+		}
+		return err
 	}
-	return err
+	return nil
 }
 
 func (b *Browser) readDocumentResources(

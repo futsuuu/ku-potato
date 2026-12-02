@@ -467,7 +467,7 @@ func (b *Browser) Materials(
 	return
 }
 
-func (b *Browser) Resources(
+func (b *Browser) MaterialContents(
 	ctx context.Context,
 	material, preferred string,
 ) (snapshot *workerproto.Snapshot, err error) {

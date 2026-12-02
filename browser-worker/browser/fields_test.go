@@ -87,7 +87,9 @@ func TestProtocolFieldsPreserveAbsenceAndRejectInvalidValues(t *testing.T) {
 	}
 	unfetched := &workerproto.Snapshot{}
 	fetchedEmpty := &workerproto.Snapshot{
-		ResourceList: &workerproto.ResourceList{Resources: []*workerproto.Resource{}},
+		Detail: &workerproto.Snapshot_ResourceList{
+			ResourceList: &workerproto.ResourceList{},
+		},
 	}
 	if unfetched.GetResourceList() != nil || fetchedEmpty.GetResourceList() == nil {
 		t.Fatal("unfetched and fetched-empty resources are indistinguishable")

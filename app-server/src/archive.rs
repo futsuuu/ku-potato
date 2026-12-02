@@ -282,10 +282,7 @@ mod tests {
             materials: Some(listing(materials)),
             contents: resources.map(|resources| crate::model::MaterialContents {
                 material_id: "MAT1".to_owned().try_into().unwrap(),
-                resources: Some(resources),
-                report: None,
-                test_overview: None,
-                questionnaire: None,
+                detail: Some(crate::model::MaterialContent::Resources(resources)),
             }),
         }
     }
@@ -816,10 +813,7 @@ mod tests {
                     materials: Some(listing(vec![material])),
                     contents: Some(crate::model::MaterialContents {
                         material_id: "REP1".to_owned().try_into().unwrap(),
-                        resources: None,
-                        report: Some(report),
-                        test_overview: None,
-                        questionnaire: None,
+                        detail: Some(crate::model::MaterialContent::Report(report)),
                     }),
                 })
                 .await

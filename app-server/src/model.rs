@@ -840,10 +840,14 @@ pub struct Snapshot {
 
 pub struct MaterialContents {
     pub material_id: MaterialId,
-    pub resources: Option<Vec<Resource>>,
-    pub report: Option<Report>,
-    pub test_overview: Option<TestOverview>,
-    pub questionnaire: Option<Questionnaire>,
+    pub detail: Option<MaterialContent>,
+}
+
+pub enum MaterialContent {
+    Resources(Vec<Resource>),
+    Report(Report),
+    TestOverview(TestOverview),
+    Questionnaire(Questionnaire),
 }
 
 #[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]

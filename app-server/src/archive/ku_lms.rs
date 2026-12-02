@@ -69,9 +69,11 @@ pub async fn append(
             }
         }
     }
-    let mut resource_retrieval = None;
-    if let Some(contents) = snapshot.contents {
-        if let Some(resources) = contents.resources {
+    let Some(contents) = snapshot.contents else {
+        return Ok(None);
+    };
+    match contents.detail {
+        Some(crate::model::MaterialContent::Resources(resources)) => {
             let id = uuid::Uuid::new_v4().to_string();
             super::entity::lms_material_resource_retrievals::ActiveModel {
                 id: sea_orm::ActiveValue::Set(id.clone()),
@@ -94,12 +96,12 @@ pub async fn append(
                 .insert(connection)
                 .await?;
             }
-            resource_retrieval = Some(super::ResourceRetrieval {
+            return Ok(Some(super::ResourceRetrieval {
                 id,
-                material_id: contents.material_id.clone(),
-            });
+                material_id: contents.material_id,
+            }));
         }
-        if let Some(report) = contents.report {
+        Some(crate::model::MaterialContent::Report(report)) => {
             super::entity::lms_report_details::ActiveModel {
                 id: sea_orm::ActiveValue::Set(uuid::Uuid::new_v4().to_string()),
                 retrieved_at: sea_orm::ActiveValue::Set(timestamp.retrieved_at_millis),
@@ -113,7 +115,7 @@ pub async fn append(
             .insert(connection)
             .await?;
         }
-        if let Some(test) = contents.test_overview {
+        Some(crate::model::MaterialContent::TestOverview(test)) => {
             super::entity::lms_test_overviews::ActiveModel {
                 id: sea_orm::ActiveValue::Set(uuid::Uuid::new_v4().to_string()),
                 retrieved_at: sea_orm::ActiveValue::Set(timestamp.retrieved_at_millis),
@@ -127,12 +129,13 @@ pub async fn append(
             .insert(connection)
             .await?;
         }
-        if let Some(questionnaire) = contents.questionnaire {
+        Some(crate::model::MaterialContent::Questionnaire(questionnaire)) => {
             insert_questionnaire(connection, &timestamp, &contents.material_id, questionnaire)
                 .await?;
         }
+        None => (),
     }
-    Ok(resource_retrieval)
+    Ok(None)
 }
 
 async fn insert_questionnaire(

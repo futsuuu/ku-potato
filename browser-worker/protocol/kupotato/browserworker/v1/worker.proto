@@ -10,7 +10,7 @@ option go_package = "github.com/futsuuu/ku-potato/browser-worker/protocol;worker
 service BrowserWorkerService {
   rpc Courses(CoursesRequest) returns (CoursesResponse);
   rpc Materials(MaterialsRequest) returns (MaterialsResponse);
-  rpc Resources(ResourcesRequest) returns (ResourcesResponse);
+  rpc MaterialContents(MaterialContentsRequest) returns (MaterialContentsResponse);
   rpc Download(DownloadRequest) returns (stream DownloadResponse);
   rpc SetSSOCookies(SetSSOCookiesRequest) returns (SetSSOCookiesResponse);
 }
@@ -19,7 +19,7 @@ message CoursesRequest {}
 message MaterialsResponse {
   Snapshot snapshot = 1;
 }
-message ResourcesResponse {
+message MaterialContentsResponse {
   Snapshot snapshot = 1;
 }
 message SetSSOCookiesResponse {}
@@ -37,7 +37,7 @@ message ResourceId {
 message MaterialsRequest {
   CourseId course_id = 1;
 }
-message ResourcesRequest {
+message MaterialContentsRequest {
   MaterialId material_id = 1;
   CourseId preferred_course_id = 2;
 }
@@ -354,10 +354,12 @@ message Snapshot {
   repeated Course courses = 2;
   CourseMaterials course_materials = 3;
   MaterialId material_id = 4;
-  ResourceList resource_list = 5;
-  Report report = 6;
-  TestOverview test_overview = 7;
-  Questionnaire questionnaire = 8;
+  oneof detail {
+    ResourceList resource_list = 5;
+    Report report = 6;
+    TestOverview test_overview = 7;
+    Questionnaire questionnaire = 8;
+  }
 }
 
 message FileDownload {

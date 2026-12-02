@@ -928,27 +928,27 @@ func (x *MaterialsResponse) GetSnapshot() *Snapshot {
 	return nil
 }
 
-type ResourcesResponse struct {
+type MaterialContentsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Snapshot      *Snapshot              `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ResourcesResponse) Reset() {
-	*x = ResourcesResponse{}
+func (x *MaterialContentsResponse) Reset() {
+	*x = MaterialContentsResponse{}
 	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ResourcesResponse) String() string {
+func (x *MaterialContentsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ResourcesResponse) ProtoMessage() {}
+func (*MaterialContentsResponse) ProtoMessage() {}
 
-func (x *ResourcesResponse) ProtoReflect() protoreflect.Message {
+func (x *MaterialContentsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -960,12 +960,12 @@ func (x *ResourcesResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ResourcesResponse.ProtoReflect.Descriptor instead.
-func (*ResourcesResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use MaterialContentsResponse.ProtoReflect.Descriptor instead.
+func (*MaterialContentsResponse) Descriptor() ([]byte, []int) {
 	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *ResourcesResponse) GetSnapshot() *Snapshot {
+func (x *MaterialContentsResponse) GetSnapshot() *Snapshot {
 	if x != nil {
 		return x.Snapshot
 	}
@@ -1184,7 +1184,7 @@ func (x *MaterialsRequest) GetCourseId() *CourseId {
 	return nil
 }
 
-type ResourcesRequest struct {
+type MaterialContentsRequest struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	MaterialId        *MaterialId            `protobuf:"bytes,1,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
 	PreferredCourseId *CourseId              `protobuf:"bytes,2,opt,name=preferred_course_id,json=preferredCourseId,proto3" json:"preferred_course_id,omitempty"`
@@ -1192,20 +1192,20 @@ type ResourcesRequest struct {
 	sizeCache         protoimpl.SizeCache
 }
 
-func (x *ResourcesRequest) Reset() {
-	*x = ResourcesRequest{}
+func (x *MaterialContentsRequest) Reset() {
+	*x = MaterialContentsRequest{}
 	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ResourcesRequest) String() string {
+func (x *MaterialContentsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ResourcesRequest) ProtoMessage() {}
+func (*MaterialContentsRequest) ProtoMessage() {}
 
-func (x *ResourcesRequest) ProtoReflect() protoreflect.Message {
+func (x *MaterialContentsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1217,19 +1217,19 @@ func (x *ResourcesRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ResourcesRequest.ProtoReflect.Descriptor instead.
-func (*ResourcesRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use MaterialContentsRequest.ProtoReflect.Descriptor instead.
+func (*MaterialContentsRequest) Descriptor() ([]byte, []int) {
 	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *ResourcesRequest) GetMaterialId() *MaterialId {
+func (x *MaterialContentsRequest) GetMaterialId() *MaterialId {
 	if x != nil {
 		return x.MaterialId
 	}
 	return nil
 }
 
-func (x *ResourcesRequest) GetPreferredCourseId() *CourseId {
+func (x *MaterialContentsRequest) GetPreferredCourseId() *CourseId {
 	if x != nil {
 		return x.PreferredCourseId
 	}
@@ -3648,12 +3648,15 @@ type Snapshot struct {
 	Courses         []*Course              `protobuf:"bytes,2,rep,name=courses,proto3" json:"courses,omitempty"`
 	CourseMaterials *CourseMaterials       `protobuf:"bytes,3,opt,name=course_materials,json=courseMaterials,proto3" json:"course_materials,omitempty"`
 	MaterialId      *MaterialId            `protobuf:"bytes,4,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
-	ResourceList    *ResourceList          `protobuf:"bytes,5,opt,name=resource_list,json=resourceList,proto3" json:"resource_list,omitempty"`
-	Report          *Report                `protobuf:"bytes,6,opt,name=report,proto3" json:"report,omitempty"`
-	TestOverview    *TestOverview          `protobuf:"bytes,7,opt,name=test_overview,json=testOverview,proto3" json:"test_overview,omitempty"`
-	Questionnaire   *Questionnaire         `protobuf:"bytes,8,opt,name=questionnaire,proto3" json:"questionnaire,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Types that are valid to be assigned to Detail:
+	//
+	//	*Snapshot_ResourceList
+	//	*Snapshot_Report
+	//	*Snapshot_TestOverview
+	//	*Snapshot_Questionnaire
+	Detail        isSnapshot_Detail `protobuf_oneof:"detail"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Snapshot) Reset() {
@@ -3714,33 +3717,76 @@ func (x *Snapshot) GetMaterialId() *MaterialId {
 	return nil
 }
 
+func (x *Snapshot) GetDetail() isSnapshot_Detail {
+	if x != nil {
+		return x.Detail
+	}
+	return nil
+}
+
 func (x *Snapshot) GetResourceList() *ResourceList {
 	if x != nil {
-		return x.ResourceList
+		if x, ok := x.Detail.(*Snapshot_ResourceList); ok {
+			return x.ResourceList
+		}
 	}
 	return nil
 }
 
 func (x *Snapshot) GetReport() *Report {
 	if x != nil {
-		return x.Report
+		if x, ok := x.Detail.(*Snapshot_Report); ok {
+			return x.Report
+		}
 	}
 	return nil
 }
 
 func (x *Snapshot) GetTestOverview() *TestOverview {
 	if x != nil {
-		return x.TestOverview
+		if x, ok := x.Detail.(*Snapshot_TestOverview); ok {
+			return x.TestOverview
+		}
 	}
 	return nil
 }
 
 func (x *Snapshot) GetQuestionnaire() *Questionnaire {
 	if x != nil {
-		return x.Questionnaire
+		if x, ok := x.Detail.(*Snapshot_Questionnaire); ok {
+			return x.Questionnaire
+		}
 	}
 	return nil
 }
+
+type isSnapshot_Detail interface {
+	isSnapshot_Detail()
+}
+
+type Snapshot_ResourceList struct {
+	ResourceList *ResourceList `protobuf:"bytes,5,opt,name=resource_list,json=resourceList,proto3,oneof"`
+}
+
+type Snapshot_Report struct {
+	Report *Report `protobuf:"bytes,6,opt,name=report,proto3,oneof"`
+}
+
+type Snapshot_TestOverview struct {
+	TestOverview *TestOverview `protobuf:"bytes,7,opt,name=test_overview,json=testOverview,proto3,oneof"`
+}
+
+type Snapshot_Questionnaire struct {
+	Questionnaire *Questionnaire `protobuf:"bytes,8,opt,name=questionnaire,proto3,oneof"`
+}
+
+func (*Snapshot_ResourceList) isSnapshot_Detail() {}
+
+func (*Snapshot_Report) isSnapshot_Detail() {}
+
+func (*Snapshot_TestOverview) isSnapshot_Detail() {}
+
+func (*Snapshot_Questionnaire) isSnapshot_Detail() {}
 
 type FileDownload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3989,8 +4035,8 @@ const file_kupotato_browserworker_v1_worker_proto_rawDesc = "" +
 	"&kupotato/browserworker/v1/worker.proto\x12\x19kupotato.browserworker.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x10\n" +
 	"\x0eCoursesRequest\"T\n" +
 	"\x11MaterialsResponse\x12?\n" +
-	"\bsnapshot\x18\x01 \x01(\v2#.kupotato.browserworker.v1.SnapshotR\bsnapshot\"T\n" +
-	"\x11ResourcesResponse\x12?\n" +
+	"\bsnapshot\x18\x01 \x01(\v2#.kupotato.browserworker.v1.SnapshotR\bsnapshot\"[\n" +
+	"\x18MaterialContentsResponse\x12?\n" +
 	"\bsnapshot\x18\x01 \x01(\v2#.kupotato.browserworker.v1.SnapshotR\bsnapshot\"\x17\n" +
 	"\x15SetSSOCookiesResponse\" \n" +
 	"\bCourseId\x12\x14\n" +
@@ -4002,8 +4048,8 @@ const file_kupotato_browserworker_v1_worker_proto_rawDesc = "" +
 	"ResourceId\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\"T\n" +
 	"\x10MaterialsRequest\x12@\n" +
-	"\tcourse_id\x18\x01 \x01(\v2#.kupotato.browserworker.v1.CourseIdR\bcourseId\"\xaf\x01\n" +
-	"\x10ResourcesRequest\x12F\n" +
+	"\tcourse_id\x18\x01 \x01(\v2#.kupotato.browserworker.v1.CourseIdR\bcourseId\"\xb6\x01\n" +
+	"\x17MaterialContentsRequest\x12F\n" +
 	"\vmaterial_id\x18\x01 \x01(\v2%.kupotato.browserworker.v1.MaterialIdR\n" +
 	"materialId\x12S\n" +
 	"\x13preferred_course_id\x18\x02 \x01(\v2#.kupotato.browserworker.v1.CourseIdR\x11preferredCourseId\"\xf6\x01\n" +
@@ -4190,17 +4236,18 @@ const file_kupotato_browserworker_v1_worker_proto_rawDesc = "" +
 	"\x11correction_policy\x18\x06 \x01(\v2+.kupotato.browserworker.v1.CorrectionPolicyR\x10correctionPolicy\x12N\n" +
 	"\tquestions\x18\a \x03(\v20.kupotato.browserworker.v1.QuestionnaireQuestionR\tquestionsB\f\n" +
 	"\n" +
-	"_anonymous\"\xb2\x04\n" +
+	"_anonymous\"\xc4\x04\n" +
 	"\bSnapshot\x12#\n" +
 	"\racademic_year\x18\x01 \x01(\x05R\facademicYear\x12;\n" +
 	"\acourses\x18\x02 \x03(\v2!.kupotato.browserworker.v1.CourseR\acourses\x12U\n" +
 	"\x10course_materials\x18\x03 \x01(\v2*.kupotato.browserworker.v1.CourseMaterialsR\x0fcourseMaterials\x12F\n" +
 	"\vmaterial_id\x18\x04 \x01(\v2%.kupotato.browserworker.v1.MaterialIdR\n" +
-	"materialId\x12L\n" +
-	"\rresource_list\x18\x05 \x01(\v2'.kupotato.browserworker.v1.ResourceListR\fresourceList\x129\n" +
-	"\x06report\x18\x06 \x01(\v2!.kupotato.browserworker.v1.ReportR\x06report\x12L\n" +
-	"\rtest_overview\x18\a \x01(\v2'.kupotato.browserworker.v1.TestOverviewR\ftestOverview\x12N\n" +
-	"\rquestionnaire\x18\b \x01(\v2(.kupotato.browserworker.v1.QuestionnaireR\rquestionnaire\"G\n" +
+	"materialId\x12N\n" +
+	"\rresource_list\x18\x05 \x01(\v2'.kupotato.browserworker.v1.ResourceListH\x00R\fresourceList\x12;\n" +
+	"\x06report\x18\x06 \x01(\v2!.kupotato.browserworker.v1.ReportH\x00R\x06report\x12N\n" +
+	"\rtest_overview\x18\a \x01(\v2'.kupotato.browserworker.v1.TestOverviewH\x00R\ftestOverview\x12P\n" +
+	"\rquestionnaire\x18\b \x01(\v2(.kupotato.browserworker.v1.QuestionnaireH\x00R\rquestionnaireB\b\n" +
+	"\x06detail\"G\n" +
 	"\fFileDownload\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1b\n" +
 	"\tbyte_size\x18\x02 \x01(\x03R\bbyteSize\"\x80\x02\n" +
@@ -4304,11 +4351,11 @@ const file_kupotato_browserworker_v1_worker_proto_rawDesc = "" +
 	")QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE\x10\x01\x12/\n" +
 	"+QUESTIONNAIRE_QUESTION_KIND_MULTIPLE_CHOICE\x10\x02\x12-\n" +
 	")QUESTIONNAIRE_QUESTION_KIND_FREE_RESPONSE\x10\x03\x12'\n" +
-	"#QUESTIONNAIRE_QUESTION_KIND_UNKNOWN\x10\x042\xa3\x04\n" +
+	"#QUESTIONNAIRE_QUESTION_KIND_UNKNOWN\x10\x042\xb8\x04\n" +
 	"\x14BrowserWorkerService\x12`\n" +
 	"\aCourses\x12).kupotato.browserworker.v1.CoursesRequest\x1a*.kupotato.browserworker.v1.CoursesResponse\x12f\n" +
-	"\tMaterials\x12+.kupotato.browserworker.v1.MaterialsRequest\x1a,.kupotato.browserworker.v1.MaterialsResponse\x12f\n" +
-	"\tResources\x12+.kupotato.browserworker.v1.ResourcesRequest\x1a,.kupotato.browserworker.v1.ResourcesResponse\x12e\n" +
+	"\tMaterials\x12+.kupotato.browserworker.v1.MaterialsRequest\x1a,.kupotato.browserworker.v1.MaterialsResponse\x12{\n" +
+	"\x10MaterialContents\x122.kupotato.browserworker.v1.MaterialContentsRequest\x1a3.kupotato.browserworker.v1.MaterialContentsResponse\x12e\n" +
 	"\bDownload\x12*.kupotato.browserworker.v1.DownloadRequest\x1a+.kupotato.browserworker.v1.DownloadResponse0\x01\x12r\n" +
 	"\rSetSSOCookies\x12/.kupotato.browserworker.v1.SetSSOCookiesRequest\x1a0.kupotato.browserworker.v1.SetSSOCookiesResponseBBZ@github.com/futsuuu/ku-potato/browser-worker/protocol;workerprotob\x06proto3"
 
@@ -4327,74 +4374,74 @@ func file_kupotato_browserworker_v1_worker_proto_rawDescGZIP() []byte {
 var file_kupotato_browserworker_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
 var file_kupotato_browserworker_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_kupotato_browserworker_v1_worker_proto_goTypes = []any{
-	(CookieSameSite)(0),            // 0: kupotato.browserworker.v1.CookieSameSite
-	(CookiePriority)(0),            // 1: kupotato.browserworker.v1.CookiePriority
-	(CookieSourceScheme)(0),        // 2: kupotato.browserworker.v1.CookieSourceScheme
-	(FailureReason)(0),             // 3: kupotato.browserworker.v1.FailureReason
-	(DocumentStatus)(0),            // 4: kupotato.browserworker.v1.DocumentStatus
-	(ReportMaterialStatus)(0),      // 5: kupotato.browserworker.v1.ReportMaterialStatus
-	(TestStatus)(0),                // 6: kupotato.browserworker.v1.TestStatus
-	(QuestionnaireStatus)(0),       // 7: kupotato.browserworker.v1.QuestionnaireStatus
-	(ELearningStatus)(0),           // 8: kupotato.browserworker.v1.ELearningStatus
-	(BoardStatus)(0),               // 9: kupotato.browserworker.v1.BoardStatus
-	(FeedbackStatus)(0),            // 10: kupotato.browserworker.v1.FeedbackStatus
-	(LinkAvailability)(0),          // 11: kupotato.browserworker.v1.LinkAvailability
-	(ResourceStatus)(0),            // 12: kupotato.browserworker.v1.ResourceStatus
-	(ReportStatus)(0),              // 13: kupotato.browserworker.v1.ReportStatus
-	(QuestionnaireQuestionKind)(0), // 14: kupotato.browserworker.v1.QuestionnaireQuestionKind
-	(*CoursesRequest)(nil),         // 15: kupotato.browserworker.v1.CoursesRequest
-	(*MaterialsResponse)(nil),      // 16: kupotato.browserworker.v1.MaterialsResponse
-	(*ResourcesResponse)(nil),      // 17: kupotato.browserworker.v1.ResourcesResponse
-	(*SetSSOCookiesResponse)(nil),  // 18: kupotato.browserworker.v1.SetSSOCookiesResponse
-	(*CourseId)(nil),               // 19: kupotato.browserworker.v1.CourseId
-	(*MaterialId)(nil),             // 20: kupotato.browserworker.v1.MaterialId
-	(*ResourceId)(nil),             // 21: kupotato.browserworker.v1.ResourceId
-	(*MaterialsRequest)(nil),       // 22: kupotato.browserworker.v1.MaterialsRequest
-	(*ResourcesRequest)(nil),       // 23: kupotato.browserworker.v1.ResourcesRequest
-	(*DownloadRequest)(nil),        // 24: kupotato.browserworker.v1.DownloadRequest
-	(*PartitionKey)(nil),           // 25: kupotato.browserworker.v1.PartitionKey
-	(*Cookie)(nil),                 // 26: kupotato.browserworker.v1.Cookie
-	(*SetSSOCookiesRequest)(nil),   // 27: kupotato.browserworker.v1.SetSSOCookiesRequest
-	(*Failure)(nil),                // 28: kupotato.browserworker.v1.Failure
-	(*Schedule)(nil),               // 29: kupotato.browserworker.v1.Schedule
-	(*Course)(nil),                 // 30: kupotato.browserworker.v1.Course
-	(*CoursesResponse)(nil),        // 31: kupotato.browserworker.v1.CoursesResponse
-	(*DocumentMaterial)(nil),       // 32: kupotato.browserworker.v1.DocumentMaterial
-	(*ReportMaterial)(nil),         // 33: kupotato.browserworker.v1.ReportMaterial
-	(*TestMaterial)(nil),           // 34: kupotato.browserworker.v1.TestMaterial
-	(*QuestionnaireMaterial)(nil),  // 35: kupotato.browserworker.v1.QuestionnaireMaterial
-	(*ELearningMaterial)(nil),      // 36: kupotato.browserworker.v1.ELearningMaterial
-	(*BoardMaterial)(nil),          // 37: kupotato.browserworker.v1.BoardMaterial
-	(*FeedbackMaterial)(nil),       // 38: kupotato.browserworker.v1.FeedbackMaterial
-	(*PublicationDeadline)(nil),    // 39: kupotato.browserworker.v1.PublicationDeadline
-	(*Material)(nil),               // 40: kupotato.browserworker.v1.Material
-	(*CalendarDate)(nil),           // 41: kupotato.browserworker.v1.CalendarDate
-	(*Folder)(nil),                 // 42: kupotato.browserworker.v1.Folder
-	(*CourseMaterials)(nil),        // 43: kupotato.browserworker.v1.CourseMaterials
-	(*ResourceFile)(nil),           // 44: kupotato.browserworker.v1.ResourceFile
-	(*ResourceUnknown)(nil),        // 45: kupotato.browserworker.v1.ResourceUnknown
-	(*Resource)(nil),               // 46: kupotato.browserworker.v1.Resource
-	(*ResourceList)(nil),           // 47: kupotato.browserworker.v1.ResourceList
-	(*SubmissionWindow)(nil),       // 48: kupotato.browserworker.v1.SubmissionWindow
-	(*SubmissionPeriod)(nil),       // 49: kupotato.browserworker.v1.SubmissionPeriod
-	(*CorrectionPolicy)(nil),       // 50: kupotato.browserworker.v1.CorrectionPolicy
-	(*Report)(nil),                 // 51: kupotato.browserworker.v1.Report
-	(*TestOverview)(nil),           // 52: kupotato.browserworker.v1.TestOverview
-	(*QuestionnaireQuestion)(nil),  // 53: kupotato.browserworker.v1.QuestionnaireQuestion
-	(*Questionnaire)(nil),          // 54: kupotato.browserworker.v1.Questionnaire
-	(*Snapshot)(nil),               // 55: kupotato.browserworker.v1.Snapshot
-	(*FileDownload)(nil),           // 56: kupotato.browserworker.v1.FileDownload
-	(*DownloadHeader)(nil),         // 57: kupotato.browserworker.v1.DownloadHeader
-	(*DownloadResponse)(nil),       // 58: kupotato.browserworker.v1.DownloadResponse
-	(*timestamppb.Timestamp)(nil),  // 59: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),          // 60: google.protobuf.Empty
+	(CookieSameSite)(0),              // 0: kupotato.browserworker.v1.CookieSameSite
+	(CookiePriority)(0),              // 1: kupotato.browserworker.v1.CookiePriority
+	(CookieSourceScheme)(0),          // 2: kupotato.browserworker.v1.CookieSourceScheme
+	(FailureReason)(0),               // 3: kupotato.browserworker.v1.FailureReason
+	(DocumentStatus)(0),              // 4: kupotato.browserworker.v1.DocumentStatus
+	(ReportMaterialStatus)(0),        // 5: kupotato.browserworker.v1.ReportMaterialStatus
+	(TestStatus)(0),                  // 6: kupotato.browserworker.v1.TestStatus
+	(QuestionnaireStatus)(0),         // 7: kupotato.browserworker.v1.QuestionnaireStatus
+	(ELearningStatus)(0),             // 8: kupotato.browserworker.v1.ELearningStatus
+	(BoardStatus)(0),                 // 9: kupotato.browserworker.v1.BoardStatus
+	(FeedbackStatus)(0),              // 10: kupotato.browserworker.v1.FeedbackStatus
+	(LinkAvailability)(0),            // 11: kupotato.browserworker.v1.LinkAvailability
+	(ResourceStatus)(0),              // 12: kupotato.browserworker.v1.ResourceStatus
+	(ReportStatus)(0),                // 13: kupotato.browserworker.v1.ReportStatus
+	(QuestionnaireQuestionKind)(0),   // 14: kupotato.browserworker.v1.QuestionnaireQuestionKind
+	(*CoursesRequest)(nil),           // 15: kupotato.browserworker.v1.CoursesRequest
+	(*MaterialsResponse)(nil),        // 16: kupotato.browserworker.v1.MaterialsResponse
+	(*MaterialContentsResponse)(nil), // 17: kupotato.browserworker.v1.MaterialContentsResponse
+	(*SetSSOCookiesResponse)(nil),    // 18: kupotato.browserworker.v1.SetSSOCookiesResponse
+	(*CourseId)(nil),                 // 19: kupotato.browserworker.v1.CourseId
+	(*MaterialId)(nil),               // 20: kupotato.browserworker.v1.MaterialId
+	(*ResourceId)(nil),               // 21: kupotato.browserworker.v1.ResourceId
+	(*MaterialsRequest)(nil),         // 22: kupotato.browserworker.v1.MaterialsRequest
+	(*MaterialContentsRequest)(nil),  // 23: kupotato.browserworker.v1.MaterialContentsRequest
+	(*DownloadRequest)(nil),          // 24: kupotato.browserworker.v1.DownloadRequest
+	(*PartitionKey)(nil),             // 25: kupotato.browserworker.v1.PartitionKey
+	(*Cookie)(nil),                   // 26: kupotato.browserworker.v1.Cookie
+	(*SetSSOCookiesRequest)(nil),     // 27: kupotato.browserworker.v1.SetSSOCookiesRequest
+	(*Failure)(nil),                  // 28: kupotato.browserworker.v1.Failure
+	(*Schedule)(nil),                 // 29: kupotato.browserworker.v1.Schedule
+	(*Course)(nil),                   // 30: kupotato.browserworker.v1.Course
+	(*CoursesResponse)(nil),          // 31: kupotato.browserworker.v1.CoursesResponse
+	(*DocumentMaterial)(nil),         // 32: kupotato.browserworker.v1.DocumentMaterial
+	(*ReportMaterial)(nil),           // 33: kupotato.browserworker.v1.ReportMaterial
+	(*TestMaterial)(nil),             // 34: kupotato.browserworker.v1.TestMaterial
+	(*QuestionnaireMaterial)(nil),    // 35: kupotato.browserworker.v1.QuestionnaireMaterial
+	(*ELearningMaterial)(nil),        // 36: kupotato.browserworker.v1.ELearningMaterial
+	(*BoardMaterial)(nil),            // 37: kupotato.browserworker.v1.BoardMaterial
+	(*FeedbackMaterial)(nil),         // 38: kupotato.browserworker.v1.FeedbackMaterial
+	(*PublicationDeadline)(nil),      // 39: kupotato.browserworker.v1.PublicationDeadline
+	(*Material)(nil),                 // 40: kupotato.browserworker.v1.Material
+	(*CalendarDate)(nil),             // 41: kupotato.browserworker.v1.CalendarDate
+	(*Folder)(nil),                   // 42: kupotato.browserworker.v1.Folder
+	(*CourseMaterials)(nil),          // 43: kupotato.browserworker.v1.CourseMaterials
+	(*ResourceFile)(nil),             // 44: kupotato.browserworker.v1.ResourceFile
+	(*ResourceUnknown)(nil),          // 45: kupotato.browserworker.v1.ResourceUnknown
+	(*Resource)(nil),                 // 46: kupotato.browserworker.v1.Resource
+	(*ResourceList)(nil),             // 47: kupotato.browserworker.v1.ResourceList
+	(*SubmissionWindow)(nil),         // 48: kupotato.browserworker.v1.SubmissionWindow
+	(*SubmissionPeriod)(nil),         // 49: kupotato.browserworker.v1.SubmissionPeriod
+	(*CorrectionPolicy)(nil),         // 50: kupotato.browserworker.v1.CorrectionPolicy
+	(*Report)(nil),                   // 51: kupotato.browserworker.v1.Report
+	(*TestOverview)(nil),             // 52: kupotato.browserworker.v1.TestOverview
+	(*QuestionnaireQuestion)(nil),    // 53: kupotato.browserworker.v1.QuestionnaireQuestion
+	(*Questionnaire)(nil),            // 54: kupotato.browserworker.v1.Questionnaire
+	(*Snapshot)(nil),                 // 55: kupotato.browserworker.v1.Snapshot
+	(*FileDownload)(nil),             // 56: kupotato.browserworker.v1.FileDownload
+	(*DownloadHeader)(nil),           // 57: kupotato.browserworker.v1.DownloadHeader
+	(*DownloadResponse)(nil),         // 58: kupotato.browserworker.v1.DownloadResponse
+	(*timestamppb.Timestamp)(nil),    // 59: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),            // 60: google.protobuf.Empty
 }
 var file_kupotato_browserworker_v1_worker_proto_depIdxs = []int32{
 	55, // 0: kupotato.browserworker.v1.MaterialsResponse.snapshot:type_name -> kupotato.browserworker.v1.Snapshot
-	55, // 1: kupotato.browserworker.v1.ResourcesResponse.snapshot:type_name -> kupotato.browserworker.v1.Snapshot
+	55, // 1: kupotato.browserworker.v1.MaterialContentsResponse.snapshot:type_name -> kupotato.browserworker.v1.Snapshot
 	19, // 2: kupotato.browserworker.v1.MaterialsRequest.course_id:type_name -> kupotato.browserworker.v1.CourseId
-	20, // 3: kupotato.browserworker.v1.ResourcesRequest.material_id:type_name -> kupotato.browserworker.v1.MaterialId
-	19, // 4: kupotato.browserworker.v1.ResourcesRequest.preferred_course_id:type_name -> kupotato.browserworker.v1.CourseId
+	20, // 3: kupotato.browserworker.v1.MaterialContentsRequest.material_id:type_name -> kupotato.browserworker.v1.MaterialId
+	19, // 4: kupotato.browserworker.v1.MaterialContentsRequest.preferred_course_id:type_name -> kupotato.browserworker.v1.CourseId
 	20, // 5: kupotato.browserworker.v1.DownloadRequest.material_id:type_name -> kupotato.browserworker.v1.MaterialId
 	21, // 6: kupotato.browserworker.v1.DownloadRequest.resource_id:type_name -> kupotato.browserworker.v1.ResourceId
 	19, // 7: kupotato.browserworker.v1.DownloadRequest.preferred_course_id:type_name -> kupotato.browserworker.v1.CourseId
@@ -4483,12 +4530,12 @@ var file_kupotato_browserworker_v1_worker_proto_depIdxs = []int32{
 	57, // 90: kupotato.browserworker.v1.DownloadResponse.header:type_name -> kupotato.browserworker.v1.DownloadHeader
 	15, // 91: kupotato.browserworker.v1.BrowserWorkerService.Courses:input_type -> kupotato.browserworker.v1.CoursesRequest
 	22, // 92: kupotato.browserworker.v1.BrowserWorkerService.Materials:input_type -> kupotato.browserworker.v1.MaterialsRequest
-	23, // 93: kupotato.browserworker.v1.BrowserWorkerService.Resources:input_type -> kupotato.browserworker.v1.ResourcesRequest
+	23, // 93: kupotato.browserworker.v1.BrowserWorkerService.MaterialContents:input_type -> kupotato.browserworker.v1.MaterialContentsRequest
 	24, // 94: kupotato.browserworker.v1.BrowserWorkerService.Download:input_type -> kupotato.browserworker.v1.DownloadRequest
 	27, // 95: kupotato.browserworker.v1.BrowserWorkerService.SetSSOCookies:input_type -> kupotato.browserworker.v1.SetSSOCookiesRequest
 	31, // 96: kupotato.browserworker.v1.BrowserWorkerService.Courses:output_type -> kupotato.browserworker.v1.CoursesResponse
 	16, // 97: kupotato.browserworker.v1.BrowserWorkerService.Materials:output_type -> kupotato.browserworker.v1.MaterialsResponse
-	17, // 98: kupotato.browserworker.v1.BrowserWorkerService.Resources:output_type -> kupotato.browserworker.v1.ResourcesResponse
+	17, // 98: kupotato.browserworker.v1.BrowserWorkerService.MaterialContents:output_type -> kupotato.browserworker.v1.MaterialContentsResponse
 	58, // 99: kupotato.browserworker.v1.BrowserWorkerService.Download:output_type -> kupotato.browserworker.v1.DownloadResponse
 	18, // 100: kupotato.browserworker.v1.BrowserWorkerService.SetSSOCookies:output_type -> kupotato.browserworker.v1.SetSSOCookiesResponse
 	96, // [96:101] is the sub-list for method output_type
@@ -4552,6 +4599,12 @@ func file_kupotato_browserworker_v1_worker_proto_init() {
 	file_kupotato_browserworker_v1_worker_proto_msgTypes[37].OneofWrappers = []any{}
 	file_kupotato_browserworker_v1_worker_proto_msgTypes[38].OneofWrappers = []any{}
 	file_kupotato_browserworker_v1_worker_proto_msgTypes[39].OneofWrappers = []any{}
+	file_kupotato_browserworker_v1_worker_proto_msgTypes[40].OneofWrappers = []any{
+		(*Snapshot_ResourceList)(nil),
+		(*Snapshot_Report)(nil),
+		(*Snapshot_TestOverview)(nil),
+		(*Snapshot_Questionnaire)(nil),
+	}
 	file_kupotato_browserworker_v1_worker_proto_msgTypes[42].OneofWrappers = []any{
 		(*DownloadHeader_File)(nil),
 		(*DownloadHeader_ExternalUrl)(nil),
