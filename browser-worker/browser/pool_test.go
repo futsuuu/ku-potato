@@ -82,6 +82,13 @@ func TestOperationContextPreservesPageAndRequestSpan(t *testing.T) {
 	if op.Err() == nil {
 		t.Fatal("already cancelled request was ignored")
 	}
+	deadline, cancelDeadline := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancelDeadline()
+	op, stop = operationContext(page, deadline)
+	defer stop()
+	if !errors.Is(context.Cause(op), context.DeadlineExceeded) {
+		t.Fatal("operation lost the request deadline cause")
+	}
 }
 
 func testChrome(t *testing.T) string {

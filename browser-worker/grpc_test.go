@@ -56,7 +56,36 @@ func (*fakeSource) Materials(context.Context, string) (*workerproto.Snapshot, er
 	}, nil
 }
 
-func (*fakeSource) Resources(context.Context, string, string) (*workerproto.Snapshot, error) {
+func (*fakeSource) Resources(_ context.Context, material, _ string) (*workerproto.Snapshot, error) {
+	switch material {
+	case "TES1":
+		return &workerproto.Snapshot{
+			MaterialId: &workerproto.MaterialId{Value: material},
+			TestOverview: &workerproto.TestOverview{
+				Status:            workerproto.TestStatus_TEST_STATUS_NOT_STARTED,
+				QuestionCount:     new(uint32(3)),
+				AttemptNumber:     new(uint32(1)),
+				RemainingAttempts: new(uint32(0)),
+				Precautions:       new("Submit within the time limit."),
+				SubmissionDueAt:   &timestamppb.Timestamp{Seconds: 42},
+			},
+		}, nil
+	case "ANK1":
+		return &workerproto.Snapshot{
+			MaterialId: &workerproto.MaterialId{Value: material},
+			Questionnaire: &workerproto.Questionnaire{
+				Status:    workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED,
+				Anonymous: new(false),
+				Questions: []*workerproto.QuestionnaireQuestion{
+					{
+						Prompt:  "Choose a value",
+						Kind:    workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE,
+						Choices: []string{"A", "B"},
+					},
+				},
+			},
+		}, nil
+	}
 	return &workerproto.Snapshot{
 		MaterialId:   &workerproto.MaterialId{Value: "SRY1"},
 		ResourceList: &workerproto.ResourceList{},
@@ -194,6 +223,34 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	})
 	if err != nil || !proto.Equal(resources.GetSnapshot(), snapshot.GetSnapshot()) {
 		t.Fatalf("resource snapshot lost: %v %v", resources, err)
+	}
+	test, err := client.Resources(ctx, &workerproto.ResourcesRequest{
+		MaterialId: &workerproto.MaterialId{Value: "TES1"},
+	})
+	overview := test.GetSnapshot().GetTestOverview()
+	if err != nil || overview == nil ||
+		overview.GetStatus() != workerproto.TestStatus_TEST_STATUS_NOT_STARTED ||
+		overview.GetQuestionCount() != 3 ||
+		overview.GetAttemptNumber() != 1 ||
+		overview.RemainingAttempts == nil || overview.GetRemainingAttempts() != 0 ||
+		overview.GetPrecautions() != "Submit within the time limit." ||
+		overview.GetSubmissionDueAt().GetSeconds() != 42 ||
+		test.GetSnapshot().GetResourceList() != nil {
+		t.Fatalf("test overview lost: %v %v", test, err)
+	}
+	questionnaireResponse, err := client.Resources(ctx, &workerproto.ResourcesRequest{
+		MaterialId: &workerproto.MaterialId{Value: "ANK1"},
+	})
+	questionnaire := questionnaireResponse.GetSnapshot().GetQuestionnaire()
+	if err != nil || questionnaire == nil ||
+		questionnaire.GetStatus() != workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED ||
+		questionnaire.Anonymous == nil || questionnaire.GetAnonymous() {
+		t.Fatalf("questionnaire lost: %v %v", questionnaireResponse, err)
+	}
+	questions := questionnaire.GetQuestions()
+	if len(questions) != 1 || questions[0].GetPrompt() != "Choose a value" ||
+		len(questions[0].GetChoices()) != 2 {
+		t.Fatalf("questionnaire questions lost: %v", questions)
 	}
 	stream, err := client.Download(
 		ctx,

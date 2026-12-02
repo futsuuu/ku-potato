@@ -311,6 +311,44 @@ message Report {
   optional bool file_answer_allowed = 6;
   optional int64 max_total_file_bytes = 7;
 }
+// Metadata from the page shown before starting a test, without any questions or answers.
+message TestOverview {
+  TestStatus status = 1;
+  optional uint32 question_count = 2;
+  optional double maximum_score = 3;
+  optional uint32 time_limit_minutes = 4;
+  google.protobuf.Timestamp opens_at = 5;
+  google.protobuf.Timestamp closes_at = 6;
+  google.protobuf.Timestamp results_available_at = 7;
+  google.protobuf.Timestamp submission_due_at = 8;
+  optional uint32 attempt_number = 9;
+  optional uint32 remaining_attempts = 10;
+  optional string precautions = 11;
+}
+enum QuestionnaireQuestionKind {
+  QUESTIONNAIRE_QUESTION_KIND_UNSPECIFIED = 0;
+  QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE = 1;
+  QUESTIONNAIRE_QUESTION_KIND_MULTIPLE_CHOICE = 2;
+  QUESTIONNAIRE_QUESTION_KIND_FREE_RESPONSE = 3;
+  QUESTIONNAIRE_QUESTION_KIND_UNKNOWN = 4;
+}
+message QuestionnaireQuestion {
+  string prompt = 1;
+  optional string description = 2;
+  bool required = 3;
+  QuestionnaireQuestionKind kind = 4;
+  repeated string choices = 5;
+}
+// Information shown on the questionnaire page. Submitted or draft answers are not included.
+message Questionnaire {
+  QuestionnaireStatus status = 1;
+  google.protobuf.Timestamp opens_at = 2;
+  google.protobuf.Timestamp closes_at = 3;
+  optional bool anonymous = 4;
+  google.protobuf.Timestamp results_available_at = 5;
+  CorrectionPolicy correction_policy = 6;
+  repeated QuestionnaireQuestion questions = 7;
+}
 message Snapshot {
   int32 academic_year = 1;
   repeated Course courses = 2;
@@ -318,6 +356,8 @@ message Snapshot {
   MaterialId material_id = 4;
   ResourceList resource_list = 5;
   Report report = 6;
+  TestOverview test_overview = 7;
+  Questionnaire questionnaire = 8;
 }
 
 message FileDownload {
