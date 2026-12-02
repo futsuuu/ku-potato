@@ -1,7 +1,7 @@
 import { createEffect, For, Show } from "solid-js";
 import { useParams } from "@solidjs/router";
 import type { Result, Sync } from "../../api";
-import { formatDate } from "../../format";
+import { formatDate, hasMaterialDetail } from "../../format";
 import { createOperation } from "../../operation";
 import { decodeRouteParam, materialPath, useWorkspace } from "../../workspace";
 import MaterialSummary from "../../components/MaterialSummary";
@@ -73,7 +73,7 @@ export default function Materials() {
                   {(material) => (
                     <li>
                       <Show
-                        when={material.type === "material" || material.type === "report"}
+                        when={hasMaterialDetail(material.type)}
                         fallback={
                           <div class="item-link">
                             <MaterialSummary material={material} />

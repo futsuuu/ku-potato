@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, onCleanup } from "solid-js";
 import type { Result, Sync } from "../../api";
-import { upcoming } from "../../format";
+import { hasMaterialDetail, upcoming } from "../../format";
 import { createOperation } from "../../operation";
 import { coursePath, materialPath, useWorkspace } from "../../workspace";
 import BudouxText from "../../components/BudouxText";
@@ -63,7 +63,7 @@ export default function Assignments() {
                 <a
                   class="item-link linked-item"
                   href={
-                    assignment.material.type === "report"
+                    hasMaterialDetail(assignment.material.type)
                       ? materialPath(assignment.lmsCourseId, assignment.material.lmsMaterialId)
                       : coursePath(assignment.lmsCourseId)
                   }

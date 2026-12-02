@@ -552,24 +552,38 @@
   padding-top: var(--app-space-sm);
 }
 
-.report-section {
+.material-detail-section {
   margin-top: var(--app-space-section);
 }
 
-.report-details {
+.material-detail-facts {
   display: grid;
   margin-block: var(--app-space-section);
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--app-space-sm) var(--app-space-section);
 }
 
-.report-details dt {
+.material-detail-facts dt {
   color: var(--app-muted);
 }
 
-.report-details dd {
+.material-detail-facts dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.material-detail-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.questionnaire-questions,
+.questionnaire-questions ul {
+  padding-inline-start: var(--app-space-xl);
+}
+
+.questionnaire-questions > li + li {
+  margin-top: var(--app-space-md);
 }
 
 /* Resource rows use a stretched primary button, with actions above it. */
