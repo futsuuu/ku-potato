@@ -20,12 +20,23 @@
   font-weight: var(--app-weight-normal);
 }
 
-.app-button:hover {
-  background: var(--app-surface);
+.app-button:has(> .icon),
+.navigation-link,
+.material-name,
+.breadcrumb-current:has(> :not(.page-title)) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--app-space-sm);
 }
 
-.app-button:disabled {
-  color: var(--app-muted);
+.app-button:has(> .icon) {
+  padding-inline-end: calc(var(--app-space-md) + var(--app-icon-size) * 0.25);
+}
+
+.app-button:enabled:hover {
+  background: var(--app-surface);
+  border-color: var(--app-line-strong);
 }
 
 .muted-note,
@@ -93,13 +104,21 @@
   color: var(--app-accent);
 }
 
-.linked-item .link-label,
+.linked-item:any-link:not([aria-disabled="true"]) .link-label,
 .resource-main span,
-.lms-html a[href] {
+.lms-html a[href],
+.breadcrumb-link:any-link {
   text-decoration-line: underline;
   text-decoration-color: var(--app-link-underline);
   text-decoration-thickness: var(--app-border-thin);
   text-underline-offset: var(--app-focus-width);
+  transition: text-decoration-color var(--app-emphasis-motion-duration) ease;
+}
+
+.linked-item:any-link:not([aria-disabled="true"]):is(:hover, :focus-visible) .link-label,
+.lms-html a[href]:is(:hover, :focus-visible),
+.breadcrumb-link:any-link:is(:hover, :focus-visible) {
+  text-decoration-color: currentColor;
 }
 
 .material-name .link-label {
@@ -112,12 +131,6 @@
   flex-direction: column;
   gap: var(--app-space-xs);
   overflow-wrap: anywhere;
-}
-
-.material-name {
-  display: flex;
-  align-items: center;
-  gap: var(--app-space-sm);
 }
 
 .material-icon {
@@ -135,6 +148,8 @@
 }
 
 .refresh-button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -145,6 +160,10 @@
 
 .refresh-button:enabled:hover {
   background: var(--app-surface);
+}
+
+:is(.app-button, .refresh-button):enabled:active {
+  transform: translateY(1px);
 }
 
 .refresh-button .icon {
@@ -164,6 +183,7 @@
 .window-content {
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 /* Reuse the page header instead of reserving a separate titlebar row. */
@@ -210,25 +230,26 @@
 .window-control {
   width: 46px;
   height: 100%;
+  border-radius: 0;
   display: grid;
   place-items: center;
   cursor: default;
 }
 
-.window-control:hover {
+.window-control:enabled:hover {
   background: color-mix(in srgb, var(--app-ink) 10%, transparent);
 }
 
-.window-control:active {
+.window-control:enabled:active {
   background: color-mix(in srgb, var(--app-ink) 20%, transparent);
 }
 
-.window-control-close:hover {
+.window-control-close:enabled:hover {
   color: #fff;
   background: #c42b1c;
 }
 
-.window-control-close:active {
+.window-control-close:enabled:active {
   color: #fff;
   background: #a82418;
 }
@@ -296,8 +317,6 @@
 }
 
 .navigation-link {
-  display: flex;
-  align-items: center;
   gap: var(--app-space-md);
   border-bottom: var(--app-border-thin) solid var(--app-line);
   padding: var(--app-space-md) var(--app-space-sm);
@@ -363,6 +382,7 @@
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: var(--app-content-offset) var(--app-space-page) var(--app-space-xl);
   scroll-padding-top: var(--app-content-offset);
 }
@@ -415,7 +435,7 @@
 .breadcrumb-list {
   margin: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--app-space-sm);
   padding: 0;
@@ -431,13 +451,13 @@
 }
 
 .breadcrumb-ancestor {
-  max-width: 100%;
+  max-width: 30%;
   font-size: var(--app-font-small);
   color: var(--app-muted);
 }
 
 .breadcrumb-current {
-  flex: 1 1 auto;
+  flex: 1 1 0;
 }
 
 .breadcrumb-link,
@@ -449,12 +469,6 @@
 
 .breadcrumb-link {
   min-width: 0;
-}
-
-.breadcrumb-link:hover,
-.breadcrumb-link:focus-visible {
-  color: var(--app-accent);
-  text-decoration-line: underline;
 }
 
 /* Courses and materials. */
@@ -508,11 +522,6 @@
 }
 
 /* Sanitized LMS HTML. */
-.lms-html a[href]:hover,
-.lms-html a[href]:focus-visible {
-  color: var(--app-accent);
-}
-
 .lms-link-icon {
   margin-left: var(--app-space-xs);
   vertical-align: middle;
@@ -643,6 +652,12 @@
   z-index: var(--app-z-action);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  :is(.app-button, .refresh-button):enabled:active {
+    transform: none;
+  }
+}
+
 /* CSS custom properties cannot be used in media conditions. */
 @media (width < 896px) {
   .sidebar {
@@ -688,7 +703,8 @@
   }
 
   .navigation-link {
-    justify-content: center;
+    padding-inline-end: calc(var(--app-space-sm) + var(--app-icon-size) * 0.25);
+    text-align: center;
   }
 
   .authentication {

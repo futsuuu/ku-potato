@@ -30,10 +30,15 @@ button {
   background: transparent;
   border: 0;
   padding: 0;
+  border-radius: var(--app-radius-control);
+  transition:
+    transform var(--app-motion-duration) ease,
+    border-color var(--app-emphasis-motion-duration) ease;
 }
 
 button:disabled {
-  cursor: default;
+  cursor: not-allowed;
+  color: var(--app-muted);
 }
 
 a {
@@ -41,9 +46,16 @@ a {
   text-decoration: none;
 }
 
-a:focus-visible,
+a:any-link:not([aria-disabled="true"]):is(:hover, :focus-visible) {
+  color: var(--app-accent);
+}
+
+a[href]:focus-visible,
 button:focus-visible,
-summary:focus-visible {
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: var(--app-focus-width) solid var(--app-accent);
   outline-offset: var(--app-focus-width);
 }
@@ -89,4 +101,11 @@ summary {
 
 .tnum {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --app-motion-duration: 0s;
+    --app-emphasis-motion-duration: 0s;
+  }
 }
