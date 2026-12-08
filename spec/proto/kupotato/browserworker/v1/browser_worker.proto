@@ -5,11 +5,54 @@ package kupotato.browserworker.v1;
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
+// Each RPC requires exactly one x-ku-potato-worker-token metadata value
+// matching the service token. Otherwise it returns UNAUTHENTICATED.
+//
+// LMS response enums must use defined, nonzero values. Use an UNKNOWN variant
+// where available for an unknown source value.
+//
+// Missing lookup IDs other than preferred_course_id, or any invalid IDs,
+// return INVALID_ARGUMENT. Classified RPC errors use FAILED_PRECONDITION with
+// a Failure detail. Branch on the reason, not the message text. Cancellation
+// and deadline expiry use CANCELED and DEADLINE_EXCEEDED, respectively.
 service BrowserWorkerService {
+  // Uses the academic year currently selected in KU-LMS.
   rpc Courses(CoursesRequest) returns (CoursesResponse);
+
+  // On success, the snapshot includes the current course listing and
+  // course_materials for the requested course, without individual material
+  // details. If the course has no link in the current listing, returns
+  // FAILURE_REASON_COURSE_NOT_FOUND.
   rpc Materials(MaterialsRequest) returns (MaterialsResponse);
+
+  // A successful response includes a snapshot for the requested material,
+  // even when detail is absent. If the material is not found, a request with
+  // a preferred course may still succeed; without one it returns
+  // FAILURE_REASON_MATERIAL_NOT_FOUND.
+  // Reading details does not submit work, start a test, or answer a
+  // questionnaire, but opening a page can change its KU-LMS status.
   rpc MaterialContents(MaterialContentsRequest) returns (MaterialContentsResponse);
+
+  // A stream that sends messages starts with one header containing a snapshot
+  // and an outcome. An OK stream cannot omit the header. A classified failure
+  // without a snapshot returns an RPC error; with a snapshot, the header
+  // carries the failure and the stream ends with OK and no chunks.
+  //
+  // If the lookup completes without finding the material, omitting
+  // preferred_course_id yields a FAILURE_REASON_MATERIAL_NOT_FOUND RPC error.
+  // Providing a preferred_course_id instead yields a header with the snapshot
+  // and a FAILURE_REASON_RESOURCE_NOT_FOUND outcome.
+  //
+  // Only a file outcome is followed by chunks, in file byte order. The file
+  // is complete only if the stream ends with OK and the total received bytes
+  // equal byte_size. External URLs are returned without fetching their contents.
   rpc Download(DownloadRequest) returns (stream DownloadResponse);
+
+  // Replaces only the caller-supplied fallback SSO cookies. An empty list
+  // clears that fallback, but previously retained SSO cookies may still be
+  // used to establish new sessions. Existing KU-LMS sessions are not logged
+  // out. If any cookie violates the request requirements, returns
+  // INVALID_ARGUMENT and leaves the fallback unchanged.
   rpc SetSSOCookies(SetSSOCookiesRequest) returns (SetSSOCookiesResponse);
 }
 
@@ -23,12 +66,16 @@ message MaterialContentsResponse {
 message SetSSOCookiesResponse {}
 
 message CourseId {
+  // An opaque identifier, not the syllabus course code. It must be nonempty
+  // and at most 200 UTF-8 bytes.
   string value = 1;
 }
 message MaterialId {
+  // Must match `^[A-Z]+[0-9]+$`.
   string value = 1;
 }
 message ResourceId {
+  // Must match `^SRS[0-9]+$`.
   string value = 1;
 }
 
@@ -37,11 +84,14 @@ message MaterialsRequest {
 }
 message MaterialContentsRequest {
   MaterialId material_id = 1;
+  // Search this course first if available, then fall back to the other
+  // available courses. Omit to search without a preference.
   CourseId preferred_course_id = 2;
 }
 message DownloadRequest {
   MaterialId material_id = 1;
   ResourceId resource_id = 2;
+  // Uses the same lookup rules as MaterialContentsRequest.preferred_course_id.
   CourseId preferred_course_id = 3;
 }
 
@@ -68,13 +118,16 @@ enum CookieSourceScheme {
   COOKIE_SOURCE_SCHEME_SECURE = 3;
 }
 message Cookie {
+  // Must be nonempty.
   string name = 1;
   string value = 2;
+  // Must cover the configured SSO host: use the host or a parent domain.
   string domain = 3;
   string path = 4;
   bool secure = 5;
   bool http_only = 6;
   CookieSameSite same_site = 7;
+  // Omit for a session cookie.
   google.protobuf.Timestamp expires = 8;
   CookiePriority priority = 9;
   CookieSourceScheme source_scheme = 10;
@@ -82,6 +135,7 @@ message Cookie {
   PartitionKey partition_key = 12;
 }
 message SetSSOCookiesRequest {
+  // Cookie attributes must use recognized enum values.
   repeated Cookie cookies = 1;
 }
 
@@ -100,6 +154,8 @@ enum FailureReason {
 message Failure {
   FailureReason reason = 1;
   string message = 2;
+  // Not-found failures include the corresponding ID. An unsupported-resource
+  // failure includes the resource ID.
   oneof target {
     CourseId course_id = 3;
     MaterialId material_id = 4;
@@ -108,15 +164,21 @@ message Failure {
 }
 
 message Schedule {
+  // Monday is 1; Sunday is 7.
   int32 weekday = 1;
+  // Periods are numbered starting at 1.
   int32 period = 2;
 }
+// Select both an access and a schedule variant for every course.
 message Course {
   string name = 1;
+  // Select unavailable when KU-LMS lists the course without a link.
   oneof access {
     CourseId available = 2;
     google.protobuf.Empty unavailable = 3;
   }
+  // Use other for the explicit KU-LMS category and unknown_schedule for an
+  // unrecognized schedule.
   oneof schedule {
     Schedule scheduled = 4;
     google.protobuf.Empty other = 5;
@@ -124,7 +186,9 @@ message Course {
   }
 }
 message CoursesResponse {
+  // From 1 through 9999.
   int32 academic_year = 1;
+  // In KU-LMS listing order, including unavailable courses.
   repeated Course courses = 2;
 }
 
@@ -204,6 +268,8 @@ message FeedbackMaterial {
   FeedbackStatus status = 1;
 }
 message PublicationDeadline {
+  // Use unlisted when KU-LMS shows no deadline. Use unknown rather than
+  // omitting the value when the deadline cannot be determined.
   oneof value {
     google.protobuf.Timestamp at = 1;
     google.protobuf.Empty unlisted = 2;
@@ -211,11 +277,13 @@ message PublicationDeadline {
     google.protobuf.Empty unknown = 4;
   }
 }
+// Include id and publication_deadline even when the deadline is unknown.
 message Material {
   MaterialId id = 1;
   string name = 2;
   PublicationDeadline publication_deadline = 3;
   bool material_link_available = 4;
+  // Use unknown for an unrecognized material type rather than omitting it.
   oneof kind {
     DocumentMaterial document = 5;
     ReportMaterial report = 6;
@@ -227,6 +295,7 @@ message Material {
     google.protobuf.Empty unknown = 12;
   }
 }
+// A Gregorian calendar date.
 message CalendarDate {
   int32 year = 1;
   int32 month = 2;
@@ -239,7 +308,10 @@ message Folder {
   repeated Material materials = 4;
 }
 message CourseMaterials {
+  // Include the course ID even if the folder list is empty.
   CourseId course_id = 1;
+  // Folders and their materials are in KU-LMS display order. Material IDs
+  // are unique across all folders in this listing.
   repeated Folder folders = 2;
 }
 
@@ -256,19 +328,23 @@ message ResourceUnknown {
   string url = 1;
 }
 message Resource {
+  // Include the resource ID even when the content type is unknown.
   ResourceId id = 1;
   string name = 2;
   ResourceStatus status = 3;
   CalendarDate registered_on = 4;
   CalendarDate first_viewed_on = 5;
   optional string description = 6;
+  // Use unknown for an unrecognized resource type rather than omitting it.
   oneof content {
     ResourceFile file = 7;
+    // An absolute HTTP or HTTPS URL.
     string external_url = 8;
     ResourceUnknown unknown = 9;
   }
 }
 message ResourceList {
+  // In KU-LMS display order. Resource IDs are unique within this list.
   repeated Resource resources = 1;
 }
 
@@ -281,11 +357,15 @@ enum ReportStatus {
   REPORT_STATUS_EVALUATED = 5;
   REPORT_STATUS_UNKNOWN = 6;
 }
+// At least one endpoint must be set. If both are set, the due time may not
+// precede the start time.
 message SubmissionWindow {
   google.protobuf.Timestamp starts_at = 1;
   google.protobuf.Timestamp due_at = 2;
 }
 message SubmissionPeriod {
+  // Use unlisted when KU-LMS shows no period. Use unknown rather than
+  // omitting the kind when the period cannot be determined.
   oneof kind {
     SubmissionWindow at = 1;
     google.protobuf.Empty unlisted = 2;
@@ -293,13 +373,17 @@ message SubmissionPeriod {
   }
 }
 message CorrectionPolicy {
+  // Use unknown rather than omitting the kind if the policy is unavailable.
   oneof kind {
     google.protobuf.Empty unknown = 1;
     google.protobuf.Empty not_allowed = 2;
     google.protobuf.Empty unlimited = 3;
+    // A nonnegative correction limit.
     int64 limited = 4;
   }
 }
+// Include submission_period and correction_policy even when their values
+// are unknown.
 message Report {
   optional string prompt_html = 1;
   ReportStatus status = 2;
@@ -309,10 +393,13 @@ message Report {
   optional bool file_answer_allowed = 6;
   optional int64 max_total_file_bytes = 7;
 }
-// Metadata from the page shown before starting a test, without any questions or answers.
+// Metadata from the page shown before starting a test, without any questions
+// or answers. If both publication endpoints are known, opens_at is no later
+// than closes_at.
 message TestOverview {
   TestStatus status = 1;
   optional uint32 question_count = 2;
+  // Must be finite and nonnegative.
   optional double maximum_score = 3;
   optional uint32 time_limit_minutes = 4;
   google.protobuf.Timestamp opens_at = 5;
@@ -337,21 +424,30 @@ message QuestionnaireQuestion {
   QuestionnaireQuestionKind kind = 4;
   repeated string choices = 5;
 }
-// Information shown on the questionnaire page. Submitted or draft answers are not included.
+// Questions and choices are in display order. Submitted and draft answers
+// are not included. If both publication endpoints are known, opens_at is no
+// later than closes_at.
 message Questionnaire {
   QuestionnaireStatus status = 1;
   google.protobuf.Timestamp opens_at = 2;
   google.protobuf.Timestamp closes_at = 3;
   optional bool anonymous = 4;
   google.protobuf.Timestamp results_available_at = 5;
+  // Include the policy even when its value is unknown.
   CorrectionPolicy correction_policy = 6;
   repeated QuestionnaireQuestion questions = 7;
 }
 message Snapshot {
+  // Uses the same range as CoursesResponse.academic_year. A zero year and
+  // an empty course list together mean no course listing was included.
   int32 academic_year = 1;
   repeated Course courses = 2;
   CourseMaterials course_materials = 3;
+  // Include this ID whenever detail is set. For MaterialContents and
+  // Download, include the requested material ID even when detail is absent.
   MaterialId material_id = 4;
+  // An unset detail is not an empty resource listing. A successfully retrieved
+  // listing containing no resources is a present, empty ResourceList.
   oneof detail {
     ResourceList resource_list = 5;
     Report report = 6;
@@ -361,6 +457,7 @@ message Snapshot {
 }
 
 message FileDownload {
+  // The filename supplied by the source, which must not be empty.
   string filename = 1;
   int64 byte_size = 2;
 }

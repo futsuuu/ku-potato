@@ -29,11 +29,51 @@ const (
 // BrowserWorkerServiceClient is the client API for BrowserWorkerService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// Each RPC requires exactly one x-ku-potato-worker-token metadata value
+// matching the service token. Otherwise it returns UNAUTHENTICATED.
+//
+// LMS response enums must use defined, nonzero values. Use an UNKNOWN variant
+// where available for an unknown source value.
+//
+// Missing lookup IDs other than preferred_course_id, or any invalid IDs,
+// return INVALID_ARGUMENT. Classified RPC errors use FAILED_PRECONDITION with
+// a Failure detail. Branch on the reason, not the message text. Cancellation
+// and deadline expiry use CANCELED and DEADLINE_EXCEEDED, respectively.
 type BrowserWorkerServiceClient interface {
+	// Uses the academic year currently selected in KU-LMS.
 	Courses(ctx context.Context, in *CoursesRequest, opts ...grpc.CallOption) (*CoursesResponse, error)
+	// On success, the snapshot includes the current course listing and
+	// course_materials for the requested course, without individual material
+	// details. If the course has no link in the current listing, returns
+	// FAILURE_REASON_COURSE_NOT_FOUND.
 	Materials(ctx context.Context, in *MaterialsRequest, opts ...grpc.CallOption) (*MaterialsResponse, error)
+	// A successful response includes a snapshot for the requested material,
+	// even when detail is absent. If the material is not found, a request with
+	// a preferred course may still succeed; without one it returns
+	// FAILURE_REASON_MATERIAL_NOT_FOUND.
+	// Reading details does not submit work, start a test, or answer a
+	// questionnaire, but opening a page can change its KU-LMS status.
 	MaterialContents(ctx context.Context, in *MaterialContentsRequest, opts ...grpc.CallOption) (*MaterialContentsResponse, error)
+	// A stream that sends messages starts with one header containing a snapshot
+	// and an outcome. An OK stream cannot omit the header. A classified failure
+	// without a snapshot returns an RPC error; with a snapshot, the header
+	// carries the failure and the stream ends with OK and no chunks.
+	//
+	// If the lookup completes without finding the material, omitting
+	// preferred_course_id yields a FAILURE_REASON_MATERIAL_NOT_FOUND RPC error.
+	// Providing a preferred_course_id instead yields a header with the snapshot
+	// and a FAILURE_REASON_RESOURCE_NOT_FOUND outcome.
+	//
+	// Only a file outcome is followed by chunks, in file byte order. The file
+	// is complete only if the stream ends with OK and the total received bytes
+	// equal byte_size. External URLs are returned without fetching their contents.
 	Download(ctx context.Context, in *DownloadRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[DownloadResponse], error)
+	// Replaces only the caller-supplied fallback SSO cookies. An empty list
+	// clears that fallback, but previously retained SSO cookies may still be
+	// used to establish new sessions. Existing KU-LMS sessions are not logged
+	// out. If any cookie violates the request requirements, returns
+	// INVALID_ARGUMENT and leaves the fallback unchanged.
 	SetSSOCookies(ctx context.Context, in *SetSSOCookiesRequest, opts ...grpc.CallOption) (*SetSSOCookiesResponse, error)
 }
 
@@ -107,11 +147,51 @@ func (c *browserWorkerServiceClient) SetSSOCookies(ctx context.Context, in *SetS
 // BrowserWorkerServiceServer is the server API for BrowserWorkerService service.
 // All implementations must embed UnimplementedBrowserWorkerServiceServer
 // for forward compatibility.
+//
+// Each RPC requires exactly one x-ku-potato-worker-token metadata value
+// matching the service token. Otherwise it returns UNAUTHENTICATED.
+//
+// LMS response enums must use defined, nonzero values. Use an UNKNOWN variant
+// where available for an unknown source value.
+//
+// Missing lookup IDs other than preferred_course_id, or any invalid IDs,
+// return INVALID_ARGUMENT. Classified RPC errors use FAILED_PRECONDITION with
+// a Failure detail. Branch on the reason, not the message text. Cancellation
+// and deadline expiry use CANCELED and DEADLINE_EXCEEDED, respectively.
 type BrowserWorkerServiceServer interface {
+	// Uses the academic year currently selected in KU-LMS.
 	Courses(context.Context, *CoursesRequest) (*CoursesResponse, error)
+	// On success, the snapshot includes the current course listing and
+	// course_materials for the requested course, without individual material
+	// details. If the course has no link in the current listing, returns
+	// FAILURE_REASON_COURSE_NOT_FOUND.
 	Materials(context.Context, *MaterialsRequest) (*MaterialsResponse, error)
+	// A successful response includes a snapshot for the requested material,
+	// even when detail is absent. If the material is not found, a request with
+	// a preferred course may still succeed; without one it returns
+	// FAILURE_REASON_MATERIAL_NOT_FOUND.
+	// Reading details does not submit work, start a test, or answer a
+	// questionnaire, but opening a page can change its KU-LMS status.
 	MaterialContents(context.Context, *MaterialContentsRequest) (*MaterialContentsResponse, error)
+	// A stream that sends messages starts with one header containing a snapshot
+	// and an outcome. An OK stream cannot omit the header. A classified failure
+	// without a snapshot returns an RPC error; with a snapshot, the header
+	// carries the failure and the stream ends with OK and no chunks.
+	//
+	// If the lookup completes without finding the material, omitting
+	// preferred_course_id yields a FAILURE_REASON_MATERIAL_NOT_FOUND RPC error.
+	// Providing a preferred_course_id instead yields a header with the snapshot
+	// and a FAILURE_REASON_RESOURCE_NOT_FOUND outcome.
+	//
+	// Only a file outcome is followed by chunks, in file byte order. The file
+	// is complete only if the stream ends with OK and the total received bytes
+	// equal byte_size. External URLs are returned without fetching their contents.
 	Download(*DownloadRequest, grpc.ServerStreamingServer[DownloadResponse]) error
+	// Replaces only the caller-supplied fallback SSO cookies. An empty list
+	// clears that fallback, but previously retained SSO cookies may still be
+	// used to establish new sessions. Existing KU-LMS sessions are not logged
+	// out. If any cookie violates the request requirements, returns
+	// INVALID_ARGUMENT and leaves the fallback unchanged.
 	SetSSOCookies(context.Context, *SetSSOCookiesRequest) (*SetSSOCookiesResponse, error)
 	mustEmbedUnimplementedBrowserWorkerServiceServer()
 }

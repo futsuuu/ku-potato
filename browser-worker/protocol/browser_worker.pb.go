@@ -1009,8 +1009,10 @@ func (*SetSSOCookiesResponse) Descriptor() ([]byte, []int) {
 }
 
 type CourseId struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Value         string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An opaque identifier, not the syllabus course code. It must be nonempty
+	// and at most 200 UTF-8 bytes.
+	Value         string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1053,8 +1055,9 @@ func (x *CourseId) GetValue() string {
 }
 
 type MaterialId struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Value         string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Must match `^[A-Z]+[0-9]+$`.
+	Value         string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1097,8 +1100,9 @@ func (x *MaterialId) GetValue() string {
 }
 
 type ResourceId struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Value         string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Must match `^SRS[0-9]+$`.
+	Value         string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1185,9 +1189,11 @@ func (x *MaterialsRequest) GetCourseId() *CourseId {
 }
 
 type MaterialContentsRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	MaterialId        *MaterialId            `protobuf:"bytes,1,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
-	PreferredCourseId *CourseId              `protobuf:"bytes,2,opt,name=preferred_course_id,json=preferredCourseId,proto3" json:"preferred_course_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	MaterialId *MaterialId            `protobuf:"bytes,1,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
+	// Search this course first if available, then fall back to the other
+	// available courses. Omit to search without a preference.
+	PreferredCourseId *CourseId `protobuf:"bytes,2,opt,name=preferred_course_id,json=preferredCourseId,proto3" json:"preferred_course_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1237,10 +1243,11 @@ func (x *MaterialContentsRequest) GetPreferredCourseId() *CourseId {
 }
 
 type DownloadRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	MaterialId        *MaterialId            `protobuf:"bytes,1,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
-	ResourceId        *ResourceId            `protobuf:"bytes,2,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
-	PreferredCourseId *CourseId              `protobuf:"bytes,3,opt,name=preferred_course_id,json=preferredCourseId,proto3" json:"preferred_course_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	MaterialId *MaterialId            `protobuf:"bytes,1,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
+	ResourceId *ResourceId            `protobuf:"bytes,2,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
+	// Uses the same lookup rules as MaterialContentsRequest.preferred_course_id.
+	PreferredCourseId *CourseId `protobuf:"bytes,3,opt,name=preferred_course_id,json=preferredCourseId,proto3" json:"preferred_course_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1349,14 +1356,17 @@ func (x *PartitionKey) GetHasCrossSiteAncestor() bool {
 }
 
 type Cookie struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
-	Domain        string                 `protobuf:"bytes,3,opt,name=domain,proto3" json:"domain,omitempty"`
-	Path          string                 `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
-	Secure        bool                   `protobuf:"varint,5,opt,name=secure,proto3" json:"secure,omitempty"`
-	HttpOnly      bool                   `protobuf:"varint,6,opt,name=http_only,json=httpOnly,proto3" json:"http_only,omitempty"`
-	SameSite      CookieSameSite         `protobuf:"varint,7,opt,name=same_site,json=sameSite,proto3,enum=kupotato.browserworker.v1.CookieSameSite" json:"same_site,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Must be nonempty.
+	Name  string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// Must cover the configured SSO host: use the host or a parent domain.
+	Domain   string         `protobuf:"bytes,3,opt,name=domain,proto3" json:"domain,omitempty"`
+	Path     string         `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	Secure   bool           `protobuf:"varint,5,opt,name=secure,proto3" json:"secure,omitempty"`
+	HttpOnly bool           `protobuf:"varint,6,opt,name=http_only,json=httpOnly,proto3" json:"http_only,omitempty"`
+	SameSite CookieSameSite `protobuf:"varint,7,opt,name=same_site,json=sameSite,proto3,enum=kupotato.browserworker.v1.CookieSameSite" json:"same_site,omitempty"`
+	// Omit for a session cookie.
 	Expires       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires,proto3" json:"expires,omitempty"`
 	Priority      CookiePriority         `protobuf:"varint,9,opt,name=priority,proto3,enum=kupotato.browserworker.v1.CookiePriority" json:"priority,omitempty"`
 	SourceScheme  CookieSourceScheme     `protobuf:"varint,10,opt,name=source_scheme,json=sourceScheme,proto3,enum=kupotato.browserworker.v1.CookieSourceScheme" json:"source_scheme,omitempty"`
@@ -1481,8 +1491,9 @@ func (x *Cookie) GetPartitionKey() *PartitionKey {
 }
 
 type SetSSOCookiesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cookies       []*Cookie              `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Cookie attributes must use recognized enum values.
+	Cookies       []*Cookie `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1528,6 +1539,9 @@ type Failure struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Reason  FailureReason          `protobuf:"varint,1,opt,name=reason,proto3,enum=kupotato.browserworker.v1.FailureReason" json:"reason,omitempty"`
 	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// Not-found failures include the corresponding ID. An unsupported-resource
+	// failure includes the resource ID.
+	//
 	// Types that are valid to be assigned to Target:
 	//
 	//	*Failure_CourseId
@@ -1639,9 +1653,11 @@ func (*Failure_MaterialId) isFailure_Target() {}
 func (*Failure_ResourceId) isFailure_Target() {}
 
 type Schedule struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Weekday       int32                  `protobuf:"varint,1,opt,name=weekday,proto3" json:"weekday,omitempty"`
-	Period        int32                  `protobuf:"varint,2,opt,name=period,proto3" json:"period,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Monday is 1; Sunday is 7.
+	Weekday int32 `protobuf:"varint,1,opt,name=weekday,proto3" json:"weekday,omitempty"`
+	// Periods are numbered starting at 1.
+	Period        int32 `protobuf:"varint,2,opt,name=period,proto3" json:"period,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1690,14 +1706,20 @@ func (x *Schedule) GetPeriod() int32 {
 	return 0
 }
 
+// Select both an access and a schedule variant for every course.
 type Course struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Select unavailable when KU-LMS lists the course without a link.
+	//
 	// Types that are valid to be assigned to Access:
 	//
 	//	*Course_Available
 	//	*Course_Unavailable
 	Access isCourse_Access `protobuf_oneof:"access"`
+	// Use other for the explicit KU-LMS category and unknown_schedule for an
+	// unrecognized schedule.
+	//
 	// Types that are valid to be assigned to Schedule:
 	//
 	//	*Course_Scheduled
@@ -1843,9 +1865,11 @@ func (*Course_Other) isCourse_Schedule() {}
 func (*Course_UnknownSchedule) isCourse_Schedule() {}
 
 type CoursesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AcademicYear  int32                  `protobuf:"varint,1,opt,name=academic_year,json=academicYear,proto3" json:"academic_year,omitempty"`
-	Courses       []*Course              `protobuf:"bytes,2,rep,name=courses,proto3" json:"courses,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// From 1 through 9999.
+	AcademicYear int32 `protobuf:"varint,1,opt,name=academic_year,json=academicYear,proto3" json:"academic_year,omitempty"`
+	// In KU-LMS listing order, including unavailable courses.
+	Courses       []*Course `protobuf:"bytes,2,rep,name=courses,proto3" json:"courses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2212,6 +2236,9 @@ func (x *FeedbackMaterial) GetStatus() FeedbackStatus {
 
 type PublicationDeadline struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Use unlisted when KU-LMS shows no deadline. Use unknown rather than
+	// omitting the value when the deadline cannot be determined.
+	//
 	// Types that are valid to be assigned to Value:
 	//
 	//	*PublicationDeadline_At
@@ -2324,12 +2351,15 @@ func (*PublicationDeadline_Closed) isPublicationDeadline_Value() {}
 
 func (*PublicationDeadline_Unknown) isPublicationDeadline_Value() {}
 
+// Include id and publication_deadline even when the deadline is unknown.
 type Material struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Id                    *MaterialId            `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name                  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	PublicationDeadline   *PublicationDeadline   `protobuf:"bytes,3,opt,name=publication_deadline,json=publicationDeadline,proto3" json:"publication_deadline,omitempty"`
 	MaterialLinkAvailable bool                   `protobuf:"varint,4,opt,name=material_link_available,json=materialLinkAvailable,proto3" json:"material_link_available,omitempty"`
+	// Use unknown for an unrecognized material type rather than omitting it.
+	//
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*Material_Document
@@ -2534,6 +2564,7 @@ func (*Material_Feedback) isMaterial_Kind() {}
 
 func (*Material_Unknown) isMaterial_Kind() {}
 
+// A Gregorian calendar date.
 type CalendarDate struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Year          int32                  `protobuf:"varint,1,opt,name=year,proto3" json:"year,omitempty"`
@@ -2663,9 +2694,12 @@ func (x *Folder) GetMaterials() []*Material {
 }
 
 type CourseMaterials struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CourseId      *CourseId              `protobuf:"bytes,1,opt,name=course_id,json=courseId,proto3" json:"course_id,omitempty"`
-	Folders       []*Folder              `protobuf:"bytes,2,rep,name=folders,proto3" json:"folders,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Include the course ID even if the folder list is empty.
+	CourseId *CourseId `protobuf:"bytes,1,opt,name=course_id,json=courseId,proto3" json:"course_id,omitempty"`
+	// Folders and their materials are in KU-LMS display order. Material IDs
+	// are unique across all folders in this listing.
+	Folders       []*Folder `protobuf:"bytes,2,rep,name=folders,proto3" json:"folders,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2803,13 +2837,16 @@ func (x *ResourceUnknown) GetUrl() string {
 }
 
 type Resource struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            *ResourceId            `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Status        ResourceStatus         `protobuf:"varint,3,opt,name=status,proto3,enum=kupotato.browserworker.v1.ResourceStatus" json:"status,omitempty"`
-	RegisteredOn  *CalendarDate          `protobuf:"bytes,4,opt,name=registered_on,json=registeredOn,proto3" json:"registered_on,omitempty"`
-	FirstViewedOn *CalendarDate          `protobuf:"bytes,5,opt,name=first_viewed_on,json=firstViewedOn,proto3" json:"first_viewed_on,omitempty"`
-	Description   *string                `protobuf:"bytes,6,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Include the resource ID even when the content type is unknown.
+	Id            *ResourceId    `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string         `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Status        ResourceStatus `protobuf:"varint,3,opt,name=status,proto3,enum=kupotato.browserworker.v1.ResourceStatus" json:"status,omitempty"`
+	RegisteredOn  *CalendarDate  `protobuf:"bytes,4,opt,name=registered_on,json=registeredOn,proto3" json:"registered_on,omitempty"`
+	FirstViewedOn *CalendarDate  `protobuf:"bytes,5,opt,name=first_viewed_on,json=firstViewedOn,proto3" json:"first_viewed_on,omitempty"`
+	Description   *string        `protobuf:"bytes,6,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	// Use unknown for an unrecognized resource type rather than omitting it.
+	//
 	// Types that are valid to be assigned to Content:
 	//
 	//	*Resource_File
@@ -2935,6 +2972,7 @@ type Resource_File struct {
 }
 
 type Resource_ExternalUrl struct {
+	// An absolute HTTP or HTTPS URL.
 	ExternalUrl string `protobuf:"bytes,8,opt,name=external_url,json=externalUrl,proto3,oneof"`
 }
 
@@ -2949,8 +2987,9 @@ func (*Resource_ExternalUrl) isResource_Content() {}
 func (*Resource_Unknown) isResource_Content() {}
 
 type ResourceList struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Resources     []*Resource            `protobuf:"bytes,1,rep,name=resources,proto3" json:"resources,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In KU-LMS display order. Resource IDs are unique within this list.
+	Resources     []*Resource `protobuf:"bytes,1,rep,name=resources,proto3" json:"resources,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2992,6 +3031,8 @@ func (x *ResourceList) GetResources() []*Resource {
 	return nil
 }
 
+// At least one endpoint must be set. If both are set, the due time may not
+// precede the start time.
 type SubmissionWindow struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StartsAt      *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
@@ -3046,6 +3087,9 @@ func (x *SubmissionWindow) GetDueAt() *timestamppb.Timestamp {
 
 type SubmissionPeriod struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Use unlisted when KU-LMS shows no period. Use unknown rather than
+	// omitting the kind when the period cannot be determined.
+	//
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*SubmissionPeriod_At
@@ -3144,6 +3188,8 @@ func (*SubmissionPeriod_Unknown) isSubmissionPeriod_Kind() {}
 
 type CorrectionPolicy struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Use unknown rather than omitting the kind if the policy is unavailable.
+	//
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*CorrectionPolicy_Unknown
@@ -3245,6 +3291,7 @@ type CorrectionPolicy_Unlimited struct {
 }
 
 type CorrectionPolicy_Limited struct {
+	// A nonnegative correction limit.
 	Limited int64 `protobuf:"varint,4,opt,name=limited,proto3,oneof"`
 }
 
@@ -3256,6 +3303,8 @@ func (*CorrectionPolicy_Unlimited) isCorrectionPolicy_Kind() {}
 
 func (*CorrectionPolicy_Limited) isCorrectionPolicy_Kind() {}
 
+// Include submission_period and correction_policy even when their values
+// are unknown.
 type Report struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	PromptHtml        *string                `protobuf:"bytes,1,opt,name=prompt_html,json=promptHtml,proto3,oneof" json:"prompt_html,omitempty"`
@@ -3348,11 +3397,14 @@ func (x *Report) GetMaxTotalFileBytes() int64 {
 	return 0
 }
 
-// Metadata from the page shown before starting a test, without any questions or answers.
+// Metadata from the page shown before starting a test, without any questions
+// or answers. If both publication endpoints are known, opens_at is no later
+// than closes_at.
 type TestOverview struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Status             TestStatus             `protobuf:"varint,1,opt,name=status,proto3,enum=kupotato.browserworker.v1.TestStatus" json:"status,omitempty"`
-	QuestionCount      *uint32                `protobuf:"varint,2,opt,name=question_count,json=questionCount,proto3,oneof" json:"question_count,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        TestStatus             `protobuf:"varint,1,opt,name=status,proto3,enum=kupotato.browserworker.v1.TestStatus" json:"status,omitempty"`
+	QuestionCount *uint32                `protobuf:"varint,2,opt,name=question_count,json=questionCount,proto3,oneof" json:"question_count,omitempty"`
+	// Must be finite and nonnegative.
 	MaximumScore       *float64               `protobuf:"fixed64,3,opt,name=maximum_score,json=maximumScore,proto3,oneof" json:"maximum_score,omitempty"`
 	TimeLimitMinutes   *uint32                `protobuf:"varint,4,opt,name=time_limit_minutes,json=timeLimitMinutes,proto3,oneof" json:"time_limit_minutes,omitempty"`
 	OpensAt            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=opens_at,json=opensAt,proto3" json:"opens_at,omitempty"`
@@ -3549,18 +3601,21 @@ func (x *QuestionnaireQuestion) GetChoices() []string {
 	return nil
 }
 
-// Information shown on the questionnaire page. Submitted or draft answers are not included.
+// Questions and choices are in display order. Submitted and draft answers
+// are not included. If both publication endpoints are known, opens_at is no
+// later than closes_at.
 type Questionnaire struct {
-	state              protoimpl.MessageState   `protogen:"open.v1"`
-	Status             QuestionnaireStatus      `protobuf:"varint,1,opt,name=status,proto3,enum=kupotato.browserworker.v1.QuestionnaireStatus" json:"status,omitempty"`
-	OpensAt            *timestamppb.Timestamp   `protobuf:"bytes,2,opt,name=opens_at,json=opensAt,proto3" json:"opens_at,omitempty"`
-	ClosesAt           *timestamppb.Timestamp   `protobuf:"bytes,3,opt,name=closes_at,json=closesAt,proto3" json:"closes_at,omitempty"`
-	Anonymous          *bool                    `protobuf:"varint,4,opt,name=anonymous,proto3,oneof" json:"anonymous,omitempty"`
-	ResultsAvailableAt *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=results_available_at,json=resultsAvailableAt,proto3" json:"results_available_at,omitempty"`
-	CorrectionPolicy   *CorrectionPolicy        `protobuf:"bytes,6,opt,name=correction_policy,json=correctionPolicy,proto3" json:"correction_policy,omitempty"`
-	Questions          []*QuestionnaireQuestion `protobuf:"bytes,7,rep,name=questions,proto3" json:"questions,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Status             QuestionnaireStatus    `protobuf:"varint,1,opt,name=status,proto3,enum=kupotato.browserworker.v1.QuestionnaireStatus" json:"status,omitempty"`
+	OpensAt            *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=opens_at,json=opensAt,proto3" json:"opens_at,omitempty"`
+	ClosesAt           *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=closes_at,json=closesAt,proto3" json:"closes_at,omitempty"`
+	Anonymous          *bool                  `protobuf:"varint,4,opt,name=anonymous,proto3,oneof" json:"anonymous,omitempty"`
+	ResultsAvailableAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=results_available_at,json=resultsAvailableAt,proto3" json:"results_available_at,omitempty"`
+	// Include the policy even when its value is unknown.
+	CorrectionPolicy *CorrectionPolicy        `protobuf:"bytes,6,opt,name=correction_policy,json=correctionPolicy,proto3" json:"correction_policy,omitempty"`
+	Questions        []*QuestionnaireQuestion `protobuf:"bytes,7,rep,name=questions,proto3" json:"questions,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Questionnaire) Reset() {
@@ -3643,11 +3698,18 @@ func (x *Questionnaire) GetQuestions() []*QuestionnaireQuestion {
 }
 
 type Snapshot struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	AcademicYear    int32                  `protobuf:"varint,1,opt,name=academic_year,json=academicYear,proto3" json:"academic_year,omitempty"`
-	Courses         []*Course              `protobuf:"bytes,2,rep,name=courses,proto3" json:"courses,omitempty"`
-	CourseMaterials *CourseMaterials       `protobuf:"bytes,3,opt,name=course_materials,json=courseMaterials,proto3" json:"course_materials,omitempty"`
-	MaterialId      *MaterialId            `protobuf:"bytes,4,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Uses the same range as CoursesResponse.academic_year. A zero year and
+	// an empty course list together mean no course listing was included.
+	AcademicYear    int32            `protobuf:"varint,1,opt,name=academic_year,json=academicYear,proto3" json:"academic_year,omitempty"`
+	Courses         []*Course        `protobuf:"bytes,2,rep,name=courses,proto3" json:"courses,omitempty"`
+	CourseMaterials *CourseMaterials `protobuf:"bytes,3,opt,name=course_materials,json=courseMaterials,proto3" json:"course_materials,omitempty"`
+	// Include this ID whenever detail is set. For MaterialContents and
+	// Download, include the requested material ID even when detail is absent.
+	MaterialId *MaterialId `protobuf:"bytes,4,opt,name=material_id,json=materialId,proto3" json:"material_id,omitempty"`
+	// An unset detail is not an empty resource listing. A successfully retrieved
+	// listing containing no resources is a present, empty ResourceList.
+	//
 	// Types that are valid to be assigned to Detail:
 	//
 	//	*Snapshot_ResourceList
@@ -3789,9 +3851,10 @@ func (*Snapshot_TestOverview) isSnapshot_Detail() {}
 func (*Snapshot_Questionnaire) isSnapshot_Detail() {}
 
 type FileDownload struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filename      string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
-	ByteSize      int64                  `protobuf:"varint,2,opt,name=byte_size,json=byteSize,proto3" json:"byte_size,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The filename supplied by the source, which must not be empty.
+	Filename      string `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
+	ByteSize      int64  `protobuf:"varint,2,opt,name=byte_size,json=byteSize,proto3" json:"byte_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

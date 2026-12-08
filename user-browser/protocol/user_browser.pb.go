@@ -22,12 +22,14 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Login and Status return INVALID_ARGUMENT for an unspecified or unknown provider.
 type Provider int32
 
 const (
 	Provider_PROVIDER_UNSPECIFIED  Provider = 0
 	Provider_PROVIDER_KOGAKUIN_SSO Provider = 1
-	Provider_PROVIDER_GOOGLE       Provider = 2
+	// Authentication requires an active @g.kogakuin.jp account.
+	Provider_PROVIDER_GOOGLE Provider = 2
 )
 
 // Enum value maps for Provider.
@@ -774,8 +776,9 @@ func (x *WebAuthnRegistrationStatusResponse) GetRegistered() bool {
 }
 
 type SSOCookiesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Renew         bool                   `protobuf:"varint,1,opt,name=renew,proto3" json:"renew,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Both values require the same verification described on the SSOCookies RPC.
+	Renew         bool `protobuf:"varint,1,opt,name=renew,proto3" json:"renew,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -870,14 +873,15 @@ func (x *PartitionKey) GetHasCrossSiteAncestor() bool {
 }
 
 type Cookie struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
-	Domain        string                 `protobuf:"bytes,3,opt,name=domain,proto3" json:"domain,omitempty"`
-	Path          string                 `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
-	Secure        bool                   `protobuf:"varint,5,opt,name=secure,proto3" json:"secure,omitempty"`
-	HttpOnly      bool                   `protobuf:"varint,6,opt,name=http_only,json=httpOnly,proto3" json:"http_only,omitempty"`
-	SameSite      CookieSameSite         `protobuf:"varint,7,opt,name=same_site,json=sameSite,proto3,enum=kupotato.userbrowser.v1.CookieSameSite" json:"same_site,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value    string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	Domain   string                 `protobuf:"bytes,3,opt,name=domain,proto3" json:"domain,omitempty"`
+	Path     string                 `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	Secure   bool                   `protobuf:"varint,5,opt,name=secure,proto3" json:"secure,omitempty"`
+	HttpOnly bool                   `protobuf:"varint,6,opt,name=http_only,json=httpOnly,proto3" json:"http_only,omitempty"`
+	SameSite CookieSameSite         `protobuf:"varint,7,opt,name=same_site,json=sameSite,proto3,enum=kupotato.userbrowser.v1.CookieSameSite" json:"same_site,omitempty"`
+	// Absent for a session cookie.
 	Expires       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires,proto3" json:"expires,omitempty"`
 	Priority      CookiePriority         `protobuf:"varint,9,opt,name=priority,proto3,enum=kupotato.userbrowser.v1.CookiePriority" json:"priority,omitempty"`
 	SourceScheme  CookieSourceScheme     `protobuf:"varint,10,opt,name=source_scheme,json=sourceScheme,proto3,enum=kupotato.userbrowser.v1.CookieSourceScheme" json:"source_scheme,omitempty"`
