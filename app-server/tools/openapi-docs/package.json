@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@scalar/openapi-to-markdown": "1.7.11"
+    "@scalar/openapi-to-markdown": "1.7.18"
   },
   "devDependencies": {
     "@scalar/openapi-types": "0.9.10"
