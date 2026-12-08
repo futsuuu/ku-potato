@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 )
 
 func TestMaterialKindsUseProtocolVariants(t *testing.T) {
@@ -13,14 +13,14 @@ func TestMaterialKindsUseProtocolVariants(t *testing.T) {
 		kind string
 		wire any
 	}{
-		{"material", &workerproto.Material_Document{}},
-		{"report", &workerproto.Material_Report{}},
-		{"test", &workerproto.Material_Test{}},
-		{"questionnaire", &workerproto.Material_Questionnaire{}},
-		{"e-learning", &workerproto.Material_ELearning{}},
-		{"board", &workerproto.Material_Board{}},
-		{"feedback", &workerproto.Material_Feedback{}},
-		{"unknown", &workerproto.Material_Unknown{}},
+		{"material", &protocol.Material_Document{}},
+		{"report", &protocol.Material_Report{}},
+		{"test", &protocol.Material_Test{}},
+		{"questionnaire", &protocol.Material_Questionnaire{}},
+		{"e-learning", &protocol.Material_ELearning{}},
+		{"board", &protocol.Material_Board{}},
+		{"feedback", &protocol.Material_Feedback{}},
+		{"unknown", &protocol.Material_Unknown{}},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			value, err := material(
@@ -36,11 +36,11 @@ func TestMaterialKindsUseProtocolVariants(t *testing.T) {
 }
 
 func TestDocumentMaterialStatuses(t *testing.T) {
-	for label, want := range map[string]workerproto.DocumentStatus{
-		"未参照":  workerproto.DocumentStatus_DOCUMENT_STATUS_UNVIEWED,
-		"一部参照": workerproto.DocumentStatus_DOCUMENT_STATUS_PARTIALLY_VIEWED,
-		"参照済":  workerproto.DocumentStatus_DOCUMENT_STATUS_VIEWED,
-		"":     workerproto.DocumentStatus_DOCUMENT_STATUS_UNKNOWN,
+	for label, want := range map[string]protocol.DocumentStatus{
+		"未参照":  protocol.DocumentStatus_DOCUMENT_STATUS_UNVIEWED,
+		"一部参照": protocol.DocumentStatus_DOCUMENT_STATUS_PARTIALLY_VIEWED,
+		"参照済":  protocol.DocumentStatus_DOCUMENT_STATUS_VIEWED,
+		"":     protocol.DocumentStatus_DOCUMENT_STATUS_UNKNOWN,
 	} {
 		doc, err := material(rawMaterial{ID: "SRY1", Status: label}, "material", "unknown")
 		if err != nil || doc.GetDocument().GetStatus() != want {
@@ -54,14 +54,14 @@ func TestELearningMaterialStatus(t *testing.T) {
 	if err != nil ||
 		lesson.GetELearning().
 			GetStatus() !=
-			workerproto.ELearningStatus_E_LEARNING_STATUS_COMPLETED {
+			protocol.ELearningStatus_E_LEARNING_STATUS_COMPLETED {
 		t.Fatalf("e-learning status: %v (%v)", lesson, err)
 	}
 }
 
 func TestReportMaterialStatusRecognizesUnviewedLabel(t *testing.T) {
 	got := reportMaterialStatus("未参照")
-	if got != workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED {
+	if got != protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED {
 		t.Fatalf("status = %s, want unviewed", got)
 	}
 }
@@ -85,10 +85,10 @@ func TestProtocolFieldsPreserveAbsenceAndRejectInvalidValues(t *testing.T) {
 	if _, err := resource("SRS1", "external", "外部資料", "javascript:alert(1)"); err == nil {
 		t.Fatal("invalid external URL accepted")
 	}
-	unfetched := &workerproto.Snapshot{}
-	fetchedEmpty := &workerproto.Snapshot{
-		Detail: &workerproto.Snapshot_ResourceList{
-			ResourceList: &workerproto.ResourceList{},
+	unfetched := &protocol.Snapshot{}
+	fetchedEmpty := &protocol.Snapshot{
+		Detail: &protocol.Snapshot_ResourceList{
+			ResourceList: &protocol.ResourceList{},
 		},
 	}
 	if unfetched.GetResourceList() != nil || fetchedEmpty.GetResourceList() == nil {

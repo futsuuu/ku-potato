@@ -4,7 +4,7 @@
 // - protoc             (unknown)
 // source: kupotato/userbrowser/v1/user_browser.proto
 
-package userproto
+package protocol
 
 import (
 	context "context"

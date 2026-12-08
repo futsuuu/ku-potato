@@ -16,7 +16,7 @@ import (
 	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -31,7 +31,7 @@ func TestSourceErrorPreservesCancellationAndTimeouts(t *testing.T) {
 	cancel()
 	result := sourceError(
 		ctx,
-		Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "browser failure"),
+		Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "browser failure"),
 	)
 	if !errors.Is(result, context.Canceled) {
 		t.Fatal("request cancellation was misclassified", result)
@@ -161,7 +161,7 @@ func TestFailedBrowserStartCanCloseAndRetry(t *testing.T) {
 			err := b.start(ctx)
 			var failure *Failure
 			if !errors.As(err, &failure) ||
-				failure.Reason != workerproto.FailureReason_FAILURE_REASON_BROWSER_START {
+				failure.Reason != protocol.FailureReason_FAILURE_REASON_BROWSER_START {
 				done <- fmt.Errorf("missing browser startup error: %w", err)
 				return
 			}
@@ -207,7 +207,7 @@ func TestOccupiedProfileReportsBrowserStartupFailure(t *testing.T) {
 	err = other.start(ctx)
 	var failure *Failure
 	if !errors.As(err, &failure) ||
-		failure.Reason != workerproto.FailureReason_FAILURE_REASON_BROWSER_START {
+		failure.Reason != protocol.FailureReason_FAILURE_REASON_BROWSER_START {
 		t.Fatalf("occupied profile startup error: %v", err)
 	}
 }

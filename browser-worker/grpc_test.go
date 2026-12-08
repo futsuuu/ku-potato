@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/futsuuu/ku-potato/browser-worker/browser"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -31,28 +31,28 @@ type fakeSource struct {
 	result *browser.DownloadResult
 }
 
-func (s *fakeSource) Courses(context.Context) (*workerproto.CoursesResponse, error) {
+func (s *fakeSource) Courses(context.Context) (*protocol.CoursesResponse, error) {
 	s.mu.Lock()
 	s.calls++
 	s.mu.Unlock()
-	return &workerproto.CoursesResponse{
+	return &protocol.CoursesResponse{
 		AcademicYear: 2026,
-		Courses: []*workerproto.Course{
+		Courses: []*protocol.Course{
 			{
 				Name: "course",
-				Access: &workerproto.Course_Available{
-					Available: &workerproto.CourseId{Value: "KOG1"},
+				Access: &protocol.Course_Available{
+					Available: &protocol.CourseId{Value: "KOG1"},
 				},
-				Schedule: &workerproto.Course_UnknownSchedule{UnknownSchedule: &emptypb.Empty{}},
+				Schedule: &protocol.Course_UnknownSchedule{UnknownSchedule: &emptypb.Empty{}},
 			},
 		},
 	}, nil
 }
 
-func (*fakeSource) Materials(_ context.Context, course string) (*workerproto.Snapshot, error) {
-	return &workerproto.Snapshot{
-		CourseMaterials: &workerproto.CourseMaterials{
-			CourseId: &workerproto.CourseId{Value: course},
+func (*fakeSource) Materials(_ context.Context, course string) (*protocol.Snapshot, error) {
+	return &protocol.Snapshot{
+		CourseMaterials: &protocol.CourseMaterials{
+			CourseId: &protocol.CourseId{Value: course},
 		},
 	}, nil
 }
@@ -60,13 +60,13 @@ func (*fakeSource) Materials(_ context.Context, course string) (*workerproto.Sna
 func (*fakeSource) MaterialContents(
 	_ context.Context,
 	material, _ string,
-) (*workerproto.Snapshot, error) {
-	snapshot := &workerproto.Snapshot{MaterialId: &workerproto.MaterialId{Value: material}}
+) (*protocol.Snapshot, error) {
+	snapshot := &protocol.Snapshot{MaterialId: &protocol.MaterialId{Value: material}}
 	switch material {
 	case "TES1":
-		snapshot.Detail = &workerproto.Snapshot_TestOverview{
-			TestOverview: &workerproto.TestOverview{
-				Status:            workerproto.TestStatus_TEST_STATUS_NOT_STARTED,
+		snapshot.Detail = &protocol.Snapshot_TestOverview{
+			TestOverview: &protocol.TestOverview{
+				Status:            protocol.TestStatus_TEST_STATUS_NOT_STARTED,
 				QuestionCount:     new(uint32(3)),
 				AttemptNumber:     new(uint32(1)),
 				RemainingAttempts: new(uint32(0)),
@@ -75,22 +75,22 @@ func (*fakeSource) MaterialContents(
 			},
 		}
 	case "ANK1":
-		snapshot.Detail = &workerproto.Snapshot_Questionnaire{
-			Questionnaire: &workerproto.Questionnaire{
-				Status:    workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED,
+		snapshot.Detail = &protocol.Snapshot_Questionnaire{
+			Questionnaire: &protocol.Questionnaire{
+				Status:    protocol.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED,
 				Anonymous: new(false),
-				Questions: []*workerproto.QuestionnaireQuestion{
+				Questions: []*protocol.QuestionnaireQuestion{
 					{
 						Prompt:  "Choose a value",
-						Kind:    workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE,
+						Kind:    protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE,
 						Choices: []string{"A", "B"},
 					},
 				},
 			},
 		}
 	default:
-		snapshot.Detail = &workerproto.Snapshot_ResourceList{
-			ResourceList: &workerproto.ResourceList{},
+		snapshot.Detail = &protocol.Snapshot_ResourceList{
+			ResourceList: &protocol.ResourceList{},
 		}
 	}
 	return snapshot, nil
@@ -109,10 +109,10 @@ func (s *fakeSource) Download(
 		return browser.DownloadResult{}, s.fail
 	}
 	return browser.DownloadResult{
-		Snapshot: &workerproto.Snapshot{
-			MaterialId: &workerproto.MaterialId{Value: "SRY1"},
-			Detail: &workerproto.Snapshot_ResourceList{
-				ResourceList: &workerproto.ResourceList{},
+		Snapshot: &protocol.Snapshot{
+			MaterialId: &protocol.MaterialId{Value: "SRY1"},
+			Detail: &protocol.Snapshot_ResourceList{
+				ResourceList: &protocol.ResourceList{},
 			},
 		},
 		Path:     s.path,
@@ -124,7 +124,7 @@ func TestBrowserFailureUsesTypedDetails(t *testing.T) {
 	st := status.Convert(
 		browserError(
 			browser.Fail(
-				workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED,
+				protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED,
 				"login: required",
 			),
 		),
@@ -135,13 +135,13 @@ func TestBrowserFailureUsesTypedDetails(t *testing.T) {
 	if got := st.Proto().GetDetails()[0].GetTypeUrl(); got != "type.googleapis.com/kupotato.browserworker.v1.Failure" {
 		t.Fatalf("unexpected failure type URL: %s", got)
 	}
-	failure, ok := st.Details()[0].(*workerproto.Failure)
-	if !ok || failure.Reason != workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED ||
+	failure, ok := st.Details()[0].(*protocol.Failure)
+	if !ok || failure.Reason != protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED ||
 		failure.Message != "login: required" {
 		t.Fatalf("failure lost its type: %v", st.Details())
 	}
 	if status.Code(
-		browserError(browser.Fail(workerproto.FailureReason(999), "invalid")),
+		browserError(browser.Fail(protocol.FailureReason(999), "invalid")),
 	) != codes.Internal {
 		t.Fatal("unknown failure reason crossed the worker boundary")
 	}
@@ -150,39 +150,39 @@ func TestBrowserFailureUsesTypedDetails(t *testing.T) {
 func TestBrowserFailurePreservesTargets(t *testing.T) {
 	for _, input := range []*browser.Failure{
 		{
-			Reason:  workerproto.FailureReason_FAILURE_REASON_COURSE_NOT_FOUND,
+			Reason:  protocol.FailureReason_FAILURE_REASON_COURSE_NOT_FOUND,
 			Message: "Missing course",
-			Target:  &workerproto.Failure_CourseId{CourseId: &workerproto.CourseId{Value: "KOG2"}},
+			Target:  &protocol.Failure_CourseId{CourseId: &protocol.CourseId{Value: "KOG2"}},
 		},
 		{
-			Reason:  workerproto.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND,
+			Reason:  protocol.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND,
 			Message: "Missing material",
-			Target:  &workerproto.Failure_MaterialId{MaterialId: &workerproto.MaterialId{Value: "SRY2"}},
+			Target:  &protocol.Failure_MaterialId{MaterialId: &protocol.MaterialId{Value: "SRY2"}},
 		},
 		{
-			Reason:  workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND,
+			Reason:  protocol.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND,
 			Message: "Missing resource",
-			Target:  &workerproto.Failure_ResourceId{ResourceId: &workerproto.ResourceId{Value: "SRS2"}},
+			Target:  &protocol.Failure_ResourceId{ResourceId: &protocol.ResourceId{Value: "SRS2"}},
 		},
 		{
-			Reason:  workerproto.FailureReason_FAILURE_REASON_UNSUPPORTED_RESOURCE,
+			Reason:  protocol.FailureReason_FAILURE_REASON_UNSUPPORTED_RESOURCE,
 			Message: "Unsupported resource",
-			Target:  &workerproto.Failure_ResourceId{ResourceId: &workerproto.ResourceId{Value: "SRS2"}},
+			Target:  &protocol.Failure_ResourceId{ResourceId: &protocol.ResourceId{Value: "SRS2"}},
 		},
 	} {
 		st := status.Convert(browserError(input))
 		if st.Code() != codes.FailedPrecondition || len(st.Details()) != 1 {
 			t.Fatalf("unstructured failure: %v", st)
 		}
-		failure, ok := st.Details()[0].(*workerproto.Failure)
-		if !ok || !proto.Equal(failure, (*workerproto.Failure)(input)) {
+		failure, ok := st.Details()[0].(*protocol.Failure)
+		if !ok || !proto.Equal(failure, (*protocol.Failure)(input)) {
 			t.Fatalf("failure lost its target: %v", st.Details())
 		}
 	}
 }
 
 func TestGRPCContractsAndTransfer(t *testing.T) {
-	if got := workerproto.BrowserWorkerService_ServiceDesc.ServiceName; got != "kupotato.browserworker.v1.BrowserWorkerService" {
+	if got := protocol.BrowserWorkerService_ServiceDesc.ServiceName; got != "kupotato.browserworker.v1.BrowserWorkerService" {
 		t.Fatalf("unexpected service name: %s", got)
 	}
 	ctx := t.Context()
@@ -198,7 +198,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	}
 	listener := bufconn.Listen(1 << 20)
 	server := grpc.NewServer()
-	workerproto.RegisterBrowserWorkerServiceServer(server, worker)
+	protocol.RegisterBrowserWorkerServiceServer(server, worker)
 	go func() { _ = server.Serve(listener) }()
 	defer server.Stop()
 	conn, err := grpc.NewClient(
@@ -212,33 +212,33 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	client := workerproto.NewBrowserWorkerServiceClient(conn)
-	listing, err := client.Courses(ctx, &workerproto.CoursesRequest{})
+	client := protocol.NewBrowserWorkerServiceClient(conn)
+	listing, err := client.Courses(ctx, &protocol.CoursesRequest{})
 	if err != nil || listing.AcademicYear != 2026 || len(listing.Courses) != 1 {
 		t.Fatalf("course listing: %v %v", listing, err)
 	}
 	snapshot, err := client.Materials(
 		ctx,
-		&workerproto.MaterialsRequest{CourseId: &workerproto.CourseId{Value: "KOG1"}},
+		&protocol.MaterialsRequest{CourseId: &protocol.CourseId{Value: "KOG1"}},
 	)
 	if err != nil ||
 		snapshot.GetSnapshot().GetCourseMaterials().GetCourseId().GetValue() != "KOG1" ||
 		snapshot.GetSnapshot().GetDetail() != nil {
 		t.Fatalf("course materials snapshot lost: %v %v", snapshot, err)
 	}
-	resources, err := client.MaterialContents(ctx, &workerproto.MaterialContentsRequest{
-		MaterialId: &workerproto.MaterialId{Value: "SRY1"},
+	resources, err := client.MaterialContents(ctx, &protocol.MaterialContentsRequest{
+		MaterialId: &protocol.MaterialId{Value: "SRY1"},
 	})
 	if err != nil || resources.GetSnapshot().GetResourceList() == nil ||
 		resources.GetSnapshot().GetMaterialId().GetValue() != "SRY1" {
 		t.Fatalf("empty fetched resource list lost: %v %v", resources, err)
 	}
-	test, err := client.MaterialContents(ctx, &workerproto.MaterialContentsRequest{
-		MaterialId: &workerproto.MaterialId{Value: "TES1"},
+	test, err := client.MaterialContents(ctx, &protocol.MaterialContentsRequest{
+		MaterialId: &protocol.MaterialId{Value: "TES1"},
 	})
 	overview := test.GetSnapshot().GetTestOverview()
 	if err != nil || overview == nil ||
-		overview.GetStatus() != workerproto.TestStatus_TEST_STATUS_NOT_STARTED ||
+		overview.GetStatus() != protocol.TestStatus_TEST_STATUS_NOT_STARTED ||
 		overview.GetQuestionCount() != 3 ||
 		overview.GetAttemptNumber() != 1 ||
 		overview.RemainingAttempts == nil || overview.GetRemainingAttempts() != 0 ||
@@ -247,12 +247,12 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		test.GetSnapshot().GetResourceList() != nil {
 		t.Fatalf("test overview lost: %v %v", test, err)
 	}
-	questionnaireResponse, err := client.MaterialContents(ctx, &workerproto.MaterialContentsRequest{
-		MaterialId: &workerproto.MaterialId{Value: "ANK1"},
+	questionnaireResponse, err := client.MaterialContents(ctx, &protocol.MaterialContentsRequest{
+		MaterialId: &protocol.MaterialId{Value: "ANK1"},
 	})
 	questionnaire := questionnaireResponse.GetSnapshot().GetQuestionnaire()
 	if err != nil || questionnaire == nil ||
-		questionnaire.GetStatus() != workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED ||
+		questionnaire.GetStatus() != protocol.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED ||
 		questionnaire.Anonymous == nil || questionnaire.GetAnonymous() {
 		t.Fatalf("questionnaire lost: %v %v", questionnaireResponse, err)
 	}
@@ -263,9 +263,9 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	}
 	stream, err := client.Download(
 		ctx,
-		&workerproto.DownloadRequest{
-			MaterialId: &workerproto.MaterialId{Value: "SRY1"},
-			ResourceId: &workerproto.ResourceId{Value: "SRS1"},
+		&protocol.DownloadRequest{
+			MaterialId: &protocol.MaterialId{Value: "SRY1"},
+			ResourceId: &protocol.ResourceId{Value: "SRS1"},
 		},
 	)
 	if err != nil {
@@ -286,21 +286,21 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		t.Fatalf("worker retained downloaded file: %v", err)
 	}
 	source.fail = &browser.Failure{
-		Reason:  workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND,
+		Reason:  protocol.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND,
 		Message: "missing",
-		Target: &workerproto.Failure_ResourceId{
-			ResourceId: &workerproto.ResourceId{Value: "SRS1"},
+		Target: &protocol.Failure_ResourceId{
+			ResourceId: &protocol.ResourceId{Value: "SRS1"},
 		},
 	}
-	source.result = &browser.DownloadResult{Snapshot: &workerproto.Snapshot{
-		MaterialId: &workerproto.MaterialId{Value: "SRY1"},
-		Detail:     &workerproto.Snapshot_ResourceList{ResourceList: &workerproto.ResourceList{}},
+	source.result = &browser.DownloadResult{Snapshot: &protocol.Snapshot{
+		MaterialId: &protocol.MaterialId{Value: "SRY1"},
+		Detail:     &protocol.Snapshot_ResourceList{ResourceList: &protocol.ResourceList{}},
 	}}
 	failureStream, err := client.Download(
 		ctx,
-		&workerproto.DownloadRequest{
-			MaterialId: &workerproto.MaterialId{Value: "SRY1"},
-			ResourceId: &workerproto.ResourceId{Value: "SRS1"},
+		&protocol.DownloadRequest{
+			MaterialId: &protocol.MaterialId{Value: "SRY1"},
+			ResourceId: &protocol.ResourceId{Value: "SRS1"},
 		},
 	)
 	if err != nil {
@@ -311,7 +311,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		failurePart.GetHeader().
 			GetFailure().
 			GetReason() !=
-			workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND {
+			protocol.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND {
 		t.Fatalf("partial download failure lost its snapshot or reason: %v %v", failurePart, err)
 	}
 	if failurePart.GetHeader().GetFailure().GetResourceId().GetValue() != "SRS1" {
@@ -325,17 +325,17 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 		failure error
 		code    codes.Code
 	}{
-		{"authentication", browser.Fail(workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED, "login required"), codes.FailedPrecondition},
-		{"source", browser.Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "source failed"), codes.FailedPrecondition},
+		{"authentication", browser.Fail(protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED, "login required"), codes.FailedPrecondition},
+		{"source", browser.Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "source failed"), codes.FailedPrecondition},
 		{"cancellation", context.Canceled, codes.Canceled},
 		{"missing snapshot", nil, codes.Internal},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			source.result = &browser.DownloadResult{}
 			source.fail = test.failure
-			stream, err := client.Download(ctx, &workerproto.DownloadRequest{
-				MaterialId: &workerproto.MaterialId{Value: "SRY1"},
-				ResourceId: &workerproto.ResourceId{Value: "SRS1"},
+			stream, err := client.Download(ctx, &protocol.DownloadRequest{
+				MaterialId: &protocol.MaterialId{Value: "SRY1"},
+				ResourceId: &protocol.ResourceId{Value: "SRS1"},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -348,8 +348,8 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 			if failure, ok := errors.AsType[*browser.Failure](test.failure); ok {
 				if len(st.Details()) != 1 ||
 					!proto.Equal(
-						st.Details()[0].(*workerproto.Failure),
-						(*workerproto.Failure)(failure),
+						st.Details()[0].(*protocol.Failure),
+						(*protocol.Failure)(failure),
 					) {
 					t.Fatalf("failure details lost: %v", st.Details())
 				}
@@ -358,20 +358,20 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	}
 	if _, err := client.SetSSOCookies(
 		ctx,
-		&workerproto.SetSSOCookiesRequest{
-			Cookies: []*workerproto.Cookie{{Name: "bad", Domain: "evil.example"}},
+		&protocol.SetSSOCookiesRequest{
+			Cookies: []*protocol.Cookie{{Name: "bad", Domain: "evil.example"}},
 		},
 	); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("unscoped cookie accepted: %v", err)
 	}
 	if _, err := client.SetSSOCookies(
 		ctx,
-		&workerproto.SetSSOCookiesRequest{
-			Cookies: []*workerproto.Cookie{
+		&protocol.SetSSOCookiesRequest{
+			Cookies: []*protocol.Cookie{
 				{
 					Name:     "sso",
 					Domain:   "slink.secioss.com",
-					SameSite: workerproto.CookieSameSite(999),
+					SameSite: protocol.CookieSameSite(999),
 				},
 			},
 		},
@@ -380,21 +380,21 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	}
 	if _, err := client.Materials(
 		ctx,
-		&workerproto.MaterialsRequest{},
+		&protocol.MaterialsRequest{},
 	); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("missing course ID accepted: %v", err)
 	}
 	expires := timestamppb.New(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC))
 	_, err = client.SetSSOCookies(
 		ctx,
-		&workerproto.SetSSOCookiesRequest{
-			Cookies: []*workerproto.Cookie{
+		&protocol.SetSSOCookiesRequest{
+			Cookies: []*protocol.Cookie{
 				{
 					Name:         "sso",
 					Domain:       "slink.secioss.com",
-					SameSite:     workerproto.CookieSameSite_COOKIE_SAME_SITE_LAX,
-					Priority:     workerproto.CookiePriority_COOKIE_PRIORITY_HIGH,
-					SourceScheme: workerproto.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
+					SameSite:     protocol.CookieSameSite_COOKIE_SAME_SITE_LAX,
+					Priority:     protocol.CookiePriority_COOKIE_PRIORITY_HIGH,
+					SourceScheme: protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
 					Expires:      expires,
 				},
 			},

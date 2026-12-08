@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/futsuuu/ku-potato/browser-worker/browser"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -56,7 +56,7 @@ func (s *Scheduler) work() {
 					var failure *browser.Failure
 					if t.key == "" || t.ctx.Err() != nil || attempt == 2 ||
 						!errors.As(t.result.err, &failure) ||
-						failure.Reason != workerproto.FailureReason_FAILURE_REASON_SOURCE {
+						failure.Reason != protocol.FailureReason_FAILURE_REASON_SOURCE {
 						break
 					}
 					select {
@@ -108,7 +108,7 @@ func (s *Scheduler) Run(
 			cancel()
 			s.mu.Unlock()
 			return nil, browser.Fail(
-				workerproto.FailureReason_FAILURE_REASON_SOURCE,
+				protocol.FailureReason_FAILURE_REASON_SOURCE,
 				"ブラウザワーカーが混雑しています。",
 			)
 		}

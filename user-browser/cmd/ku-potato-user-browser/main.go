@@ -18,7 +18,7 @@ import (
 	"github.com/futsuuu/ku-potato/internal/telemetry"
 	"github.com/futsuuu/ku-potato/user-browser"
 	chromedp "github.com/futsuuu/ku-potato/user-browser/browser"
-	userproto "github.com/futsuuu/ku-potato/user-browser/protocol"
+	"github.com/futsuuu/ku-potato/user-browser/protocol"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -109,7 +109,7 @@ func run() (err error) {
 			},
 		),
 	)
-	userproto.RegisterUserBrowserServiceServer(server, userbrowser.NewServer(
+	protocol.RegisterUserBrowserServiceServer(server, userbrowser.NewServer(
 		chromedp.NewKogakuinSSO(browser), chromedp.NewGoogle(browser),
 	))
 	if _, err := fmt.Fprintln(os.Stdout, listener.Addr().String()); err != nil {

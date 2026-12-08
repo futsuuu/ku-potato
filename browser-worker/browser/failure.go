@@ -1,16 +1,16 @@
 package browser
 
-import workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+import "github.com/futsuuu/ku-potato/browser-worker/protocol"
 
-type Failure workerproto.Failure
+type Failure protocol.Failure
 
 func (f *Failure) Error() string { return f.Message }
 
-func Fail(reason workerproto.FailureReason, message string) error {
+func Fail(reason protocol.FailureReason, message string) error {
 	return &Failure{Reason: reason, Message: message}
 }
 
 type DownloadResult struct {
-	Snapshot            *workerproto.Snapshot
+	Snapshot            *protocol.Snapshot
 	Path, Filename, URL string
 }

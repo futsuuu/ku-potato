@@ -11,7 +11,7 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 )
 
 type Options struct {
@@ -115,7 +115,7 @@ func sourceError(ctx context.Context, err error) error {
 		return err
 	}
 	return Fail(
-		workerproto.FailureReason_FAILURE_REASON_SOURCE,
+		protocol.FailureReason_FAILURE_REASON_SOURCE,
 		"ブラウザ操作に失敗しました。ページ構造、Chrome の起動設定、通信状態を確認してください。",
 	)
 }

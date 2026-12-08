@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 )
 
 //go:embed test_overview.js
@@ -29,8 +29,8 @@ type testOverviewPage struct {
 func (b *Browser) readTestOverview(
 	ctx context.Context,
 	id string,
-	listingStatus workerproto.TestStatus,
-) (*workerproto.TestOverview, error) {
+	listingStatus protocol.TestStatus,
+) (*protocol.TestOverview, error) {
 	var page testOverviewPage
 	if err := b.readMaterialPage(ctx, id, "test", "問題数", testOverviewJS, &page); err != nil {
 		return nil, err
@@ -40,15 +40,15 @@ func (b *Browser) readTestOverview(
 
 func parseTestOverview(
 	page testOverviewPage,
-	listingStatus workerproto.TestStatus,
-) *workerproto.TestOverview {
+	listingStatus protocol.TestStatus,
+) *protocol.TestOverview {
 	status := testMaterialStatus(page.Status)
-	if status == workerproto.TestStatus_TEST_STATUS_UNKNOWN {
+	if status == protocol.TestStatus_TEST_STATUS_UNKNOWN {
 		status = listingStatus
 	}
 	opensAt, closesAt := parseMaterialWindow(page.PublicationPeriod)
 	submissionDue, _ := strings.CutSuffix(page.SubmissionDueAt, "まで")
-	return &workerproto.TestOverview{
+	return &protocol.TestOverview{
 		Status:             status,
 		QuestionCount:      parseTestCount(page.QuestionCount, "", ""),
 		MaximumScore:       parseTestScore(page.MaximumScore),

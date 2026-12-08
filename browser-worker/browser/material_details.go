@@ -11,7 +11,7 @@ import (
 	"github.com/chromedp/cdproto"
 	"github.com/chromedp/cdproto/runtime"
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -28,36 +28,36 @@ var (
 
 func (b *Browser) readMaterialDetails(
 	ctx context.Context,
-	snapshot *workerproto.Snapshot,
-	material *workerproto.Material,
+	snapshot *protocol.Snapshot,
+	material *protocol.Material,
 ) error {
 	if !material.GetMaterialLinkAvailable() {
 		return nil
 	}
 	id := material.GetId().GetValue()
 	switch kind := material.GetKind().(type) {
-	case *workerproto.Material_Document:
+	case *protocol.Material_Document:
 		resources, err := b.readDocumentResources(ctx, material)
 		if resources != nil {
-			snapshot.Detail = &workerproto.Snapshot_ResourceList{ResourceList: resources}
+			snapshot.Detail = &protocol.Snapshot_ResourceList{ResourceList: resources}
 		}
 		return err
-	case *workerproto.Material_Report:
+	case *protocol.Material_Report:
 		report, err := b.readReport(ctx, id, kind.Report)
 		if err == nil {
-			snapshot.Detail = &workerproto.Snapshot_Report{Report: report}
+			snapshot.Detail = &protocol.Snapshot_Report{Report: report}
 		}
 		return err
-	case *workerproto.Material_Test:
+	case *protocol.Material_Test:
 		overview, err := b.readTestOverview(ctx, id, kind.Test.GetStatus())
 		if err == nil {
-			snapshot.Detail = &workerproto.Snapshot_TestOverview{TestOverview: overview}
+			snapshot.Detail = &protocol.Snapshot_TestOverview{TestOverview: overview}
 		}
 		return err
-	case *workerproto.Material_Questionnaire:
+	case *protocol.Material_Questionnaire:
 		questionnaire, err := b.readQuestionnaire(ctx, id, kind.Questionnaire.GetStatus())
 		if err == nil {
-			snapshot.Detail = &workerproto.Snapshot_Questionnaire{Questionnaire: questionnaire}
+			snapshot.Detail = &protocol.Snapshot_Questionnaire{Questionnaire: questionnaire}
 		}
 		return err
 	}
@@ -66,14 +66,14 @@ func (b *Browser) readMaterialDetails(
 
 func (b *Browser) readDocumentResources(
 	ctx context.Context,
-	material *workerproto.Material,
-) (*workerproto.ResourceList, error) {
+	material *protocol.Material,
+) (*protocol.ResourceList, error) {
 	if material.GetDocument().
 		GetResourceAvailability() !=
-		workerproto.LinkAvailability_LINK_AVAILABILITY_AVAILABLE {
+		protocol.LinkAvailability_LINK_AVAILABILITY_AVAILABLE {
 		return nil, nil
 	}
-	var resources *workerproto.ResourceList
+	var resources *protocol.ResourceList
 	err := b.withMaterialPage(ctx, material.GetId().GetValue(), "document", "資料名", `
 		[...document.querySelectorAll('th')].some(e => e.textContent.trim() === '資料名')
 	`, func(ctx context.Context) error {
@@ -231,26 +231,26 @@ func (b *Browser) readMaterialPage(
 	)
 }
 
-func parseCorrectionPolicy(value string) *workerproto.CorrectionPolicy {
+func parseCorrectionPolicy(value string) *protocol.CorrectionPolicy {
 	switch {
 	case value == "不可":
-		return &workerproto.CorrectionPolicy{
-			Kind: &workerproto.CorrectionPolicy_NotAllowed{NotAllowed: &emptypb.Empty{}},
+		return &protocol.CorrectionPolicy{
+			Kind: &protocol.CorrectionPolicy_NotAllowed{NotAllowed: &emptypb.Empty{}},
 		}
 	case unlimitedCorrection.MatchString(value):
-		return &workerproto.CorrectionPolicy{
-			Kind: &workerproto.CorrectionPolicy_Unlimited{Unlimited: &emptypb.Empty{}},
+		return &protocol.CorrectionPolicy{
+			Kind: &protocol.CorrectionPolicy_Unlimited{Unlimited: &emptypb.Empty{}},
 		}
 	default:
 		if match := correctionLimit.FindStringSubmatch(value); match != nil {
 			if limit, err := strconv.ParseInt(match[1], 10, 64); err == nil {
-				return &workerproto.CorrectionPolicy{
-					Kind: &workerproto.CorrectionPolicy_Limited{Limited: limit},
+				return &protocol.CorrectionPolicy{
+					Kind: &protocol.CorrectionPolicy_Limited{Limited: limit},
 				}
 			}
 		}
-		return &workerproto.CorrectionPolicy{
-			Kind: &workerproto.CorrectionPolicy_Unknown{Unknown: &emptypb.Empty{}},
+		return &protocol.CorrectionPolicy{
+			Kind: &protocol.CorrectionPolicy_Unknown{Unknown: &emptypb.Empty{}},
 		}
 	}
 }

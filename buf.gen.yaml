@@ -2,7 +2,10 @@ version: v2
 plugins:
   - local: [go, tool, protoc-gen-go]
     out: .
-    opt: module=github.com/futsuuu/ku-potato
+    opt: &go_options
+      - module=github.com/futsuuu/ku-potato
+      - Mkupotato/browserworker/v1/browser_worker.proto=github.com/futsuuu/ku-potato/browser-worker/protocol
+      - Mkupotato/userbrowser/v1/user_browser.proto=github.com/futsuuu/ku-potato/user-browser/protocol
   - local: [go, tool, protoc-gen-go-grpc]
     out: .
-    opt: module=github.com/futsuuu/ku-potato
+    opt: *go_options

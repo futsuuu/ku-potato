@@ -4,7 +4,7 @@ import (
 	"context"
 	_ "embed"
 
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 )
 
 //go:embed questionnaire.js
@@ -27,8 +27,8 @@ type questionnairePage struct {
 func (b *Browser) readQuestionnaire(
 	ctx context.Context,
 	id string,
-	status workerproto.QuestionnaireStatus,
-) (*workerproto.Questionnaire, error) {
+	status protocol.QuestionnaireStatus,
+) (*protocol.Questionnaire, error) {
 	var page questionnairePage
 	if err := b.readMaterialPage(
 		ctx,
@@ -45,16 +45,16 @@ func (b *Browser) readQuestionnaire(
 
 func parseQuestionnaire(
 	page questionnairePage,
-	status workerproto.QuestionnaireStatus,
-) *workerproto.Questionnaire {
+	status protocol.QuestionnaireStatus,
+) *protocol.Questionnaire {
 	opensAt, closesAt := parseMaterialWindow(page.PublicationPeriod)
-	result := &workerproto.Questionnaire{
+	result := &protocol.Questionnaire{
 		Status:             status,
 		OpensAt:            opensAt,
 		ClosesAt:           closesAt,
 		ResultsAvailableAt: parseMaterialTimestamp(page.ResultsAvailableAt),
 		CorrectionPolicy:   parseCorrectionPolicy(page.CorrectionPolicy),
-		Questions:          make([]*workerproto.QuestionnaireQuestion, 0, len(page.Questions)),
+		Questions:          make([]*protocol.QuestionnaireQuestion, 0, len(page.Questions)),
 	}
 	switch page.Anonymity {
 	case "匿名":
@@ -63,16 +63,16 @@ func parseQuestionnaire(
 		result.Anonymous = new(false)
 	}
 	for _, question := range page.Questions {
-		kind := workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_UNKNOWN
+		kind := protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_UNKNOWN
 		switch question.Kind {
 		case "single-choice":
-			kind = workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE
+			kind = protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE
 		case "multiple-choice":
-			kind = workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_MULTIPLE_CHOICE
+			kind = protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_MULTIPLE_CHOICE
 		case "free-response":
-			kind = workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_FREE_RESPONSE
+			kind = protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_FREE_RESPONSE
 		}
-		result.Questions = append(result.Questions, &workerproto.QuestionnaireQuestion{
+		result.Questions = append(result.Questions, &protocol.QuestionnaireQuestion{
 			Prompt:      question.Prompt,
 			Description: question.Description,
 			Required:    question.Required,

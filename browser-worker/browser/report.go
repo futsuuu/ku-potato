@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strconv"
 
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -26,34 +26,34 @@ type reportPage struct {
 func (b *Browser) readReport(
 	ctx context.Context,
 	id string,
-	listing *workerproto.ReportMaterial,
-) (*workerproto.Report, error) {
+	listing *protocol.ReportMaterial,
+) (*protocol.Report, error) {
 	var page reportPage
 	if err := b.readMaterialPage(ctx, id, "report", "提出期間", reportJS, &page); err != nil {
 		return nil, err
 	}
 	report := parseReport(page, listing.GetStatus())
-	if listing.GetStatus() == workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED &&
-		report.GetStatus() == workerproto.ReportStatus_REPORT_STATUS_UNSUBMITTED {
-		listing.Status = workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED
+	if listing.GetStatus() == protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED &&
+		report.GetStatus() == protocol.ReportStatus_REPORT_STATUS_UNSUBMITTED {
+		listing.Status = protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED
 	}
 	return report, nil
 }
 
 func parseReport(
 	page reportPage,
-	listingStatus workerproto.ReportMaterialStatus,
-) *workerproto.Report {
+	listingStatus protocol.ReportMaterialStatus,
+) *protocol.Report {
 	label := page.Status
 	status := reportMaterialStatus(label)
 	switch {
 	case label == "未評価":
 		// The detail page uses 未評価 for a report listed as 提出済.
-		status = workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_SUBMITTED
-	case status == workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN:
+		status = protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_SUBMITTED
+	case status == protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN:
 		status = listingStatus
 	}
-	return &workerproto.Report{
+	return &protocol.Report{
 		PromptHtml:        page.PromptHTML,
 		Status:            reportDetailStatus(status),
 		SubmissionPeriod:  parseSubmissionPeriod(page.SubmissionPeriod),
@@ -64,23 +64,23 @@ func parseReport(
 	}
 }
 
-func parseSubmissionPeriod(value *string) *workerproto.SubmissionPeriod {
+func parseSubmissionPeriod(value *string) *protocol.SubmissionPeriod {
 	if value != nil {
 		if optional(*value) {
-			return &workerproto.SubmissionPeriod{
-				Kind: &workerproto.SubmissionPeriod_Unlisted{Unlisted: &emptypb.Empty{}},
+			return &protocol.SubmissionPeriod{
+				Kind: &protocol.SubmissionPeriod_Unlisted{Unlisted: &emptypb.Empty{}},
 			}
 		}
 		if start, end := parseMaterialWindow(*value); start != nil || end != nil {
-			return &workerproto.SubmissionPeriod{
-				Kind: &workerproto.SubmissionPeriod_At{
-					At: &workerproto.SubmissionWindow{StartsAt: start, DueAt: end},
+			return &protocol.SubmissionPeriod{
+				Kind: &protocol.SubmissionPeriod_At{
+					At: &protocol.SubmissionWindow{StartsAt: start, DueAt: end},
 				},
 			}
 		}
 	}
-	return &workerproto.SubmissionPeriod{
-		Kind: &workerproto.SubmissionPeriod_Unknown{Unknown: &emptypb.Empty{}},
+	return &protocol.SubmissionPeriod{
+		Kind: &protocol.SubmissionPeriod_Unknown{Unknown: &emptypb.Empty{}},
 	}
 }
 
@@ -97,20 +97,20 @@ func parseFileSizeLimit(value string) *int64 {
 	return new(size * multiplier)
 }
 
-func reportDetailStatus(status workerproto.ReportMaterialStatus) workerproto.ReportStatus {
+func reportDetailStatus(status protocol.ReportMaterialStatus) protocol.ReportStatus {
 	switch status {
-	case workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED:
-		return workerproto.ReportStatus_REPORT_STATUS_UNVIEWED
-	case workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED:
-		return workerproto.ReportStatus_REPORT_STATUS_UNSUBMITTED
-	case workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_SUBMITTED:
-		return workerproto.ReportStatus_REPORT_STATUS_SUBMITTED
-	case workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_RESUBMISSION_REQUIRED:
-		return workerproto.ReportStatus_REPORT_STATUS_RESUBMISSION_REQUIRED
-	case workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_EVALUATED:
-		return workerproto.ReportStatus_REPORT_STATUS_EVALUATED
-	case workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSPECIFIED,
-		workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN:
+	case protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED:
+		return protocol.ReportStatus_REPORT_STATUS_UNVIEWED
+	case protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED:
+		return protocol.ReportStatus_REPORT_STATUS_UNSUBMITTED
+	case protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_SUBMITTED:
+		return protocol.ReportStatus_REPORT_STATUS_SUBMITTED
+	case protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_RESUBMISSION_REQUIRED:
+		return protocol.ReportStatus_REPORT_STATUS_RESUBMISSION_REQUIRED
+	case protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_EVALUATED:
+		return protocol.ReportStatus_REPORT_STATUS_EVALUATED
+	case protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSPECIFIED,
+		protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN:
 	}
-	return workerproto.ReportStatus_REPORT_STATUS_UNKNOWN
+	return protocol.ReportStatus_REPORT_STATUS_UNKNOWN
 }

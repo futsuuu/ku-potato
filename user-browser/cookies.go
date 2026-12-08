@@ -3,12 +3,12 @@ package userbrowser
 import (
 	"github.com/chromedp/cdproto/network"
 	chromedp "github.com/futsuuu/ku-potato/user-browser/browser"
-	userproto "github.com/futsuuu/ku-potato/user-browser/protocol"
+	"github.com/futsuuu/ku-potato/user-browser/protocol"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func encodeCookie(cookie *network.CookieParam) (*userproto.Cookie, error) {
-	part := &userproto.Cookie{
+func encodeCookie(cookie *network.CookieParam) (*protocol.Cookie, error) {
+	part := &protocol.Cookie{
 		Name:       cookie.Name,
 		Value:      cookie.Value,
 		Domain:     cookie.Domain,
@@ -19,42 +19,42 @@ func encodeCookie(cookie *network.CookieParam) (*userproto.Cookie, error) {
 	}
 	switch cookie.SameSite {
 	case "":
-		part.SameSite = userproto.CookieSameSite_COOKIE_SAME_SITE_UNSPECIFIED
+		part.SameSite = protocol.CookieSameSite_COOKIE_SAME_SITE_UNSPECIFIED
 	case network.CookieSameSiteStrict:
-		part.SameSite = userproto.CookieSameSite_COOKIE_SAME_SITE_STRICT
+		part.SameSite = protocol.CookieSameSite_COOKIE_SAME_SITE_STRICT
 	case network.CookieSameSiteLax:
-		part.SameSite = userproto.CookieSameSite_COOKIE_SAME_SITE_LAX
+		part.SameSite = protocol.CookieSameSite_COOKIE_SAME_SITE_LAX
 	case network.CookieSameSiteNone:
-		part.SameSite = userproto.CookieSameSite_COOKIE_SAME_SITE_NONE
+		part.SameSite = protocol.CookieSameSite_COOKIE_SAME_SITE_NONE
 	default:
 		return nil, chromedp.Fail("source", "認証Cookieが不正です。")
 	}
 	switch cookie.Priority {
 	case "":
-		part.Priority = userproto.CookiePriority_COOKIE_PRIORITY_UNSPECIFIED
+		part.Priority = protocol.CookiePriority_COOKIE_PRIORITY_UNSPECIFIED
 	case network.CookiePriorityLow:
-		part.Priority = userproto.CookiePriority_COOKIE_PRIORITY_LOW
+		part.Priority = protocol.CookiePriority_COOKIE_PRIORITY_LOW
 	case network.CookiePriorityMedium:
-		part.Priority = userproto.CookiePriority_COOKIE_PRIORITY_MEDIUM
+		part.Priority = protocol.CookiePriority_COOKIE_PRIORITY_MEDIUM
 	case network.CookiePriorityHigh:
-		part.Priority = userproto.CookiePriority_COOKIE_PRIORITY_HIGH
+		part.Priority = protocol.CookiePriority_COOKIE_PRIORITY_HIGH
 	default:
 		return nil, chromedp.Fail("source", "認証Cookieが不正です。")
 	}
 	switch cookie.SourceScheme {
 	case "":
-		part.SourceScheme = userproto.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSPECIFIED
+		part.SourceScheme = protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSPECIFIED
 	case network.CookieSourceSchemeUnset:
-		part.SourceScheme = userproto.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSET
+		part.SourceScheme = protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSET
 	case network.CookieSourceSchemeNonSecure:
-		part.SourceScheme = userproto.CookieSourceScheme_COOKIE_SOURCE_SCHEME_NON_SECURE
+		part.SourceScheme = protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_NON_SECURE
 	case network.CookieSourceSchemeSecure:
-		part.SourceScheme = userproto.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE
+		part.SourceScheme = protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE
 	default:
 		return nil, chromedp.Fail("source", "認証Cookieが不正です。")
 	}
 	if cookie.PartitionKey != nil {
-		part.PartitionKey = &userproto.PartitionKey{
+		part.PartitionKey = &protocol.PartitionKey{
 			TopLevelSite:         cookie.PartitionKey.TopLevelSite,
 			HasCrossSiteAncestor: cookie.PartitionKey.HasCrossSiteAncestor,
 		}
@@ -65,8 +65,8 @@ func encodeCookie(cookie *network.CookieParam) (*userproto.Cookie, error) {
 	return part, nil
 }
 
-func encodeCookies(cookies []*network.CookieParam) ([]*userproto.Cookie, error) {
-	var result []*userproto.Cookie
+func encodeCookies(cookies []*network.CookieParam) ([]*protocol.Cookie, error) {
+	var result []*protocol.Cookie
 	for _, cookie := range cookies {
 		if cookie == nil {
 			continue

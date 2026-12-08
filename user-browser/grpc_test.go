@@ -12,7 +12,7 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
 	chromedp "github.com/futsuuu/ku-potato/user-browser/browser"
-	userproto "github.com/futsuuu/ku-potato/user-browser/protocol"
+	"github.com/futsuuu/ku-potato/user-browser/protocol"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -60,11 +60,11 @@ func (f *fakeAuth) Cookies(ctx context.Context) ([]*network.CookieParam, error) 
 	return f.SSOCookies(ctx)
 }
 
-func newTestClient(t *testing.T, kogakuinSSO, google *fakeAuth) userproto.UserBrowserServiceClient {
+func newTestClient(t *testing.T, kogakuinSSO, google *fakeAuth) protocol.UserBrowserServiceClient {
 	t.Helper()
 	listener := bufconn.Listen(1 << 20)
 	server := grpc.NewServer()
-	userproto.RegisterUserBrowserServiceServer(server, NewServer(kogakuinSSO, google))
+	protocol.RegisterUserBrowserServiceServer(server, NewServer(kogakuinSSO, google))
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 	conn, err := grpc.NewClient(
@@ -78,7 +78,7 @@ func newTestClient(t *testing.T, kogakuinSSO, google *fakeAuth) userproto.UserBr
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	return userproto.NewUserBrowserServiceClient(conn)
+	return protocol.NewUserBrowserServiceClient(conn)
 }
 
 func TestAuthenticationRPCs(t *testing.T) {
@@ -86,48 +86,48 @@ func TestAuthenticationRPCs(t *testing.T) {
 	client := newTestClient(t, kogakuinSSO, google)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	for _, provider := range []userproto.Provider{userproto.Provider_PROVIDER_KOGAKUIN_SSO, userproto.Provider_PROVIDER_GOOGLE} {
+	for _, provider := range []protocol.Provider{protocol.Provider_PROVIDER_KOGAKUIN_SSO, protocol.Provider_PROVIDER_GOOGLE} {
 		kogakuinSSO.interactive, google.interactive = false, false
 		if _, err := client.Login(
 			ctx,
-			&userproto.LoginRequest{Provider: provider, Interactive: true},
+			&protocol.LoginRequest{Provider: provider, Interactive: true},
 		); err != nil {
 			t.Fatal(err)
 		}
-		if kogakuinSSO.interactive != (provider == userproto.Provider_PROVIDER_KOGAKUIN_SSO) ||
-			google.interactive != (provider == userproto.Provider_PROVIDER_GOOGLE) {
+		if kogakuinSSO.interactive != (provider == protocol.Provider_PROVIDER_KOGAKUIN_SSO) ||
+			google.interactive != (provider == protocol.Provider_PROVIDER_GOOGLE) {
 			t.Fatal("login used the wrong authentication provider", provider)
 		}
-		result, err := client.Status(ctx, &userproto.StatusRequest{Provider: provider})
+		result, err := client.Status(ctx, &protocol.StatusRequest{Provider: provider})
 		if err != nil || !result.GetAuthenticated() {
 			t.Fatal(result, err)
 		}
 	}
-	for _, provider := range []userproto.Provider{userproto.Provider_PROVIDER_UNSPECIFIED, userproto.Provider(100)} {
-		_, err := client.Login(ctx, &userproto.LoginRequest{Provider: provider})
+	for _, provider := range []protocol.Provider{protocol.Provider_PROVIDER_UNSPECIFIED, protocol.Provider(100)} {
+		_, err := client.Login(ctx, &protocol.LoginRequest{Provider: provider})
 		if status.Code(err) != codes.InvalidArgument {
 			t.Fatal("unknown provider accepted", err)
 		}
 	}
 	if _, err := client.RegisterWebAuthn(
 		ctx,
-		&userproto.RegisterWebAuthnRequest{Interactive: true},
+		&protocol.RegisterWebAuthnRequest{Interactive: true},
 	); err != nil {
 		t.Fatal(err)
 	}
 	result, err := client.WebAuthnRegistrationStatus(
 		ctx,
-		&userproto.WebAuthnRegistrationStatusRequest{},
+		&protocol.WebAuthnRegistrationStatusRequest{},
 	)
 	if err != nil || !result.GetRegistered() {
 		t.Fatal(result, err)
 	}
-	if _, err := client.DeleteWebAuthn(ctx, &userproto.DeleteWebAuthnRequest{}); err != nil {
+	if _, err := client.DeleteWebAuthn(ctx, &protocol.DeleteWebAuthnRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	result, err = client.WebAuthnRegistrationStatus(
 		ctx,
-		&userproto.WebAuthnRegistrationStatusRequest{},
+		&protocol.WebAuthnRegistrationStatusRequest{},
 	)
 	if err != nil || result.GetRegistered() {
 		t.Fatal(result, err)
@@ -164,24 +164,24 @@ func TestCookieRPCsPreserveAttributesAndRenewal(t *testing.T) {
 	client := newTestClient(t, kogakuinSSO, google)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	result, err := client.SSOCookies(ctx, &userproto.SSOCookiesRequest{})
+	result, err := client.SSOCookies(ctx, &protocol.SSOCookiesRequest{})
 	if err != nil || kogakuinSSO.renewed || len(result.GetCookies()) != 1 {
 		t.Fatal(result, err)
 	}
 	got := result.GetCookies()[0]
-	want := &userproto.Cookie{
+	want := &protocol.Cookie{
 		Name:         "sso",
 		Value:        "secret",
 		Domain:       ".example.org",
 		Path:         "/sso",
 		Secure:       true,
 		HttpOnly:     true,
-		SameSite:     userproto.CookieSameSite_COOKIE_SAME_SITE_NONE,
+		SameSite:     protocol.CookieSameSite_COOKIE_SAME_SITE_NONE,
 		Expires:      timestamppb.New(expires.Time()),
-		Priority:     userproto.CookiePriority_COOKIE_PRIORITY_HIGH,
-		SourceScheme: userproto.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
+		Priority:     protocol.CookiePriority_COOKIE_PRIORITY_HIGH,
+		SourceScheme: protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
 		SourcePort:   443,
-		PartitionKey: &userproto.PartitionKey{
+		PartitionKey: &protocol.PartitionKey{
 			TopLevelSite:         "https://example.org",
 			HasCrossSiteAncestor: true,
 		},
@@ -191,12 +191,12 @@ func TestCookieRPCsPreserveAttributesAndRenewal(t *testing.T) {
 	}
 	if _, err := client.SSOCookies(
 		ctx,
-		&userproto.SSOCookiesRequest{Renew: true},
+		&protocol.SSOCookiesRequest{Renew: true},
 	); err != nil ||
 		!kogakuinSSO.renewed {
 		t.Fatal(err)
 	}
-	googleResult, err := client.GoogleCookies(ctx, &userproto.GoogleCookiesRequest{})
+	googleResult, err := client.GoogleCookies(ctx, &protocol.GoogleCookiesRequest{})
 	if err != nil || len(googleResult.GetCookies()) != 1 ||
 		!proto.Equal(googleResult.GetCookies()[0], want) {
 		t.Fatal(googleResult, err)
@@ -217,13 +217,13 @@ func TestCancellationAndTimeoutSurviveAuthenticationRPCs(t *testing.T) {
 			client := newTestClient(t, auth, auth)
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			for _, provider := range []userproto.Provider{
-				userproto.Provider_PROVIDER_KOGAKUIN_SSO,
-				userproto.Provider_PROVIDER_GOOGLE,
+			for _, provider := range []protocol.Provider{
+				protocol.Provider_PROVIDER_KOGAKUIN_SSO,
+				protocol.Provider_PROVIDER_GOOGLE,
 			} {
 				_, err := client.Login(
 					ctx,
-					&userproto.LoginRequest{Provider: provider, Interactive: true},
+					&protocol.LoginRequest{Provider: provider, Interactive: true},
 				)
 				if status.Code(err) != test.code || strings.Contains(err.Error(), "private") {
 					t.Fatal("login lost its context status or exposed diagnostics", err)
@@ -231,7 +231,7 @@ func TestCancellationAndTimeoutSurviveAuthenticationRPCs(t *testing.T) {
 			}
 			_, err := client.RegisterWebAuthn(
 				ctx,
-				&userproto.RegisterWebAuthnRequest{Interactive: true},
+				&protocol.RegisterWebAuthnRequest{Interactive: true},
 			)
 			if status.Code(err) != test.code || strings.Contains(err.Error(), "private") {
 				t.Fatal("registration lost its context status or exposed diagnostics", err)
@@ -250,8 +250,8 @@ func TestFailuresAreStructuredAndPrivateDiagnosticsAreRedacted(t *testing.T) {
 		if len(details) != 1 {
 			t.Fatal(details)
 		}
-		failure, ok := details[0].(*userproto.Failure)
-		if !ok || failure.GetReason() == userproto.FailureReason_FAILURE_REASON_UNSPECIFIED ||
+		failure, ok := details[0].(*protocol.Failure)
+		if !ok || failure.GetReason() == protocol.FailureReason_FAILURE_REASON_UNSPECIFIED ||
 			failure.GetMessage() != "public message" {
 			t.Fatal(details)
 		}
@@ -272,7 +272,7 @@ func TestFailuresAreStructuredAndPrivateDiagnosticsAreRedacted(t *testing.T) {
 		&fakeAuth{err: chromedp.Fail("conflict", "already registered")},
 		&fakeAuth{},
 	)
-	_, err := client.RegisterWebAuthn(context.Background(), &userproto.RegisterWebAuthnRequest{})
+	_, err := client.RegisterWebAuthn(context.Background(), &protocol.RegisterWebAuthnRequest{})
 	if status.Code(err) != codes.FailedPrecondition || len(status.Convert(err).Details()) != 1 {
 		t.Fatal(err)
 	}

@@ -2,9 +2,9 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: kupotato/browserworker/v1/worker.proto
+// source: kupotato/browserworker/v1/browser_worker.proto
 
-package workerproto
+package protocol
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -59,11 +59,11 @@ func (x CookieSameSite) String() string {
 }
 
 func (CookieSameSite) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[0].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[0].Descriptor()
 }
 
 func (CookieSameSite) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[0]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[0]
 }
 
 func (x CookieSameSite) Number() protoreflect.EnumNumber {
@@ -72,7 +72,7 @@ func (x CookieSameSite) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CookieSameSite.Descriptor instead.
 func (CookieSameSite) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{0}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{0}
 }
 
 type CookiePriority int32
@@ -111,11 +111,11 @@ func (x CookiePriority) String() string {
 }
 
 func (CookiePriority) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[1].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[1].Descriptor()
 }
 
 func (CookiePriority) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[1]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[1]
 }
 
 func (x CookiePriority) Number() protoreflect.EnumNumber {
@@ -124,7 +124,7 @@ func (x CookiePriority) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CookiePriority.Descriptor instead.
 func (CookiePriority) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{1}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{1}
 }
 
 type CookieSourceScheme int32
@@ -163,11 +163,11 @@ func (x CookieSourceScheme) String() string {
 }
 
 func (CookieSourceScheme) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[2].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[2].Descriptor()
 }
 
 func (CookieSourceScheme) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[2]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[2]
 }
 
 func (x CookieSourceScheme) Number() protoreflect.EnumNumber {
@@ -176,7 +176,7 @@ func (x CookieSourceScheme) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CookieSourceScheme.Descriptor instead.
 func (CookieSourceScheme) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{2}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{2}
 }
 
 type FailureReason int32
@@ -233,11 +233,11 @@ func (x FailureReason) String() string {
 }
 
 func (FailureReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[3].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[3].Descriptor()
 }
 
 func (FailureReason) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[3]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[3]
 }
 
 func (x FailureReason) Number() protoreflect.EnumNumber {
@@ -246,7 +246,7 @@ func (x FailureReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FailureReason.Descriptor instead.
 func (FailureReason) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{3}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{3}
 }
 
 type DocumentStatus int32
@@ -288,11 +288,11 @@ func (x DocumentStatus) String() string {
 }
 
 func (DocumentStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[4].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[4].Descriptor()
 }
 
 func (DocumentStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[4]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[4]
 }
 
 func (x DocumentStatus) Number() protoreflect.EnumNumber {
@@ -301,7 +301,7 @@ func (x DocumentStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DocumentStatus.Descriptor instead.
 func (DocumentStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{4}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{4}
 }
 
 type ReportMaterialStatus int32
@@ -349,11 +349,11 @@ func (x ReportMaterialStatus) String() string {
 }
 
 func (ReportMaterialStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[5].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[5].Descriptor()
 }
 
 func (ReportMaterialStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[5]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[5]
 }
 
 func (x ReportMaterialStatus) Number() protoreflect.EnumNumber {
@@ -362,7 +362,7 @@ func (x ReportMaterialStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReportMaterialStatus.Descriptor instead.
 func (ReportMaterialStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{5}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{5}
 }
 
 type TestStatus int32
@@ -404,11 +404,11 @@ func (x TestStatus) String() string {
 }
 
 func (TestStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[6].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[6].Descriptor()
 }
 
 func (TestStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[6]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[6]
 }
 
 func (x TestStatus) Number() protoreflect.EnumNumber {
@@ -417,7 +417,7 @@ func (x TestStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TestStatus.Descriptor instead.
 func (TestStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{6}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{6}
 }
 
 type QuestionnaireStatus int32
@@ -456,11 +456,11 @@ func (x QuestionnaireStatus) String() string {
 }
 
 func (QuestionnaireStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[7].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[7].Descriptor()
 }
 
 func (QuestionnaireStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[7]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[7]
 }
 
 func (x QuestionnaireStatus) Number() protoreflect.EnumNumber {
@@ -469,7 +469,7 @@ func (x QuestionnaireStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QuestionnaireStatus.Descriptor instead.
 func (QuestionnaireStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{7}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{7}
 }
 
 type ELearningStatus int32
@@ -511,11 +511,11 @@ func (x ELearningStatus) String() string {
 }
 
 func (ELearningStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[8].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[8].Descriptor()
 }
 
 func (ELearningStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[8]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[8]
 }
 
 func (x ELearningStatus) Number() protoreflect.EnumNumber {
@@ -524,7 +524,7 @@ func (x ELearningStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ELearningStatus.Descriptor instead.
 func (ELearningStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{8}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{8}
 }
 
 type BoardStatus int32
@@ -563,11 +563,11 @@ func (x BoardStatus) String() string {
 }
 
 func (BoardStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[9].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[9].Descriptor()
 }
 
 func (BoardStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[9]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[9]
 }
 
 func (x BoardStatus) Number() protoreflect.EnumNumber {
@@ -576,7 +576,7 @@ func (x BoardStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BoardStatus.Descriptor instead.
 func (BoardStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{9}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{9}
 }
 
 type FeedbackStatus int32
@@ -615,11 +615,11 @@ func (x FeedbackStatus) String() string {
 }
 
 func (FeedbackStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[10].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[10].Descriptor()
 }
 
 func (FeedbackStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[10]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[10]
 }
 
 func (x FeedbackStatus) Number() protoreflect.EnumNumber {
@@ -628,7 +628,7 @@ func (x FeedbackStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeedbackStatus.Descriptor instead.
 func (FeedbackStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{10}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{10}
 }
 
 type LinkAvailability int32
@@ -664,11 +664,11 @@ func (x LinkAvailability) String() string {
 }
 
 func (LinkAvailability) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[11].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[11].Descriptor()
 }
 
 func (LinkAvailability) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[11]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[11]
 }
 
 func (x LinkAvailability) Number() protoreflect.EnumNumber {
@@ -677,7 +677,7 @@ func (x LinkAvailability) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LinkAvailability.Descriptor instead.
 func (LinkAvailability) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{11}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{11}
 }
 
 type ResourceStatus int32
@@ -716,11 +716,11 @@ func (x ResourceStatus) String() string {
 }
 
 func (ResourceStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[12].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[12].Descriptor()
 }
 
 func (ResourceStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[12]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[12]
 }
 
 func (x ResourceStatus) Number() protoreflect.EnumNumber {
@@ -729,7 +729,7 @@ func (x ResourceStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ResourceStatus.Descriptor instead.
 func (ResourceStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{12}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{12}
 }
 
 type ReportStatus int32
@@ -777,11 +777,11 @@ func (x ReportStatus) String() string {
 }
 
 func (ReportStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[13].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[13].Descriptor()
 }
 
 func (ReportStatus) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[13]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[13]
 }
 
 func (x ReportStatus) Number() protoreflect.EnumNumber {
@@ -790,7 +790,7 @@ func (x ReportStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReportStatus.Descriptor instead.
 func (ReportStatus) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{13}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{13}
 }
 
 type QuestionnaireQuestionKind int32
@@ -832,11 +832,11 @@ func (x QuestionnaireQuestionKind) String() string {
 }
 
 func (QuestionnaireQuestionKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_browserworker_v1_worker_proto_enumTypes[14].Descriptor()
+	return file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[14].Descriptor()
 }
 
 func (QuestionnaireQuestionKind) Type() protoreflect.EnumType {
-	return &file_kupotato_browserworker_v1_worker_proto_enumTypes[14]
+	return &file_kupotato_browserworker_v1_browser_worker_proto_enumTypes[14]
 }
 
 func (x QuestionnaireQuestionKind) Number() protoreflect.EnumNumber {
@@ -845,7 +845,7 @@ func (x QuestionnaireQuestionKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QuestionnaireQuestionKind.Descriptor instead.
 func (QuestionnaireQuestionKind) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{14}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{14}
 }
 
 type CoursesRequest struct {
@@ -856,7 +856,7 @@ type CoursesRequest struct {
 
 func (x *CoursesRequest) Reset() {
 	*x = CoursesRequest{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[0]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -868,7 +868,7 @@ func (x *CoursesRequest) String() string {
 func (*CoursesRequest) ProtoMessage() {}
 
 func (x *CoursesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[0]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -881,7 +881,7 @@ func (x *CoursesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoursesRequest.ProtoReflect.Descriptor instead.
 func (*CoursesRequest) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{0}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{0}
 }
 
 type MaterialsResponse struct {
@@ -893,7 +893,7 @@ type MaterialsResponse struct {
 
 func (x *MaterialsResponse) Reset() {
 	*x = MaterialsResponse{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[1]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -905,7 +905,7 @@ func (x *MaterialsResponse) String() string {
 func (*MaterialsResponse) ProtoMessage() {}
 
 func (x *MaterialsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[1]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -918,7 +918,7 @@ func (x *MaterialsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaterialsResponse.ProtoReflect.Descriptor instead.
 func (*MaterialsResponse) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{1}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *MaterialsResponse) GetSnapshot() *Snapshot {
@@ -937,7 +937,7 @@ type MaterialContentsResponse struct {
 
 func (x *MaterialContentsResponse) Reset() {
 	*x = MaterialContentsResponse{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[2]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +949,7 @@ func (x *MaterialContentsResponse) String() string {
 func (*MaterialContentsResponse) ProtoMessage() {}
 
 func (x *MaterialContentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[2]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +962,7 @@ func (x *MaterialContentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaterialContentsResponse.ProtoReflect.Descriptor instead.
 func (*MaterialContentsResponse) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{2}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *MaterialContentsResponse) GetSnapshot() *Snapshot {
@@ -980,7 +980,7 @@ type SetSSOCookiesResponse struct {
 
 func (x *SetSSOCookiesResponse) Reset() {
 	*x = SetSSOCookiesResponse{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[3]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -992,7 +992,7 @@ func (x *SetSSOCookiesResponse) String() string {
 func (*SetSSOCookiesResponse) ProtoMessage() {}
 
 func (x *SetSSOCookiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[3]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1005,7 +1005,7 @@ func (x *SetSSOCookiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSSOCookiesResponse.ProtoReflect.Descriptor instead.
 func (*SetSSOCookiesResponse) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{3}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{3}
 }
 
 type CourseId struct {
@@ -1017,7 +1017,7 @@ type CourseId struct {
 
 func (x *CourseId) Reset() {
 	*x = CourseId{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[4]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1029,7 @@ func (x *CourseId) String() string {
 func (*CourseId) ProtoMessage() {}
 
 func (x *CourseId) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[4]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1042,7 @@ func (x *CourseId) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseId.ProtoReflect.Descriptor instead.
 func (*CourseId) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{4}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CourseId) GetValue() string {
@@ -1061,7 +1061,7 @@ type MaterialId struct {
 
 func (x *MaterialId) Reset() {
 	*x = MaterialId{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[5]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1073,7 +1073,7 @@ func (x *MaterialId) String() string {
 func (*MaterialId) ProtoMessage() {}
 
 func (x *MaterialId) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[5]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1086,7 +1086,7 @@ func (x *MaterialId) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaterialId.ProtoReflect.Descriptor instead.
 func (*MaterialId) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{5}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *MaterialId) GetValue() string {
@@ -1105,7 +1105,7 @@ type ResourceId struct {
 
 func (x *ResourceId) Reset() {
 	*x = ResourceId{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[6]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1117,7 +1117,7 @@ func (x *ResourceId) String() string {
 func (*ResourceId) ProtoMessage() {}
 
 func (x *ResourceId) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[6]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1130,7 +1130,7 @@ func (x *ResourceId) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceId.ProtoReflect.Descriptor instead.
 func (*ResourceId) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{6}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ResourceId) GetValue() string {
@@ -1149,7 +1149,7 @@ type MaterialsRequest struct {
 
 func (x *MaterialsRequest) Reset() {
 	*x = MaterialsRequest{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[7]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1161,7 +1161,7 @@ func (x *MaterialsRequest) String() string {
 func (*MaterialsRequest) ProtoMessage() {}
 
 func (x *MaterialsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[7]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,7 +1174,7 @@ func (x *MaterialsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaterialsRequest.ProtoReflect.Descriptor instead.
 func (*MaterialsRequest) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{7}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MaterialsRequest) GetCourseId() *CourseId {
@@ -1194,7 +1194,7 @@ type MaterialContentsRequest struct {
 
 func (x *MaterialContentsRequest) Reset() {
 	*x = MaterialContentsRequest{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[8]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1206,7 @@ func (x *MaterialContentsRequest) String() string {
 func (*MaterialContentsRequest) ProtoMessage() {}
 
 func (x *MaterialContentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[8]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1219,7 @@ func (x *MaterialContentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaterialContentsRequest.ProtoReflect.Descriptor instead.
 func (*MaterialContentsRequest) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{8}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MaterialContentsRequest) GetMaterialId() *MaterialId {
@@ -1247,7 +1247,7 @@ type DownloadRequest struct {
 
 func (x *DownloadRequest) Reset() {
 	*x = DownloadRequest{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[9]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1259,7 +1259,7 @@ func (x *DownloadRequest) String() string {
 func (*DownloadRequest) ProtoMessage() {}
 
 func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[9]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1272,7 +1272,7 @@ func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadRequest.ProtoReflect.Descriptor instead.
 func (*DownloadRequest) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{9}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DownloadRequest) GetMaterialId() *MaterialId {
@@ -1306,7 +1306,7 @@ type PartitionKey struct {
 
 func (x *PartitionKey) Reset() {
 	*x = PartitionKey{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[10]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1318,7 @@ func (x *PartitionKey) String() string {
 func (*PartitionKey) ProtoMessage() {}
 
 func (x *PartitionKey) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[10]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1331,7 @@ func (x *PartitionKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PartitionKey.ProtoReflect.Descriptor instead.
 func (*PartitionKey) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{10}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PartitionKey) GetTopLevelSite() string {
@@ -1368,7 +1368,7 @@ type Cookie struct {
 
 func (x *Cookie) Reset() {
 	*x = Cookie{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[11]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1380,7 +1380,7 @@ func (x *Cookie) String() string {
 func (*Cookie) ProtoMessage() {}
 
 func (x *Cookie) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[11]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1393,7 +1393,7 @@ func (x *Cookie) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cookie.ProtoReflect.Descriptor instead.
 func (*Cookie) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{11}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Cookie) GetName() string {
@@ -1489,7 +1489,7 @@ type SetSSOCookiesRequest struct {
 
 func (x *SetSSOCookiesRequest) Reset() {
 	*x = SetSSOCookiesRequest{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[12]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1501,7 @@ func (x *SetSSOCookiesRequest) String() string {
 func (*SetSSOCookiesRequest) ProtoMessage() {}
 
 func (x *SetSSOCookiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[12]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1514,7 @@ func (x *SetSSOCookiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSSOCookiesRequest.ProtoReflect.Descriptor instead.
 func (*SetSSOCookiesRequest) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{12}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetSSOCookiesRequest) GetCookies() []*Cookie {
@@ -1540,7 +1540,7 @@ type Failure struct {
 
 func (x *Failure) Reset() {
 	*x = Failure{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[13]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1552,7 +1552,7 @@ func (x *Failure) String() string {
 func (*Failure) ProtoMessage() {}
 
 func (x *Failure) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[13]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1565,7 +1565,7 @@ func (x *Failure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Failure.ProtoReflect.Descriptor instead.
 func (*Failure) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{13}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Failure) GetReason() FailureReason {
@@ -1648,7 +1648,7 @@ type Schedule struct {
 
 func (x *Schedule) Reset() {
 	*x = Schedule{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[14]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1660,7 +1660,7 @@ func (x *Schedule) String() string {
 func (*Schedule) ProtoMessage() {}
 
 func (x *Schedule) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[14]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1673,7 +1673,7 @@ func (x *Schedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Schedule.ProtoReflect.Descriptor instead.
 func (*Schedule) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{14}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Schedule) GetWeekday() int32 {
@@ -1710,7 +1710,7 @@ type Course struct {
 
 func (x *Course) Reset() {
 	*x = Course{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[15]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1722,7 +1722,7 @@ func (x *Course) String() string {
 func (*Course) ProtoMessage() {}
 
 func (x *Course) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[15]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1735,7 +1735,7 @@ func (x *Course) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Course.ProtoReflect.Descriptor instead.
 func (*Course) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{15}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Course) GetName() string {
@@ -1852,7 +1852,7 @@ type CoursesResponse struct {
 
 func (x *CoursesResponse) Reset() {
 	*x = CoursesResponse{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[16]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1864,7 +1864,7 @@ func (x *CoursesResponse) String() string {
 func (*CoursesResponse) ProtoMessage() {}
 
 func (x *CoursesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[16]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1877,7 +1877,7 @@ func (x *CoursesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoursesResponse.ProtoReflect.Descriptor instead.
 func (*CoursesResponse) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{16}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CoursesResponse) GetAcademicYear() int32 {
@@ -1904,7 +1904,7 @@ type DocumentMaterial struct {
 
 func (x *DocumentMaterial) Reset() {
 	*x = DocumentMaterial{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[17]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +1916,7 @@ func (x *DocumentMaterial) String() string {
 func (*DocumentMaterial) ProtoMessage() {}
 
 func (x *DocumentMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[17]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +1929,7 @@ func (x *DocumentMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentMaterial.ProtoReflect.Descriptor instead.
 func (*DocumentMaterial) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{17}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DocumentMaterial) GetStatus() DocumentStatus {
@@ -1955,7 +1955,7 @@ type ReportMaterial struct {
 
 func (x *ReportMaterial) Reset() {
 	*x = ReportMaterial{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[18]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1967,7 +1967,7 @@ func (x *ReportMaterial) String() string {
 func (*ReportMaterial) ProtoMessage() {}
 
 func (x *ReportMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[18]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1980,7 +1980,7 @@ func (x *ReportMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportMaterial.ProtoReflect.Descriptor instead.
 func (*ReportMaterial) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{18}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReportMaterial) GetStatus() ReportMaterialStatus {
@@ -1999,7 +1999,7 @@ type TestMaterial struct {
 
 func (x *TestMaterial) Reset() {
 	*x = TestMaterial{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[19]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2011,7 +2011,7 @@ func (x *TestMaterial) String() string {
 func (*TestMaterial) ProtoMessage() {}
 
 func (x *TestMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[19]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2024,7 +2024,7 @@ func (x *TestMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestMaterial.ProtoReflect.Descriptor instead.
 func (*TestMaterial) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{19}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TestMaterial) GetStatus() TestStatus {
@@ -2043,7 +2043,7 @@ type QuestionnaireMaterial struct {
 
 func (x *QuestionnaireMaterial) Reset() {
 	*x = QuestionnaireMaterial{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[20]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2055,7 +2055,7 @@ func (x *QuestionnaireMaterial) String() string {
 func (*QuestionnaireMaterial) ProtoMessage() {}
 
 func (x *QuestionnaireMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[20]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2068,7 +2068,7 @@ func (x *QuestionnaireMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionnaireMaterial.ProtoReflect.Descriptor instead.
 func (*QuestionnaireMaterial) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{20}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *QuestionnaireMaterial) GetStatus() QuestionnaireStatus {
@@ -2087,7 +2087,7 @@ type ELearningMaterial struct {
 
 func (x *ELearningMaterial) Reset() {
 	*x = ELearningMaterial{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[21]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +2099,7 @@ func (x *ELearningMaterial) String() string {
 func (*ELearningMaterial) ProtoMessage() {}
 
 func (x *ELearningMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[21]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +2112,7 @@ func (x *ELearningMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ELearningMaterial.ProtoReflect.Descriptor instead.
 func (*ELearningMaterial) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{21}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ELearningMaterial) GetStatus() ELearningStatus {
@@ -2131,7 +2131,7 @@ type BoardMaterial struct {
 
 func (x *BoardMaterial) Reset() {
 	*x = BoardMaterial{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[22]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2143,7 +2143,7 @@ func (x *BoardMaterial) String() string {
 func (*BoardMaterial) ProtoMessage() {}
 
 func (x *BoardMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[22]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2156,7 +2156,7 @@ func (x *BoardMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BoardMaterial.ProtoReflect.Descriptor instead.
 func (*BoardMaterial) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{22}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BoardMaterial) GetStatus() BoardStatus {
@@ -2175,7 +2175,7 @@ type FeedbackMaterial struct {
 
 func (x *FeedbackMaterial) Reset() {
 	*x = FeedbackMaterial{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[23]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2187,7 +2187,7 @@ func (x *FeedbackMaterial) String() string {
 func (*FeedbackMaterial) ProtoMessage() {}
 
 func (x *FeedbackMaterial) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[23]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2200,7 +2200,7 @@ func (x *FeedbackMaterial) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeedbackMaterial.ProtoReflect.Descriptor instead.
 func (*FeedbackMaterial) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{23}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *FeedbackMaterial) GetStatus() FeedbackStatus {
@@ -2225,7 +2225,7 @@ type PublicationDeadline struct {
 
 func (x *PublicationDeadline) Reset() {
 	*x = PublicationDeadline{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[24]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2237,7 @@ func (x *PublicationDeadline) String() string {
 func (*PublicationDeadline) ProtoMessage() {}
 
 func (x *PublicationDeadline) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[24]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2250,7 @@ func (x *PublicationDeadline) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicationDeadline.ProtoReflect.Descriptor instead.
 func (*PublicationDeadline) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{24}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PublicationDeadline) GetValue() isPublicationDeadline_Value {
@@ -2347,7 +2347,7 @@ type Material struct {
 
 func (x *Material) Reset() {
 	*x = Material{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[25]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2359,7 +2359,7 @@ func (x *Material) String() string {
 func (*Material) ProtoMessage() {}
 
 func (x *Material) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[25]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2372,7 +2372,7 @@ func (x *Material) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Material.ProtoReflect.Descriptor instead.
 func (*Material) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{25}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Material) GetId() *MaterialId {
@@ -2545,7 +2545,7 @@ type CalendarDate struct {
 
 func (x *CalendarDate) Reset() {
 	*x = CalendarDate{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[26]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2557,7 +2557,7 @@ func (x *CalendarDate) String() string {
 func (*CalendarDate) ProtoMessage() {}
 
 func (x *CalendarDate) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[26]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +2570,7 @@ func (x *CalendarDate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarDate.ProtoReflect.Descriptor instead.
 func (*CalendarDate) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{26}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CalendarDate) GetYear() int32 {
@@ -2606,7 +2606,7 @@ type Folder struct {
 
 func (x *Folder) Reset() {
 	*x = Folder{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[27]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2618,7 +2618,7 @@ func (x *Folder) String() string {
 func (*Folder) ProtoMessage() {}
 
 func (x *Folder) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[27]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2631,7 +2631,7 @@ func (x *Folder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Folder.ProtoReflect.Descriptor instead.
 func (*Folder) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{27}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Folder) GetName() string {
@@ -2672,7 +2672,7 @@ type CourseMaterials struct {
 
 func (x *CourseMaterials) Reset() {
 	*x = CourseMaterials{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[28]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2684,7 +2684,7 @@ func (x *CourseMaterials) String() string {
 func (*CourseMaterials) ProtoMessage() {}
 
 func (x *CourseMaterials) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[28]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2697,7 +2697,7 @@ func (x *CourseMaterials) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseMaterials.ProtoReflect.Descriptor instead.
 func (*CourseMaterials) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{28}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CourseMaterials) GetCourseId() *CourseId {
@@ -2723,7 +2723,7 @@ type ResourceFile struct {
 
 func (x *ResourceFile) Reset() {
 	*x = ResourceFile{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[29]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2735,7 +2735,7 @@ func (x *ResourceFile) String() string {
 func (*ResourceFile) ProtoMessage() {}
 
 func (x *ResourceFile) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[29]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2748,7 +2748,7 @@ func (x *ResourceFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceFile.ProtoReflect.Descriptor instead.
 func (*ResourceFile) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{29}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ResourceFile) GetUrl() string {
@@ -2767,7 +2767,7 @@ type ResourceUnknown struct {
 
 func (x *ResourceUnknown) Reset() {
 	*x = ResourceUnknown{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[30]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2779,7 +2779,7 @@ func (x *ResourceUnknown) String() string {
 func (*ResourceUnknown) ProtoMessage() {}
 
 func (x *ResourceUnknown) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[30]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2792,7 +2792,7 @@ func (x *ResourceUnknown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceUnknown.ProtoReflect.Descriptor instead.
 func (*ResourceUnknown) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{30}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ResourceUnknown) GetUrl() string {
@@ -2822,7 +2822,7 @@ type Resource struct {
 
 func (x *Resource) Reset() {
 	*x = Resource{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[31]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2834,7 +2834,7 @@ func (x *Resource) String() string {
 func (*Resource) ProtoMessage() {}
 
 func (x *Resource) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[31]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2847,7 +2847,7 @@ func (x *Resource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Resource.ProtoReflect.Descriptor instead.
 func (*Resource) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{31}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *Resource) GetId() *ResourceId {
@@ -2957,7 +2957,7 @@ type ResourceList struct {
 
 func (x *ResourceList) Reset() {
 	*x = ResourceList{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[32]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2969,7 +2969,7 @@ func (x *ResourceList) String() string {
 func (*ResourceList) ProtoMessage() {}
 
 func (x *ResourceList) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[32]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2982,7 +2982,7 @@ func (x *ResourceList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceList.ProtoReflect.Descriptor instead.
 func (*ResourceList) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{32}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ResourceList) GetResources() []*Resource {
@@ -3002,7 +3002,7 @@ type SubmissionWindow struct {
 
 func (x *SubmissionWindow) Reset() {
 	*x = SubmissionWindow{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[33]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3014,7 +3014,7 @@ func (x *SubmissionWindow) String() string {
 func (*SubmissionWindow) ProtoMessage() {}
 
 func (x *SubmissionWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[33]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3027,7 +3027,7 @@ func (x *SubmissionWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmissionWindow.ProtoReflect.Descriptor instead.
 func (*SubmissionWindow) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{33}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SubmissionWindow) GetStartsAt() *timestamppb.Timestamp {
@@ -3058,7 +3058,7 @@ type SubmissionPeriod struct {
 
 func (x *SubmissionPeriod) Reset() {
 	*x = SubmissionPeriod{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[34]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3070,7 +3070,7 @@ func (x *SubmissionPeriod) String() string {
 func (*SubmissionPeriod) ProtoMessage() {}
 
 func (x *SubmissionPeriod) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[34]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3083,7 +3083,7 @@ func (x *SubmissionPeriod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmissionPeriod.ProtoReflect.Descriptor instead.
 func (*SubmissionPeriod) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{34}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SubmissionPeriod) GetKind() isSubmissionPeriod_Kind {
@@ -3157,7 +3157,7 @@ type CorrectionPolicy struct {
 
 func (x *CorrectionPolicy) Reset() {
 	*x = CorrectionPolicy{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[35]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3169,7 +3169,7 @@ func (x *CorrectionPolicy) String() string {
 func (*CorrectionPolicy) ProtoMessage() {}
 
 func (x *CorrectionPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[35]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3182,7 +3182,7 @@ func (x *CorrectionPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CorrectionPolicy.ProtoReflect.Descriptor instead.
 func (*CorrectionPolicy) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{35}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CorrectionPolicy) GetKind() isCorrectionPolicy_Kind {
@@ -3271,7 +3271,7 @@ type Report struct {
 
 func (x *Report) Reset() {
 	*x = Report{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[36]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3283,7 +3283,7 @@ func (x *Report) String() string {
 func (*Report) ProtoMessage() {}
 
 func (x *Report) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[36]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3296,7 +3296,7 @@ func (x *Report) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Report.ProtoReflect.Descriptor instead.
 func (*Report) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{36}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Report) GetPromptHtml() string {
@@ -3368,7 +3368,7 @@ type TestOverview struct {
 
 func (x *TestOverview) Reset() {
 	*x = TestOverview{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[37]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3380,7 +3380,7 @@ func (x *TestOverview) String() string {
 func (*TestOverview) ProtoMessage() {}
 
 func (x *TestOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[37]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3393,7 +3393,7 @@ func (x *TestOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestOverview.ProtoReflect.Descriptor instead.
 func (*TestOverview) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{37}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *TestOverview) GetStatus() TestStatus {
@@ -3486,7 +3486,7 @@ type QuestionnaireQuestion struct {
 
 func (x *QuestionnaireQuestion) Reset() {
 	*x = QuestionnaireQuestion{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[38]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3498,7 +3498,7 @@ func (x *QuestionnaireQuestion) String() string {
 func (*QuestionnaireQuestion) ProtoMessage() {}
 
 func (x *QuestionnaireQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[38]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3511,7 +3511,7 @@ func (x *QuestionnaireQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionnaireQuestion.ProtoReflect.Descriptor instead.
 func (*QuestionnaireQuestion) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{38}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *QuestionnaireQuestion) GetPrompt() string {
@@ -3565,7 +3565,7 @@ type Questionnaire struct {
 
 func (x *Questionnaire) Reset() {
 	*x = Questionnaire{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[39]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3577,7 +3577,7 @@ func (x *Questionnaire) String() string {
 func (*Questionnaire) ProtoMessage() {}
 
 func (x *Questionnaire) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[39]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3590,7 +3590,7 @@ func (x *Questionnaire) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Questionnaire.ProtoReflect.Descriptor instead.
 func (*Questionnaire) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{39}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *Questionnaire) GetStatus() QuestionnaireStatus {
@@ -3661,7 +3661,7 @@ type Snapshot struct {
 
 func (x *Snapshot) Reset() {
 	*x = Snapshot{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[40]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3673,7 +3673,7 @@ func (x *Snapshot) String() string {
 func (*Snapshot) ProtoMessage() {}
 
 func (x *Snapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[40]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3686,7 +3686,7 @@ func (x *Snapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Snapshot.ProtoReflect.Descriptor instead.
 func (*Snapshot) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{40}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *Snapshot) GetAcademicYear() int32 {
@@ -3798,7 +3798,7 @@ type FileDownload struct {
 
 func (x *FileDownload) Reset() {
 	*x = FileDownload{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[41]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3810,7 +3810,7 @@ func (x *FileDownload) String() string {
 func (*FileDownload) ProtoMessage() {}
 
 func (x *FileDownload) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[41]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3823,7 +3823,7 @@ func (x *FileDownload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileDownload.ProtoReflect.Descriptor instead.
 func (*FileDownload) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{41}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *FileDownload) GetFilename() string {
@@ -3855,7 +3855,7 @@ type DownloadHeader struct {
 
 func (x *DownloadHeader) Reset() {
 	*x = DownloadHeader{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[42]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3867,7 +3867,7 @@ func (x *DownloadHeader) String() string {
 func (*DownloadHeader) ProtoMessage() {}
 
 func (x *DownloadHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[42]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3880,7 +3880,7 @@ func (x *DownloadHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadHeader.ProtoReflect.Descriptor instead.
 func (*DownloadHeader) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{42}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DownloadHeader) GetSnapshot() *Snapshot {
@@ -3959,7 +3959,7 @@ type DownloadResponse struct {
 
 func (x *DownloadResponse) Reset() {
 	*x = DownloadResponse{}
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[43]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3971,7 +3971,7 @@ func (x *DownloadResponse) String() string {
 func (*DownloadResponse) ProtoMessage() {}
 
 func (x *DownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_browserworker_v1_worker_proto_msgTypes[43]
+	mi := &file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3984,7 +3984,7 @@ func (x *DownloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadResponse.ProtoReflect.Descriptor instead.
 func (*DownloadResponse) Descriptor() ([]byte, []int) {
-	return file_kupotato_browserworker_v1_worker_proto_rawDescGZIP(), []int{43}
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *DownloadResponse) GetPart() isDownloadResponse_Part {
@@ -4028,11 +4028,11 @@ func (*DownloadResponse_Header) isDownloadResponse_Part() {}
 
 func (*DownloadResponse_Chunk) isDownloadResponse_Part() {}
 
-var File_kupotato_browserworker_v1_worker_proto protoreflect.FileDescriptor
+var File_kupotato_browserworker_v1_browser_worker_proto protoreflect.FileDescriptor
 
-const file_kupotato_browserworker_v1_worker_proto_rawDesc = "" +
+const file_kupotato_browserworker_v1_browser_worker_proto_rawDesc = "" +
 	"\n" +
-	"&kupotato/browserworker/v1/worker.proto\x12\x19kupotato.browserworker.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x10\n" +
+	".kupotato/browserworker/v1/browser_worker.proto\x12\x19kupotato.browserworker.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x10\n" +
 	"\x0eCoursesRequest\"T\n" +
 	"\x11MaterialsResponse\x12?\n" +
 	"\bsnapshot\x18\x01 \x01(\v2#.kupotato.browserworker.v1.SnapshotR\bsnapshot\"[\n" +
@@ -4357,23 +4357,23 @@ const file_kupotato_browserworker_v1_worker_proto_rawDesc = "" +
 	"\tMaterials\x12+.kupotato.browserworker.v1.MaterialsRequest\x1a,.kupotato.browserworker.v1.MaterialsResponse\x12{\n" +
 	"\x10MaterialContents\x122.kupotato.browserworker.v1.MaterialContentsRequest\x1a3.kupotato.browserworker.v1.MaterialContentsResponse\x12e\n" +
 	"\bDownload\x12*.kupotato.browserworker.v1.DownloadRequest\x1a+.kupotato.browserworker.v1.DownloadResponse0\x01\x12r\n" +
-	"\rSetSSOCookies\x12/.kupotato.browserworker.v1.SetSSOCookiesRequest\x1a0.kupotato.browserworker.v1.SetSSOCookiesResponseBBZ@github.com/futsuuu/ku-potato/browser-worker/protocol;workerprotob\x06proto3"
+	"\rSetSSOCookies\x12/.kupotato.browserworker.v1.SetSSOCookiesRequest\x1a0.kupotato.browserworker.v1.SetSSOCookiesResponseb\x06proto3"
 
 var (
-	file_kupotato_browserworker_v1_worker_proto_rawDescOnce sync.Once
-	file_kupotato_browserworker_v1_worker_proto_rawDescData []byte
+	file_kupotato_browserworker_v1_browser_worker_proto_rawDescOnce sync.Once
+	file_kupotato_browserworker_v1_browser_worker_proto_rawDescData []byte
 )
 
-func file_kupotato_browserworker_v1_worker_proto_rawDescGZIP() []byte {
-	file_kupotato_browserworker_v1_worker_proto_rawDescOnce.Do(func() {
-		file_kupotato_browserworker_v1_worker_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_kupotato_browserworker_v1_worker_proto_rawDesc), len(file_kupotato_browserworker_v1_worker_proto_rawDesc)))
+func file_kupotato_browserworker_v1_browser_worker_proto_rawDescGZIP() []byte {
+	file_kupotato_browserworker_v1_browser_worker_proto_rawDescOnce.Do(func() {
+		file_kupotato_browserworker_v1_browser_worker_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_kupotato_browserworker_v1_browser_worker_proto_rawDesc), len(file_kupotato_browserworker_v1_browser_worker_proto_rawDesc)))
 	})
-	return file_kupotato_browserworker_v1_worker_proto_rawDescData
+	return file_kupotato_browserworker_v1_browser_worker_proto_rawDescData
 }
 
-var file_kupotato_browserworker_v1_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
-var file_kupotato_browserworker_v1_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
-var file_kupotato_browserworker_v1_worker_proto_goTypes = []any{
+var file_kupotato_browserworker_v1_browser_worker_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
+var file_kupotato_browserworker_v1_browser_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_kupotato_browserworker_v1_browser_worker_proto_goTypes = []any{
 	(CookieSameSite)(0),              // 0: kupotato.browserworker.v1.CookieSameSite
 	(CookiePriority)(0),              // 1: kupotato.browserworker.v1.CookiePriority
 	(CookieSourceScheme)(0),          // 2: kupotato.browserworker.v1.CookieSourceScheme
@@ -4436,7 +4436,7 @@ var file_kupotato_browserworker_v1_worker_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),    // 59: google.protobuf.Timestamp
 	(*emptypb.Empty)(nil),            // 60: google.protobuf.Empty
 }
-var file_kupotato_browserworker_v1_worker_proto_depIdxs = []int32{
+var file_kupotato_browserworker_v1_browser_worker_proto_depIdxs = []int32{
 	55, // 0: kupotato.browserworker.v1.MaterialsResponse.snapshot:type_name -> kupotato.browserworker.v1.Snapshot
 	55, // 1: kupotato.browserworker.v1.MaterialContentsResponse.snapshot:type_name -> kupotato.browserworker.v1.Snapshot
 	19, // 2: kupotato.browserworker.v1.MaterialsRequest.course_id:type_name -> kupotato.browserworker.v1.CourseId
@@ -4545,30 +4545,30 @@ var file_kupotato_browserworker_v1_worker_proto_depIdxs = []int32{
 	0,  // [0:91] is the sub-list for field type_name
 }
 
-func init() { file_kupotato_browserworker_v1_worker_proto_init() }
-func file_kupotato_browserworker_v1_worker_proto_init() {
-	if File_kupotato_browserworker_v1_worker_proto != nil {
+func init() { file_kupotato_browserworker_v1_browser_worker_proto_init() }
+func file_kupotato_browserworker_v1_browser_worker_proto_init() {
+	if File_kupotato_browserworker_v1_browser_worker_proto != nil {
 		return
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[13].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[13].OneofWrappers = []any{
 		(*Failure_CourseId)(nil),
 		(*Failure_MaterialId)(nil),
 		(*Failure_ResourceId)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[15].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[15].OneofWrappers = []any{
 		(*Course_Available)(nil),
 		(*Course_Unavailable)(nil),
 		(*Course_Scheduled)(nil),
 		(*Course_Other)(nil),
 		(*Course_UnknownSchedule)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[24].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[24].OneofWrappers = []any{
 		(*PublicationDeadline_At)(nil),
 		(*PublicationDeadline_Unlisted)(nil),
 		(*PublicationDeadline_Closed)(nil),
 		(*PublicationDeadline_Unknown)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[25].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[25].OneofWrappers = []any{
 		(*Material_Document)(nil),
 		(*Material_Report)(nil),
 		(*Material_Test)(nil),
@@ -4578,39 +4578,39 @@ func file_kupotato_browserworker_v1_worker_proto_init() {
 		(*Material_Feedback)(nil),
 		(*Material_Unknown)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[27].OneofWrappers = []any{}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[31].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[27].OneofWrappers = []any{}
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[31].OneofWrappers = []any{
 		(*Resource_File)(nil),
 		(*Resource_ExternalUrl)(nil),
 		(*Resource_Unknown)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[34].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[34].OneofWrappers = []any{
 		(*SubmissionPeriod_At)(nil),
 		(*SubmissionPeriod_Unlisted)(nil),
 		(*SubmissionPeriod_Unknown)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[35].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[35].OneofWrappers = []any{
 		(*CorrectionPolicy_Unknown)(nil),
 		(*CorrectionPolicy_NotAllowed)(nil),
 		(*CorrectionPolicy_Unlimited)(nil),
 		(*CorrectionPolicy_Limited)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[36].OneofWrappers = []any{}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[37].OneofWrappers = []any{}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[38].OneofWrappers = []any{}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[39].OneofWrappers = []any{}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[40].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[36].OneofWrappers = []any{}
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[37].OneofWrappers = []any{}
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[38].OneofWrappers = []any{}
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[39].OneofWrappers = []any{}
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[40].OneofWrappers = []any{
 		(*Snapshot_ResourceList)(nil),
 		(*Snapshot_Report)(nil),
 		(*Snapshot_TestOverview)(nil),
 		(*Snapshot_Questionnaire)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[42].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[42].OneofWrappers = []any{
 		(*DownloadHeader_File)(nil),
 		(*DownloadHeader_ExternalUrl)(nil),
 		(*DownloadHeader_Failure)(nil),
 	}
-	file_kupotato_browserworker_v1_worker_proto_msgTypes[43].OneofWrappers = []any{
+	file_kupotato_browserworker_v1_browser_worker_proto_msgTypes[43].OneofWrappers = []any{
 		(*DownloadResponse_Header)(nil),
 		(*DownloadResponse_Chunk)(nil),
 	}
@@ -4618,18 +4618,18 @@ func file_kupotato_browserworker_v1_worker_proto_init() {
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kupotato_browserworker_v1_worker_proto_rawDesc), len(file_kupotato_browserworker_v1_worker_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kupotato_browserworker_v1_browser_worker_proto_rawDesc), len(file_kupotato_browserworker_v1_browser_worker_proto_rawDesc)),
 			NumEnums:      15,
 			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_kupotato_browserworker_v1_worker_proto_goTypes,
-		DependencyIndexes: file_kupotato_browserworker_v1_worker_proto_depIdxs,
-		EnumInfos:         file_kupotato_browserworker_v1_worker_proto_enumTypes,
-		MessageInfos:      file_kupotato_browserworker_v1_worker_proto_msgTypes,
+		GoTypes:           file_kupotato_browserworker_v1_browser_worker_proto_goTypes,
+		DependencyIndexes: file_kupotato_browserworker_v1_browser_worker_proto_depIdxs,
+		EnumInfos:         file_kupotato_browserworker_v1_browser_worker_proto_enumTypes,
+		MessageInfos:      file_kupotato_browserworker_v1_browser_worker_proto_msgTypes,
 	}.Build()
-	File_kupotato_browserworker_v1_worker_proto = out.File
-	file_kupotato_browserworker_v1_worker_proto_goTypes = nil
-	file_kupotato_browserworker_v1_worker_proto_depIdxs = nil
+	File_kupotato_browserworker_v1_browser_worker_proto = out.File
+	file_kupotato_browserworker_v1_browser_worker_proto_goTypes = nil
+	file_kupotato_browserworker_v1_browser_worker_proto_depIdxs = nil
 }

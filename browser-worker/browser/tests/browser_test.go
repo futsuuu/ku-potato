@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 
 	adapter "github.com/futsuuu/ku-potato/browser-worker/browser"
 	"google.golang.org/protobuf/proto"
@@ -35,34 +35,34 @@ func chrome(t *testing.T) string {
 	return ""
 }
 
-func assertQuestionnaireQuestions(t *testing.T, questions []*workerproto.QuestionnaireQuestion) {
+func assertQuestionnaireQuestions(t *testing.T, questions []*protocol.QuestionnaireQuestion) {
 	t.Helper()
-	want := []*workerproto.QuestionnaireQuestion{
+	want := []*protocol.QuestionnaireQuestion{
 		{
 			Prompt:      "コメント",
 			Description: new("理由も 書いてください。"),
 			Required:    true,
-			Kind:        workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_FREE_RESPONSE,
+			Kind:        protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_FREE_RESPONSE,
 		},
 		{
 			Prompt:      "該当するもの",
 			Description: new("複数選択可"),
-			Kind:        workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_MULTIPLE_CHOICE,
+			Kind:        protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_MULTIPLE_CHOICE,
 			Choices:     []string{"項目A", "項目B"},
 		},
 		{
 			Prompt:  "どちらを選びますか",
-			Kind:    workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE,
+			Kind:    protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_SINGLE_CHOICE,
 			Choices: []string{"選択肢1", "選択肢2"},
 		},
 		{
 			Prompt: "回答欄が非表示の設問",
-			Kind:   workerproto.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_UNKNOWN,
+			Kind:   protocol.QuestionnaireQuestionKind_QUESTIONNAIRE_QUESTION_KIND_UNKNOWN,
 		},
 	}
 	if !proto.Equal(
-		&workerproto.Questionnaire{Questions: questions},
-		&workerproto.Questionnaire{Questions: want},
+		&protocol.Questionnaire{Questions: questions},
+		&protocol.Questionnaire{Questions: want},
 	) {
 		t.Fatalf("questionnaire questions = %v, want %v", questions, want)
 	}
@@ -333,8 +333,8 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	items := materials.GetCourseMaterials().GetFolders()[0].GetMaterials()
 	if items[1].GetReport().
 		GetStatus() !=
-		workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED ||
-		items[2].GetTest().GetStatus() != workerproto.TestStatus_TEST_STATUS_NOT_STARTED {
+		protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNVIEWED ||
+		items[2].GetTest().GetStatus() != protocol.TestStatus_TEST_STATUS_NOT_STARTED {
 		t.Fatal("report or test status missing from the material listing", items)
 	}
 	report, err := browser.MaterialContents(ctx, "REP1", "KOG1")
@@ -342,12 +342,12 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		t.Fatal("report", err)
 	}
 	currentReport := report.GetCourseMaterials().GetFolders()[0].GetMaterials()[1].GetReport()
-	if currentReport.GetStatus() != workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED {
+	if currentReport.GetStatus() != protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNSUBMITTED {
 		t.Fatal("report listing still shows the pre-navigation status", currentReport)
 	}
 	detail := report.GetReport()
 	if detail.GetPromptHtml() != "<p>課題文<br>詳細を記入してください。</p>" ||
-		detail.GetStatus() != workerproto.ReportStatus_REPORT_STATUS_UNSUBMITTED ||
+		detail.GetStatus() != protocol.ReportStatus_REPORT_STATUS_UNSUBMITTED ||
 		detail.GetSubmissionPeriod().
 			GetAt().
 			GetDueAt().
@@ -371,7 +371,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		t.Fatal("test", err)
 	}
 	overview := test.GetTestOverview()
-	if overview == nil || overview.GetStatus() != workerproto.TestStatus_TEST_STATUS_NOT_STARTED ||
+	if overview == nil || overview.GetStatus() != protocol.TestStatus_TEST_STATUS_NOT_STARTED ||
 		overview.GetQuestionCount() != 3 || overview.GetMaximumScore() != 15.5 ||
 		overview.GetTimeLimitMinutes() != 30 || overview.GetAttemptNumber() != 1 ||
 		overview.GetRemainingAttempts() != 4 ||
@@ -383,14 +383,14 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 		test.GetResourceList() != nil || test.GetReport() != nil {
 		t.Fatal("incorrect test overview", overview)
 	}
-	var unanswered *workerproto.QuestionnaireMaterial
+	var unanswered *protocol.QuestionnaireMaterial
 	for _, item := range items {
 		if item.GetId().GetValue() == "ANK2" {
 			unanswered = item.GetQuestionnaire()
 			break
 		}
 	}
-	if unanswered.GetStatus() != workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNANSWERED {
+	if unanswered.GetStatus() != protocol.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNANSWERED {
 		t.Fatal("unanswered questionnaire status not extracted", unanswered)
 	}
 	questionnaireSnapshot, err := browser.MaterialContents(ctx, "ANK1", "KOG2")
@@ -402,7 +402,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	}
 	questionnaire := questionnaireSnapshot.GetQuestionnaire()
 	if questionnaire == nil ||
-		questionnaire.GetStatus() != workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED ||
+		questionnaire.GetStatus() != protocol.QuestionnaireStatus_QUESTIONNAIRE_STATUS_ANSWERED ||
 		questionnaire.Anonymous == nil || questionnaire.GetAnonymous() ||
 		questionnaire.GetOpensAt().
 			AsTime().
@@ -460,7 +460,7 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	if err != nil || private.GetResourceList() != nil || private.GetCourseMaterials() == nil ||
 		private.GetCourseMaterials().GetFolders()[0].GetMaterials()[0].GetDocument().
 			GetResourceAvailability() !=
-			workerproto.LinkAvailability_LINK_AVAILABILITY_UNAVAILABLE {
+			protocol.LinkAvailability_LINK_AVAILABILITY_UNAVAILABLE {
 		t.Fatal("private material must not become a fetched empty list", private, err)
 	}
 	materialRemoved.Store(true)
@@ -480,26 +480,26 @@ func TestBrowserAgainstLocalLMS(t *testing.T) {
 	allowed.Store(true)
 	_, err = browser.Materials(ctx, "missing-course")
 	failure, ok := errors.AsType[*adapter.Failure](err)
-	if !ok || failure.Reason != workerproto.FailureReason_FAILURE_REASON_COURSE_NOT_FOUND ||
-		(*workerproto.Failure)(failure).GetCourseId().GetValue() != "missing-course" {
+	if !ok || failure.Reason != protocol.FailureReason_FAILURE_REASON_COURSE_NOT_FOUND ||
+		(*protocol.Failure)(failure).GetCourseId().GetValue() != "missing-course" {
 		t.Fatalf("missing course lost its ID: %v", err)
 	}
 	_, err = browser.MaterialContents(ctx, "SRY2", "")
 	failure, ok = errors.AsType[*adapter.Failure](err)
-	if !ok || failure.Reason != workerproto.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND ||
-		(*workerproto.Failure)(failure).GetMaterialId().GetValue() != "SRY2" {
+	if !ok || failure.Reason != protocol.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND ||
+		(*protocol.Failure)(failure).GetMaterialId().GetValue() != "SRY2" {
 		t.Fatalf("missing material lost its ID: %v", err)
 	}
 	_, err = browser.Download(ctx, "SRY1", "SRS3", "KOG1")
 	failure, ok = errors.AsType[*adapter.Failure](err)
-	if !ok || failure.Reason != workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND ||
-		(*workerproto.Failure)(failure).GetResourceId().GetValue() != "SRS3" {
+	if !ok || failure.Reason != protocol.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND ||
+		(*protocol.Failure)(failure).GetResourceId().GetValue() != "SRS3" {
 		t.Fatalf("missing resource lost its ID: %v", err)
 	}
 	reportPageLoadsBeforeDownload := reportPageLoads.Load()
 	_, err = browser.Download(ctx, "REP1", "SRS1", "KOG1")
 	if failure, ok := errors.AsType[*adapter.Failure](err); !ok ||
-		failure.Reason != workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND ||
+		failure.Reason != protocol.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND ||
 		reportPageLoads.Load() != reportPageLoadsBeforeDownload {
 		t.Fatalf("requesting a report download must not open the report page: %v", err)
 	}
