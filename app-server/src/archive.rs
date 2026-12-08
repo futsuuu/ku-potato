@@ -8,6 +8,8 @@ use sea_orm::ConnectionTrait as _;
 use sea_orm::EntityTrait as _;
 use sea_orm::TransactionTrait as _;
 
+const SCHEMA: &str = include_str!("../../spec/app-server/schema.sql");
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("No saved data is available")]
@@ -57,9 +59,7 @@ impl Store {
                 "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;",
             )
             .await?;
-        connection
-            .execute_unprepared(include_str!("archive/schema.sql"))
-            .await?;
+        connection.execute_unprepared(SCHEMA).await?;
         Ok(Self { connection })
     }
 

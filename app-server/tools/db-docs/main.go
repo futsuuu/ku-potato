@@ -49,7 +49,7 @@ func analyze(path string) (*tblsschema.Schema, error) {
 		return nil, err
 	}
 	defer func() { _ = db.Close() }()
-	definition, err := os.ReadFile("app-server/src/archive/schema.sql")
+	definition, err := os.ReadFile("spec/app-server/schema.sql")
 	if err != nil {
 		return nil, err
 	}

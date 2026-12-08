@@ -16,7 +16,7 @@ try {
   const databasePath = join(temporary, "schema.sqlite");
   const database = new DatabaseSync(databasePath);
   try {
-    database.exec(readFileSync("app-server/src/archive/schema.sql", "utf8"));
+    database.exec(readFileSync("spec/app-server/schema.sql", "utf8"));
   } finally {
     database.close();
   }

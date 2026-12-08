@@ -677,10 +677,7 @@ async fn open_connection() -> sea_orm::DatabaseConnection {
         .execute_unprepared("PRAGMA foreign_keys = ON;")
         .await
         .unwrap();
-    connection
-        .execute_unprepared(include_str!("schema.sql"))
-        .await
-        .unwrap();
+    connection.execute_unprepared(super::SCHEMA).await.unwrap();
     connection
 }
 
