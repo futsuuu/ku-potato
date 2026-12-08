@@ -19,6 +19,8 @@ it.each([false, true])("handles clicks with disabled=%s", (disabled) => {
   expect(button.getAttribute("aria-label")).toBe("教材を再取得");
   expect(button.title).toBe("教材を再取得");
   expect(button.disabled).toBe(disabled);
+  expect(button.querySelector(".lucide-rotate-cw")?.getAttribute("aria-hidden")).toBe("true");
+  expect(button.querySelector(".lucide-refresh-cw")).toBeNull();
   button.click();
   expect(onClick).toHaveBeenCalledTimes(disabled ? 0 : 1);
 });

@@ -1,4 +1,4 @@
-import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import RotateCw from "@lucide/solid/icons/rotate-cw";
 
 export default function RefreshButton(props: {
   label: string;
@@ -13,7 +13,7 @@ export default function RefreshButton(props: {
       disabled={props.disabled}
       onClick={() => props.onClick()}
     >
-      <RefreshCw class="icon" aria-hidden="true" />
+      <RotateCw class="icon" aria-hidden="true" />
     </button>
   );
 }
