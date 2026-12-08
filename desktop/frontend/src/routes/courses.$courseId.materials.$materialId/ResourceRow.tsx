@@ -183,13 +183,11 @@ export default function ResourceRow(props: {
           </Show>
         </div>
       </div>
-      <Show when={operation.pending() || operation.error()}>
-        <Progress
-          pending={operation.pending()}
-          error={operation.error()}
-          status={operation.status()}
-        />
-      </Show>
+      <Progress
+        pending={operation.pending()}
+        error={operation.error()}
+        status={operation.status()}
+      />
     </li>
   );
 }
