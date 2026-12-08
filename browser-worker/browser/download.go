@@ -9,7 +9,7 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/page"
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 )
 
 func (b *Browser) Download(
@@ -26,11 +26,11 @@ func (b *Browser) Download(
 			return err
 		}
 		if resources != nil {
-			snapshot.Detail = &workerproto.Snapshot_ResourceList{ResourceList: resources}
+			snapshot.Detail = &protocol.Snapshot_ResourceList{ResourceList: resources}
 		}
 		download.Snapshot = snapshot
 		position := -1
-		var selected *workerproto.Resource
+		var selected *protocol.Resource
 		for i, r := range resources.GetResources() {
 			if r.GetId().GetValue() == resource {
 				position = i
@@ -40,10 +40,10 @@ func (b *Browser) Download(
 		}
 		if position < 0 {
 			return &Failure{
-				Reason:  workerproto.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND,
+				Reason:  protocol.FailureReason_FAILURE_REASON_RESOURCE_NOT_FOUND,
 				Message: "The resource is not in the current listing. Refer to saved content.",
-				Target: &workerproto.Failure_ResourceId{
-					ResourceId: &workerproto.ResourceId{Value: resource},
+				Target: &protocol.Failure_ResourceId{
+					ResourceId: &protocol.ResourceId{Value: resource},
 				},
 			}
 		}
@@ -53,10 +53,10 @@ func (b *Browser) Download(
 		}
 		if selected.GetFile() == nil {
 			return &Failure{
-				Reason:  workerproto.FailureReason_FAILURE_REASON_UNSUPPORTED_RESOURCE,
+				Reason:  protocol.FailureReason_FAILURE_REASON_UNSUPPORTED_RESOURCE,
 				Message: "This resource type does not support downloads.",
-				Target: &workerproto.Failure_ResourceId{
-					ResourceId: &workerproto.ResourceId{Value: resource},
+				Target: &protocol.Failure_ResourceId{
+					ResourceId: &protocol.ResourceId{Value: resource},
 				},
 			}
 		}
@@ -134,7 +134,7 @@ func (b *Browser) Download(
 					}
 					if e.State == browser.DownloadProgressStateCanceled {
 						return Fail(
-							workerproto.FailureReason_FAILURE_REASON_SOURCE,
+							protocol.FailureReason_FAILURE_REASON_SOURCE,
 							"資料のダウンロードが中断されました。",
 						)
 					}

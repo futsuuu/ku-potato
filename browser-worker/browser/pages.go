@@ -13,7 +13,7 @@ import (
 	"time"
 
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 )
 
 //go:embed courses.js
@@ -33,7 +33,7 @@ var (
 	unknownHandler = regexp.MustCompile(`['"](SRS\d+)['"]`)
 )
 
-func (b *Browser) readCourses(ctx context.Context) (*workerproto.CoursesResponse, error) {
+func (b *Browser) readCourses(ctx context.Context) (*protocol.CoursesResponse, error) {
 	if err := poll(ctx, b.homeExpression()); err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func (b *Browser) readCourses(ctx context.Context) (*workerproto.CoursesResponse
 		return nil, err
 	}
 	if year < 1 || year > 9999 {
-		return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "HOMEの選択年度を取得できません。")
+		return nil, Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "HOMEの選択年度を取得できません。")
 	}
 	var entries []struct {
 		Name             string
@@ -56,19 +56,19 @@ func (b *Browser) readCourses(ctx context.Context) (*workerproto.CoursesResponse
 	if err := cd.Run(ctx, cd.Evaluate(coursesJS, &entries)); err != nil {
 		return nil, err
 	}
-	listing := &workerproto.CoursesResponse{
+	listing := &protocol.CoursesResponse{
 		AcademicYear: int32(year),
-		Courses:      []*workerproto.Course{},
+		Courses:      []*protocol.Course{},
 	}
 	for _, entry := range entries {
 		id := ""
 		if entry.Linked {
 			if entry.Handler == nil {
-				return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "講義リンクのIDがありません。")
+				return nil, Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "講義リンクのIDがありません。")
 			}
 			match := courseHandler.FindStringSubmatch(*entry.Handler)
 			if match == nil {
-				return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "講義IDが不正です。")
+				return nil, Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "講義IDが不正です。")
 			}
 			id = match[1]
 		}
@@ -127,9 +127,9 @@ func (b *Browser) openCourse(ctx context.Context, id string) error {
 	}
 	if !clicked {
 		return &Failure{
-			Reason:  workerproto.FailureReason_FAILURE_REASON_COURSE_NOT_FOUND,
+			Reason:  protocol.FailureReason_FAILURE_REASON_COURSE_NOT_FOUND,
 			Message: "The course is not in the current LMS listing.",
-			Target:  &workerproto.Failure_CourseId{CourseId: &workerproto.CourseId{Value: id}},
+			Target:  &protocol.Failure_CourseId{CourseId: &protocol.CourseId{Value: id}},
 		}
 	}
 	return poll(
@@ -155,14 +155,14 @@ type rawFolder struct {
 func (b *Browser) readMaterials(
 	ctx context.Context,
 	id string,
-) (*workerproto.CourseMaterials, error) {
+) (*protocol.CourseMaterials, error) {
 	var folders []rawFolder
 	if err := cd.Run(ctx, cd.Evaluate(materialsJS, &folders)); err != nil {
 		return nil, err
 	}
-	result := &workerproto.CourseMaterials{
-		CourseId: &workerproto.CourseId{Value: id},
-		Folders:  []*workerproto.Folder{},
+	result := &protocol.CourseMaterials{
+		CourseId: &protocol.CourseId{Value: id},
+		Folders:  []*protocol.Folder{},
 	}
 	seen := map[string]bool{}
 	for _, raw := range folders {
@@ -183,16 +183,16 @@ func (b *Browser) readMaterials(
 		if err != nil {
 			return nil, err
 		}
-		folder := &workerproto.Folder{
+		folder := &protocol.Folder{
 			Name:            raw.Name,
 			ClassDate:       calendar,
 			DescriptionHtml: raw.DescriptionHTML,
-			Materials:       []*workerproto.Material{},
+			Materials:       []*protocol.Material{},
 		}
 		for _, entry := range raw.Materials {
 			if !materialID.MatchString(entry.ID) || seen[entry.ID] {
 				return nil, Fail(
-					workerproto.FailureReason_FAILURE_REASON_SOURCE,
+					protocol.FailureReason_FAILURE_REASON_SOURCE,
 					"教材IDが不正または重複しています。",
 				)
 			}
@@ -243,7 +243,7 @@ func parseType(raw string) (string, error) {
 	case "Feedback", "フィードバック":
 		return "feedback", nil
 	}
-	return "", Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "未対応の教材種別です。")
+	return "", Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "未対応の教材種別です。")
 }
 
 func optional(raw string) bool {
@@ -259,7 +259,7 @@ func parseCalendarDate(raw string) (string, error) {
 			return date.Format("2006-01-02"), nil
 		}
 	}
-	return "", Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "LMSの日付を解析できません。")
+	return "", Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "LMSの日付を解析できません。")
 }
 
 func parseDate(raw string) (*time.Time, error) {
@@ -281,7 +281,7 @@ func parseDate(raw string) (*time.Time, error) {
 			return new(date.Truncate(time.Second)), nil
 		}
 	}
-	return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "LMSの日付を解析できません。")
+	return nil, Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "LMSの日付を解析できません。")
 }
 
 func parseDeadline(raw string) (string, error) {
@@ -303,7 +303,7 @@ type rawResource struct {
 	Handlers   []string
 }
 
-func (b *Browser) readResources(ctx context.Context) (*workerproto.ResourceList, error) {
+func (b *Browser) readResources(ctx context.Context) (*protocol.ResourceList, error) {
 	var entries []rawResource
 	if err := cd.Run(ctx, cd.Evaluate(resourcesJS, &entries)); err != nil {
 		return nil, err
@@ -316,7 +316,7 @@ func (b *Browser) readResources(ctx context.Context) (*workerproto.ResourceList,
 	if err != nil {
 		return nil, err
 	}
-	resources := &workerproto.ResourceList{Resources: []*workerproto.Resource{}}
+	resources := &protocol.ResourceList{Resources: []*protocol.Resource{}}
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		id, rawURL := "", ""
@@ -331,7 +331,7 @@ func (b *Browser) readResources(ctx context.Context) (*workerproto.ResourceList,
 			if !strings.HasPrefix(candidate, "javascript:") {
 				parsed, err := url.Parse(candidate)
 				if err != nil {
-					return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "資料URLが不正です。")
+					return nil, Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "資料URLが不正です。")
 				}
 				parsed = base.ResolveReference(parsed)
 				if id == "" {
@@ -348,7 +348,7 @@ func (b *Browser) readResources(ctx context.Context) (*workerproto.ResourceList,
 			}
 		}
 		if !resourceID.MatchString(id) || seen[id] {
-			return nil, Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "資料IDが不正または重複しています。")
+			return nil, Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "資料IDが不正または重複しています。")
 		}
 		seen[id] = true
 		if entry.Kind != "ファイル資料" && entry.Kind != "外部資料" {
@@ -375,15 +375,15 @@ func (b *Browser) readResources(ctx context.Context) (*workerproto.ResourceList,
 func (b *Browser) findMaterial(
 	ctx context.Context,
 	material, preferred string,
-) (*workerproto.Snapshot, *workerproto.Material, error) {
+) (*protocol.Snapshot, *protocol.Material, error) {
 	courses, err := b.readCourses(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	snapshot := &workerproto.Snapshot{
+	snapshot := &protocol.Snapshot{
 		AcademicYear: courses.AcademicYear,
 		Courses:      courses.Courses,
-		MaterialId:   &workerproto.MaterialId{Value: material},
+		MaterialId:   &protocol.MaterialId{Value: material},
 	}
 	var ids []string
 	seen := map[string]bool{}
@@ -427,15 +427,15 @@ func (b *Browser) findMaterial(
 		return snapshot, nil, nil
 	}
 	return nil, nil, &Failure{
-		Reason:  workerproto.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND,
+		Reason:  protocol.FailureReason_FAILURE_REASON_MATERIAL_NOT_FOUND,
 		Message: "The material is not in the current LMS listing. Refer to saved data.",
-		Target: &workerproto.Failure_MaterialId{
-			MaterialId: &workerproto.MaterialId{Value: material},
+		Target: &protocol.Failure_MaterialId{
+			MaterialId: &protocol.MaterialId{Value: material},
 		},
 	}
 }
 
-func (b *Browser) Courses(ctx context.Context) (courses *workerproto.CoursesResponse, err error) {
+func (b *Browser) Courses(ctx context.Context) (courses *protocol.CoursesResponse, err error) {
 	err = b.withPage(ctx, func(tab context.Context) error {
 		var e error
 		courses, e = b.readCourses(tab)
@@ -447,7 +447,7 @@ func (b *Browser) Courses(ctx context.Context) (courses *workerproto.CoursesResp
 func (b *Browser) Materials(
 	ctx context.Context,
 	id string,
-) (snapshot *workerproto.Snapshot, err error) {
+) (snapshot *protocol.Snapshot, err error) {
 	err = b.withPage(ctx, func(tab context.Context) error {
 		courses, e := b.readCourses(tab)
 		if e != nil {
@@ -457,7 +457,7 @@ func (b *Browser) Materials(
 			return e
 		}
 		materials, e := b.readMaterials(tab, id)
-		snapshot = &workerproto.Snapshot{
+		snapshot = &protocol.Snapshot{
 			AcademicYear:    courses.AcademicYear,
 			Courses:         courses.Courses,
 			CourseMaterials: materials,
@@ -470,9 +470,9 @@ func (b *Browser) Materials(
 func (b *Browser) MaterialContents(
 	ctx context.Context,
 	material, preferred string,
-) (snapshot *workerproto.Snapshot, err error) {
+) (snapshot *protocol.Snapshot, err error) {
 	err = b.withPage(ctx, func(tab context.Context) error {
-		var selected *workerproto.Material
+		var selected *protocol.Material
 		var e error
 		snapshot, selected, e = b.findMaterial(tab, material, preferred)
 		if e != nil {

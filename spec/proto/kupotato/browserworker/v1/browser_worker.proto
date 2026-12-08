@@ -5,8 +5,6 @@ package kupotato.browserworker.v1;
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/futsuuu/ku-potato/browser-worker/protocol;workerproto";
-
 service BrowserWorkerService {
   rpc Courses(CoursesRequest) returns (CoursesResponse);
   rpc Materials(MaterialsRequest) returns (MaterialsResponse);

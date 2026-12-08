@@ -2,9 +2,9 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.1
 // - protoc             (unknown)
-// source: kupotato/browserworker/v1/worker.proto
+// source: kupotato/browserworker/v1/browser_worker.proto
 
-package workerproto
+package protocol
 
 import (
 	context "context"
@@ -273,5 +273,5 @@ var BrowserWorkerService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "kupotato/browserworker/v1/worker.proto",
+	Metadata: "kupotato/browserworker/v1/browser_worker.proto",
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/chromedp/cdproto/storage"
 	"github.com/chromedp/cdproto/target"
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"github.com/futsuuu/ku-potato/internal/processlifetime"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -116,7 +116,7 @@ func (b *Browser) start(ctx context.Context) error {
 			return ctx.Err()
 		}
 		return Fail(
-			workerproto.FailureReason_FAILURE_REASON_BROWSER_START,
+			protocol.FailureReason_FAILURE_REASON_BROWSER_START,
 			"Chrome を起動できません。KU-POTATO 用の Chrome が残っていないか、Chrome のパスと認証プロファイルの使用状況を確認してください。",
 		)
 	}
@@ -128,7 +128,7 @@ func (b *Browser) start(ctx context.Context) error {
 		)
 		b.stopRuntime()
 		return Fail(
-			workerproto.FailureReason_FAILURE_REASON_BROWSER_START,
+			protocol.FailureReason_FAILURE_REASON_BROWSER_START,
 			"Chrome のプロセス管理を設定できません。",
 		)
 	}
@@ -194,7 +194,7 @@ func (b *Browser) usePage(ctx context.Context, use func(context.Context) error) 
 		err = b.home(op)
 		var failure *Failure
 		if errors.As(err, &failure) &&
-			failure.Reason == workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED &&
+			failure.Reason == protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED &&
 			ctx.Err() == nil {
 			cancel()
 			b.sessionMu.Lock()
@@ -245,7 +245,7 @@ func (b *Browser) authenticatePage(ctx context.Context, slot *pageSlot) error {
 		err := b.session(tab)
 		var failure *Failure
 		if errors.As(err, &failure) &&
-			failure.Reason == workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED &&
+			failure.Reason == protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED &&
 			b.sso != nil &&
 			ctx.Err() == nil {
 			for _, refresh := range []func(context.Context) ([]*network.CookieParam, error){b.sso.SSOCookies, b.sso.RenewSSOCookies} {
@@ -255,7 +255,7 @@ func (b *Browser) authenticatePage(ctx context.Context, slot *pageSlot) error {
 				}
 				if len(params) == 0 {
 					return Fail(
-						workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED,
+						protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED,
 						"統合認証システムに再ログインしてください。",
 					)
 				}
@@ -274,7 +274,7 @@ func (b *Browser) authenticatePage(ctx context.Context, slot *pageSlot) error {
 				}
 				err = b.session(tab)
 				if !errors.As(err, &failure) ||
-					failure.Reason != workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED ||
+					failure.Reason != protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED ||
 					ctx.Err() != nil {
 					break
 				}

@@ -4,8 +4,6 @@ package kupotato.userbrowser.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/futsuuu/ku-potato/user-browser/protocol;userproto";
-
 service UserBrowserService {
   rpc Login(LoginRequest) returns (LoginResponse);
   rpc Status(StatusRequest) returns (StatusResponse);

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 )
 
 func js(value any) string { body, _ := json.Marshal(value); return string(body) }
@@ -103,7 +103,7 @@ func (b *Browser) home(ctx context.Context) error {
 		return err
 	}
 	if !home {
-		return Fail(workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED, "再ログインが必要です。")
+		return Fail(protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED, "再ログインが必要です。")
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (b *Browser) authenticate(ctx context.Context) error {
 			return err
 		}
 		if notLogin {
-			return Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "KU-LMS のログイン画面を開けません。")
+			return Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "KU-LMS のログイン画面を開けません。")
 		}
 	}
 	var home bool
@@ -156,7 +156,7 @@ func (b *Browser) authenticate(ctx context.Context) error {
 	if home {
 		return nil
 	}
-	return Fail(workerproto.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED, "再ログインが必要です。")
+	return Fail(protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED, "再ログインが必要です。")
 }
 
 func (b *Browser) session(ctx context.Context) error {

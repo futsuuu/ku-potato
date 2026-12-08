@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/futsuuu/ku-potato/browser-worker/browser"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -20,7 +20,7 @@ func TestSourceFailureRetriesOnlyInsideWorker(t *testing.T) {
 	value, err := s.Run(ctx, "courses", func(context.Context) (any, error) {
 		calls++
 		if calls == 1 {
-			return nil, browser.Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "transient")
+			return nil, browser.Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "transient")
 		}
 		return "retrieved", nil
 	})
@@ -68,7 +68,7 @@ func TestDownloadIsNotRetried(t *testing.T) {
 	calls := 0
 	_, err := s.Run(context.Background(), "", func(context.Context) (any, error) {
 		calls++
-		return nil, browser.Fail(workerproto.FailureReason_FAILURE_REASON_SOURCE, "download failed")
+		return nil, browser.Fail(protocol.FailureReason_FAILURE_REASON_SOURCE, "download failed")
 	})
 	if err == nil || calls != 1 {
 		t.Fatalf("download retried: %v (%d calls)", err, calls)

@@ -17,7 +17,7 @@ import (
 
 	"github.com/futsuuu/ku-potato/browser-worker"
 	chromedp "github.com/futsuuu/ku-potato/browser-worker/browser"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"github.com/futsuuu/ku-potato/internal/telemetry"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
@@ -138,7 +138,7 @@ func run() (err error) {
 			},
 		),
 	)
-	workerproto.RegisterBrowserWorkerServiceServer(server, worker)
+	protocol.RegisterBrowserWorkerServiceServer(server, worker)
 	if _, err := fmt.Fprintln(os.Stdout, listener.Addr().String()); err != nil {
 		return err
 	}

@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: kupotato/userbrowser/v1/user_browser.proto
 
-package userproto
+package protocol
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1182,7 +1182,7 @@ const file_kupotato_userbrowser_v1_user_browser_proto_rawDesc = "" +
 	"\x0eDeleteWebAuthn\x12..kupotato.userbrowser.v1.DeleteWebAuthnRequest\x1a/.kupotato.userbrowser.v1.DeleteWebAuthnResponse\x12e\n" +
 	"\n" +
 	"SSOCookies\x12*.kupotato.userbrowser.v1.SSOCookiesRequest\x1a+.kupotato.userbrowser.v1.SSOCookiesResponse\x12n\n" +
-	"\rGoogleCookies\x12-.kupotato.userbrowser.v1.GoogleCookiesRequest\x1a..kupotato.userbrowser.v1.GoogleCookiesResponseB>Z<github.com/futsuuu/ku-potato/user-browser/protocol;userprotob\x06proto3"
+	"\rGoogleCookies\x12-.kupotato.userbrowser.v1.GoogleCookiesRequest\x1a..kupotato.userbrowser.v1.GoogleCookiesResponseb\x06proto3"
 
 var (
 	file_kupotato_userbrowser_v1_user_browser_proto_rawDescOnce sync.Once

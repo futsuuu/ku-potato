@@ -12,7 +12,7 @@ import (
 
 	"github.com/chromedp/cdproto/runtime"
 	cd "github.com/chromedp/chromedp"
-	workerproto "github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/browser-worker/protocol"
 	"github.com/futsuuu/ku-potato/internal/processlifetime"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -240,13 +240,13 @@ func TestReportKeepsUnlistedAndUnrecognizedDetailsDistinct(t *testing.T) {
 		{"reversed", new("2026/03/01 01:00 から2026/03/01 00:00 まで"), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			listing := workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_SUBMITTED
+			listing := protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_SUBMITTED
 			report := parseReport(reportPage{SubmissionPeriod: tc.period}, listing)
 			if (report.GetSubmissionPeriod().GetUnlisted() != nil) != tc.unlisted ||
 				(report.GetSubmissionPeriod().GetUnknown() != nil) == tc.unlisted {
 				t.Fatal(report.GetSubmissionPeriod())
 			}
-			if report.GetStatus() != workerproto.ReportStatus_REPORT_STATUS_SUBMITTED ||
+			if report.GetStatus() != protocol.ReportStatus_REPORT_STATUS_SUBMITTED ||
 				report.GetCorrectionPolicy().GetUnknown() == nil ||
 				report.TextAnswerAllowed != nil || report.FileAnswerAllowed != nil ||
 				report.MaxTotalFileBytes != nil {
@@ -259,9 +259,9 @@ func TestReportKeepsUnlistedAndUnrecognizedDetailsDistinct(t *testing.T) {
 func TestReportRecognizesUngradedSubmission(t *testing.T) {
 	report := parseReport(
 		reportPage{Status: "未評価"},
-		workerproto.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN,
+		protocol.ReportMaterialStatus_REPORT_MATERIAL_STATUS_UNKNOWN,
 	)
-	if report.GetStatus() != workerproto.ReportStatus_REPORT_STATUS_SUBMITTED {
+	if report.GetStatus() != protocol.ReportStatus_REPORT_STATUS_SUBMITTED {
 		t.Fatal(report)
 	}
 }
@@ -282,8 +282,8 @@ func TestTestOverviewKeepsMissingFieldsAbsent(t *testing.T) {
 		MaximumScore:       "-1点",
 		TimeLimitMinutes:   "-",
 		ResultsAvailableAt: "-",
-	}, workerproto.TestStatus_TEST_STATUS_IN_PROGRESS)
-	if overview.GetStatus() != workerproto.TestStatus_TEST_STATUS_COMPLETED ||
+	}, protocol.TestStatus_TEST_STATUS_IN_PROGRESS)
+	if overview.GetStatus() != protocol.TestStatus_TEST_STATUS_COMPLETED ||
 		overview.GetQuestionCount() != 1 || overview.MaximumScore != nil ||
 		overview.TimeLimitMinutes != nil || overview.AttemptNumber != nil ||
 		overview.RemainingAttempts != nil || overview.Precautions != nil ||
@@ -297,7 +297,7 @@ func TestTestOverviewReadsAttemptNumberAndRemainingAttempts(t *testing.T) {
 	overview := parseTestOverview(testOverviewPage{
 		AttemptNumber:     "3回目",
 		RemainingAttempts: "残り0回",
-	}, workerproto.TestStatus_TEST_STATUS_IN_PROGRESS)
+	}, protocol.TestStatus_TEST_STATUS_IN_PROGRESS)
 	if overview.GetAttemptNumber() != 3 ||
 		overview.RemainingAttempts == nil || overview.GetRemainingAttempts() != 0 {
 		t.Fatal(overview)
@@ -306,7 +306,7 @@ func TestTestOverviewReadsAttemptNumberAndRemainingAttempts(t *testing.T) {
 		malformed := parseTestOverview(testOverviewPage{
 			AttemptNumber:     "3回まで",
 			RemainingAttempts: value,
-		}, workerproto.TestStatus_TEST_STATUS_NOT_STARTED)
+		}, protocol.TestStatus_TEST_STATUS_NOT_STARTED)
 		if malformed.AttemptNumber != nil || malformed.RemainingAttempts != nil {
 			t.Fatal(malformed)
 		}
@@ -314,7 +314,7 @@ func TestTestOverviewReadsAttemptNumberAndRemainingAttempts(t *testing.T) {
 }
 
 func TestQuestionnaireKeepsMissingMetadataAbsent(t *testing.T) {
-	status := workerproto.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNANSWERED
+	status := protocol.QuestionnaireStatus_QUESTIONNAIRE_STATUS_UNANSWERED
 	questionnaire := parseQuestionnaire(questionnairePage{
 		PublicationPeriod:  "-",
 		ResultsAvailableAt: "-",
