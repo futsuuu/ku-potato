@@ -9,6 +9,7 @@
   --app-line-strong: #b8b8b8;
   --app-surface: #f4f7fb;
   --app-danger: #b91c1c;
+  --app-success: #15803d;
   --app-link-underline: color-mix(in srgb, currentColor 35%, transparent);
   --app-frosted: color-mix(in srgb, var(--app-canvas) 85%, transparent);
 
@@ -75,5 +76,6 @@
     --app-line-strong: #5c5c5c;
     --app-surface: #242932;
     --app-danger: #fca5a5;
+    --app-success: #86efac;
   }
 }

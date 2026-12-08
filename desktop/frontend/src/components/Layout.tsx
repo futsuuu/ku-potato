@@ -5,7 +5,7 @@ import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { useWorkspace } from "../workspace";
 import LoadingPage from "./LoadingPage";
-import Authentication from "./Authentication";
+import AuthenticationPanel from "./AuthenticationPanel";
 
 function NavigationLink(props: {
   href: string;
@@ -56,16 +56,10 @@ export default function Layout(props: { children: JSX.Element }) {
             期限前の課題
           </NavigationLink>
         </nav>
-        <div class="sidebar-authentication">
-          <Authentication
-            api={workspace.api}
-            title="工学院 統合認証"
-            onLogin={() => void workspace.loadCourses("true")}
-          >
-            <p class="muted-note">保存済みの講義・教材はログイン前も閲覧できます。</p>
-          </Authentication>
-          <Authentication api={workspace.api.google} title="Google（@g.kogakuin.jp）" />
-        </div>
+        <AuthenticationPanel
+          api={workspace.api}
+          onLogin={() => void workspace.loadCourses("true")}
+        />
       </aside>
       <main id="main-content" class="main-content" tabindex="-1">
         <Loading on={location.pathname} fallback={<LoadingPage />}>
