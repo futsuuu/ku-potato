@@ -3,6 +3,7 @@ import { action } from "storybook/actions";
 import type { Schema } from "../../api";
 import { createStoryAPI } from "../../../.storybook/fixtures";
 import ResourceRow from "./ResourceRow";
+import HoverList from "../../components/HoverList";
 
 const resource = {
   lmsResourceId: "resource-1",
@@ -22,9 +23,11 @@ const meta = {
   component: ResourceRow,
   decorators: [
     createJSXDecorator((Story) => (
-      <ul class="item-list">
-        <Story />
-      </ul>
+      <HoverList>
+        <ul class="item-list resource-list">
+          <Story />
+        </ul>
+      </HoverList>
     )),
   ],
   args: {

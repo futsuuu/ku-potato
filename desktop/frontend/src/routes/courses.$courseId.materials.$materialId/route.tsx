@@ -7,6 +7,7 @@ import MaterialInfo from "../../components/MaterialInfo";
 import MaterialIcon from "../../components/MaterialIcon";
 import ResourceRow from "./ResourceRow";
 import PageHeader from "../../components/PageHeader";
+import HoverList from "../../components/HoverList";
 import Progress from "../../components/Progress";
 import ReportContent from "./ReportContent";
 import TestOverviewContent from "./TestOverviewContent";
@@ -92,7 +93,7 @@ export default function MaterialDetail() {
         ]}
         icon={
           <Show when={detail.data()?.material}>
-            {(material) => <MaterialIcon type={material().type} />}
+            {(material) => <MaterialIcon type={material().type} open />}
           </Show>
         }
       >
@@ -117,29 +118,31 @@ export default function MaterialDetail() {
                 <h2>資料</h2>
                 <span class="muted-note tnum">{detail.data()?.resources?.length ?? 0}件</span>
               </div>
-              <ul class="item-list">
-                <For
-                  each={detail.data()?.resources ?? []}
-                  fallback={
-                    <li class="no-content">
-                      {detail.pending()
-                        ? "資料を読み込んでいます。"
-                        : detail.data()?.material.archived
-                          ? "過去に取得した資料データがありません。"
-                          : "資料がありません。"}
-                    </li>
-                  }
-                >
-                  {(resource) => (
-                    <ResourceRow
-                      api={workspace.api}
-                      materialId={materialId()}
-                      resource={resource}
-                      reload={() => void load(materialId(), "false")}
-                    />
-                  )}
-                </For>
-              </ul>
+              <HoverList>
+                <ul class="item-list resource-list">
+                  <For
+                    each={detail.data()?.resources ?? []}
+                    fallback={
+                      <li class="no-content">
+                        {detail.pending()
+                          ? "資料を読み込んでいます。"
+                          : detail.data()?.material.archived
+                            ? "過去に取得した資料データがありません。"
+                            : "資料がありません。"}
+                      </li>
+                    }
+                  >
+                    {(resource) => (
+                      <ResourceRow
+                        api={workspace.api}
+                        materialId={materialId()}
+                        resource={resource}
+                        reload={() => void load(materialId(), "false")}
+                      />
+                    )}
+                  </For>
+                </ul>
+              </HoverList>
             </>
           }
         >

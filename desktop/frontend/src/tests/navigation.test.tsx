@@ -273,8 +273,12 @@ it("navigates full course/material links and restores browser back/forward", asy
   );
   expect(window.location.pathname).toBe("/courses/C%201");
   await vi.waitFor(() => expect(document.querySelector("a.item-link")).not.toBeNull());
+  expect(document.querySelector("a.item-link .lucide-folder-closed")).not.toBeNull();
+  expect(document.querySelector("a.item-link .lucide-folder-open")).toBeNull();
   click("a.item-link");
   await title(material.name);
+  expect(document.querySelector(".page-header .lucide-folder-open")).not.toBeNull();
+  expect(document.querySelector(".page-header .lucide-folder-closed")).toBeNull();
   expect(api.detail).toHaveBeenCalledWith("M 1", "auto", expect.anything());
   document.querySelector(".page-content")!.scrollTop = 200;
   window.history.back();

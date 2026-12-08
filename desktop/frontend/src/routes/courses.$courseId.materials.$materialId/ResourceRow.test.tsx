@@ -54,6 +54,9 @@ function mount(resource: Schema["Resource"]) {
     () => <ResourceRow api={api} materialId="SRY1" resource={resource} reload={reload} />,
     document.body,
   );
+  for (const menu of document.querySelectorAll<HTMLElement>("[popover]")) {
+    Object.defineProperty(menu, "hidePopover", { value: vi.fn() });
+  }
 }
 function click(label: string) {
   const button = [...document.querySelectorAll("button")].find((b) =>
@@ -62,6 +65,106 @@ function click(label: string) {
   expect(button).toBeDefined();
   button!.click();
 }
+
+it("shows a decorative file icon before the resource name", () => {
+  mount(base);
+  const main = document.querySelector(".resource-main")!;
+  const icon = main.querySelector(".lucide-file")!;
+  expect(main.firstElementChild).toBe(icon);
+  expect(icon.getAttribute("aria-hidden")).toBe("true");
+  expect(icon.nextElementSibling?.textContent).toBe(base.name);
+  expect(main.querySelector(".lucide-folder-closed")).toBeNull();
+});
+
+it("groups secondary actions in a popover without reserving empty feedback or action rows", () => {
+  mount({ ...drive, googleDrive: { kind: "file", id: "drive_file", savedFile } });
+  const trigger = document.querySelector<HTMLButtonElement>(".resource-menu-toggle")!;
+  const menu = document.querySelector<HTMLElement>(".resource-menu")!;
+  expect(trigger.getAttribute("aria-label")).toBe("Handoutの情報と操作");
+  expect(trigger.getAttribute("popovertarget")).toBe(menu.id);
+  expect(menu.getAttribute("popover")).toBe("auto");
+  expect(menu.querySelectorAll("button")).toHaveLength(2);
+  expect(menu.querySelector("button[autofocus]")?.textContent).toContain("リンクを開く");
+  expect(document.querySelector(".resource-heading")?.contains(trigger)).toBe(true);
+  expect(document.querySelector(".resource-actions")).toBeNull();
+  expect(document.querySelector(".operation-feedback")).toBeNull();
+});
+
+it.each([
+  [{ ...base, type: "file" as const, url: undefined }, "ファイル"],
+  [{ ...base, type: "unknown" as const, url: undefined }, "未対応"],
+] as const)("keeps metadata accessible without secondary actions: %s", (resource, type) => {
+  mount(resource);
+  const menu = document.querySelector<HTMLElement>(".resource-menu")!;
+  expect(document.querySelector(".resource-menu-toggle")).not.toBeNull();
+  expect(menu.hasAttribute("autofocus")).toBe(true);
+  expect(menu.querySelector("button")).toBeNull();
+  expect(menu.querySelector(".resource-info")?.textContent).toContain(type);
+  expect(document.querySelector(".resource-type")).toBeNull();
+  expect(document.querySelector(".operation-feedback")).toBeNull();
+});
+
+it.each([
+  ["unviewed", "未閲覧"],
+  ["viewed", "閲覧済み"],
+  ["unknown", "不明"],
+] as const)("puts the %s reading status in the menu", (status, label) => {
+  mount({ ...base, status });
+  const info = document.querySelector(".resource-info")!;
+  expect([...info.querySelectorAll("dt")].map((element) => element.textContent)).toEqual([
+    "種類",
+    "閲覧状況",
+  ]);
+  expect([...info.querySelectorAll("dd")].map((element) => element.textContent)).toEqual([
+    "外部リンク",
+    label,
+  ]);
+  expect(document.querySelector(".resource-main")?.textContent).not.toContain(label);
+  expect(document.querySelector(".resource-archived")).toBeNull();
+});
+
+it.each([false, true])("marks private resources beside their name with savedFile=%s", (saved) => {
+  mount({
+    ...base,
+    type: "file",
+    url: undefined,
+    archived: true,
+    savedFile: saved ? savedFile : undefined,
+  });
+  const main = document.querySelector<HTMLButtonElement>(".resource-main")!;
+  const icon = main.querySelector<HTMLElement>(".resource-archived")!;
+  expect(icon.getAttribute("role")).toBe("img");
+  expect(icon.getAttribute("aria-label")).toBe("非公開");
+  expect(icon.title).toBe("現在は公開されていません。過去に取得した資料です。");
+  expect(main.querySelector(".budoux-text")?.nextElementSibling).toBe(icon);
+  expect(main.disabled).toBe(!saved);
+  expect(document.querySelector(".resource-info")?.textContent).toContain(
+    "非公開（過去の取得データ）",
+  );
+  expect(document.querySelector(".resource-row > .muted-note")).toBeNull();
+});
+
+it("shows feedback only while downloading and disables the menu until completion", async () => {
+  let complete: (() => void) | undefined;
+  api.googleDrive.download.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = () => resolve({ file: savedFile, downloadUrl: "/file" });
+      }),
+  );
+  mount({ ...drive, googleDrive: { kind: "file", id: "drive_file", savedFile } });
+  const menu = document.querySelector<HTMLElement>(".resource-menu")!;
+  const trigger = document.querySelector<HTMLButtonElement>(".resource-menu-toggle")!;
+  click("再ダウンロード");
+  expect(menu.hidePopover).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(document.querySelector(".operation-progress")).not.toBeNull());
+  expect(trigger.disabled).toBe(true);
+  expect(document.querySelector<HTMLButtonElement>(".resource-main")?.disabled).toBe(true);
+  complete?.();
+  await vi.waitFor(() => expect(trigger.disabled).toBe(false));
+  expect(document.querySelector(".operation-feedback")).toBeNull();
+  expect(api.googleDrive.openFile).not.toHaveBeenCalled();
+});
 
 it("downloads and opens an unsaved LMS file with the default application", async () => {
   mount({ ...base, type: "file", url: undefined });
