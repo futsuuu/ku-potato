@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { render } from "@solidjs/web";
+import { flush } from "solid-js";
 import { createRouter, hashHistory } from "@solidjs/router";
 import { fileRoutes } from "@solidjs/router/fs";
 import { pageRoutes } from "virtual:file-routes";
@@ -97,7 +98,8 @@ const api = {
   google: {
     ...createAPI("http://localhost").google,
     auth: vi.fn(async () => ({ status: "authenticated" as const })),
-    check: vi.fn(async () => ({ status: "unauthenticated" as const })),
+    login: vi.fn<API["google"]["login"]>(async () => ({ status: "authenticated" })),
+    check: vi.fn<API["google"]["check"]>(async () => ({ status: "unauthenticated" })),
   },
   courses: vi.fn<API["courses"]>(async () => [course]),
   assignments: vi.fn<API["assignments"]>(async () => ({ assignments: [], failures: [] })),
@@ -172,25 +174,84 @@ it("keeps Google and LMS authentication independent across route changes", async
   mount("/");
   await title("講義一覧");
   const google = document.querySelector('section[aria-label="Google（@g.kogakuin.jp）"]');
-  const lms = document.querySelector('section[aria-label="工学院 統合認証"]');
-  await vi.waitFor(() => expect(google?.textContent).toContain("ログイン済み"));
-  expect(lms?.textContent).toContain("未ログイン");
-  const check = [...(google?.querySelectorAll("button") ?? [])].find((button) =>
-    button.textContent?.includes("認証状態を確認"),
+  const lms = document.querySelector('section[aria-label="統合認証システム"]');
+  const panel = document.querySelector(".authentication-panel");
+  expect(document.querySelectorAll(".authentication-panel")).toHaveLength(1);
+  expect(panel?.getAttribute("tabindex")).toBe("0");
+  expect(panel?.getAttribute("aria-label")).toBe("認証");
+  expect(google?.parentElement).toBe(panel);
+  expect(lms?.parentElement).toBe(panel);
+  await vi.waitFor(() =>
+    expect(google?.querySelector(".authentication-state")?.getAttribute("aria-label")).toBe(
+      "ログイン済み",
+    ),
   );
-  expect(check).toBeDefined();
+  expect(lms?.querySelector(".authentication-title")?.textContent).toBe("統合認証システム");
+  expect(lms?.querySelector(".authentication-state")?.getAttribute("aria-label")).toBe(
+    "未ログイン",
+  );
+  const check = google?.querySelector<HTMLButtonElement>('button[title="認証状態を確認"]');
+  expect(check?.textContent).toBe("認証状態を確認");
   check?.click();
-  await vi.waitFor(() => expect(google?.textContent).toContain("未ログイン"));
+  await vi.waitFor(() =>
+    expect(google?.querySelector(".authentication-state")?.getAttribute("aria-label")).toBe(
+      "未ログイン",
+    ),
+  );
+  expect(google?.querySelector(".app-button")?.textContent).toBe("ブラウザでログイン");
   expect(api.google.check).toHaveBeenCalledOnce();
-  expect(lms?.textContent).toContain("未ログイン");
+  expect(lms?.querySelector(".authentication-state")?.getAttribute("aria-label")).toBe(
+    "未ログイン",
+  );
   document.querySelector<HTMLAnchorElement>('nav a[href="/assignments"]')?.click();
   await title("期限前の課題");
   expect(
-    document.querySelector('section[aria-label="Google（@g.kogakuin.jp）"]')?.textContent,
-  ).toContain("未ログイン");
+    document
+      .querySelector('section[aria-label="Google（@g.kogakuin.jp）"] .authentication-state')
+      ?.getAttribute("aria-label"),
+  ).toBe("未ログイン");
   expect(api.google.auth).toHaveBeenCalledOnce();
   expect(api.auth).toHaveBeenCalledOnce();
 }, 15000);
+
+it("allows Google browser login after a successful check without affecting LMS authentication", async () => {
+  api.google.check.mockResolvedValueOnce({ status: "authenticated" });
+  mount("/");
+  await title("講義一覧");
+  const google = document.querySelector('section[aria-label="Google（@g.kogakuin.jp）"]')!;
+  const lms = document.querySelector('section[aria-label="統合認証システム"]')!;
+  const check = google.querySelector<HTMLButtonElement>(".authentication-action-button")!;
+  const login = google.querySelector<HTMLButtonElement>(".authentication-login-button")!;
+  await vi.waitFor(() => expect(login.disabled).toBe(false));
+  expect(login.textContent).toBe("ブラウザでログイン");
+  expect(google.querySelector('[role="alert"]')).toBeNull();
+  check.click();
+  flush();
+  await vi.waitFor(() => {
+    expect(check.disabled).toBe(false);
+    expect(login.disabled).toBe(false);
+  });
+  expect(api.google.check).toHaveBeenCalledOnce();
+  expect(api.google.login).not.toHaveBeenCalled();
+  expect(google.querySelector(".authentication-state")?.getAttribute("data-status")).toBe(
+    "authenticated",
+  );
+  expect(google.querySelector(".authentication-login-button")).toBe(login);
+  expect(login.disabled).toBe(false);
+  login.click();
+  flush();
+  await vi.waitFor(() => expect(login.disabled).toBe(false));
+  expect(api.google.login).toHaveBeenCalledOnce();
+  expect(google.querySelector(".authentication-state")?.getAttribute("data-status")).toBe(
+    "authenticated",
+  );
+  expect(lms.querySelector(".authentication-state")?.getAttribute("data-status")).toBe(
+    "unauthenticated",
+  );
+  expect(api.courses).toHaveBeenCalledOnce();
+  expect(api.auth).toHaveBeenCalledOnce();
+  expect(api.google.auth).toHaveBeenCalledOnce();
+});
 
 function click(selector: string) {
   const link = document.querySelector<HTMLAnchorElement>(selector);

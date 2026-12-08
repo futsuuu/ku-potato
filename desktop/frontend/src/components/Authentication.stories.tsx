@@ -8,14 +8,12 @@ const meta = {
   component: Authentication,
   args: {
     api: createStoryAPI(),
-    title: "工学院 統合認証",
+    title: "統合認証システム",
     onLogin: action("onLogin"),
   },
   render: (args) => (
-    <div style={{ "max-width": "320px" }}>
-      <Authentication {...args}>
-        <p class="muted-note">保存済みの講義・教材はログイン前も閲覧できます。</p>
-      </Authentication>
+    <div class="authentication-panel" tabindex="0" style={{ "max-width": "320px" }}>
+      <Authentication {...args} />
     </div>
   ),
 } satisfies Meta<typeof Authentication>;
@@ -38,11 +36,55 @@ export const RegisteredDevice: Story = {
     }),
   },
 };
+export const SavedDeviceWithoutSession: Story = {
+  args: { api: createStoryAPI({ webauthn: async () => ({ registered: true }) }) },
+};
 export const Checking: Story = {
   args: { api: createStoryAPI({ auth: () => pending() }) },
 };
 export const Error: Story = {
   args: { api: createStoryAPI({ auth: unavailable }) },
+};
+export const CheckPending: Story = {
+  parameters: {
+    docs: {
+      description: { story: "Click the check button to keep authentication checking pending." },
+    },
+  },
+  args: {
+    api: createStoryAPI({
+      auth: async () => ({ status: "unknown" }),
+      check: (observe) => pending(observe, "authenticating"),
+    }),
+  },
+};
+export const CheckFailed: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Click the check button to display a check failure, then retry checking or log in with the browser.",
+      },
+    },
+  },
+  args: {
+    api: createStoryAPI({ auth: async () => ({ status: "authenticated" }), check: unavailable }),
+  },
+};
+export const RegisterPending: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: "Hover over the panel and register a device to show long inline progress.",
+      },
+    },
+  },
+  args: {
+    api: createStoryAPI({
+      auth: async () => ({ status: "authenticated" }),
+      register: (observe) => pending(observe, "registering"),
+    }),
+  },
 };
 export const LoginPending: Story = {
   parameters: {

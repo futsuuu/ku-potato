@@ -22,6 +22,7 @@
 
 .app-button:has(> .icon),
 .navigation-link,
+.authentication-title,
 .material-name,
 .breadcrumb-current:has(> :not(.page-title)) {
   display: grid;
@@ -37,6 +38,15 @@
 .app-button:enabled:hover {
   background: var(--app-surface);
   border-color: var(--app-line-strong);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .muted-note,
@@ -320,6 +330,7 @@
 }
 
 .sidebar {
+  --app-sidebar-padding: var(--app-space-section);
   position: fixed;
   inset-block: 0;
   left: 0;
@@ -331,7 +342,7 @@
   overflow-y: auto;
   border-right: var(--app-border-thin) solid var(--app-line);
   background: var(--app-canvas);
-  padding: var(--app-space-section);
+  padding: var(--app-sidebar-padding);
 }
 
 .app-navigation {
@@ -354,40 +365,109 @@
   color: var(--app-accent);
 }
 
-.sidebar-authentication {
-  margin-top: auto;
+.authentication-panel {
   display: flex;
   flex-direction: column;
   gap: var(--app-space-section);
-}
-
-.authentication {
-  display: flex;
-  flex-direction: column;
-  gap: var(--app-space-md);
   border-top: var(--app-border-thin) solid var(--app-line);
   padding-top: var(--app-space-section);
   font-size: var(--app-font-small);
 }
 
-.secondary-auth-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--app-space-sm);
-  padding-block: var(--app-space-xs);
-  text-align: left;
-  font-size: var(--app-font-small);
+.sidebar > .authentication-panel {
+  position: relative;
+  isolation: isolate;
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.sidebar > .authentication-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--app-sidebar-padding));
+  z-index: -1;
+}
+
+.authentication-panel:focus-visible {
+  outline: var(--app-focus-width) solid var(--app-accent);
+  outline-offset: var(--app-focus-width);
+}
+
+.authentication-state {
+  display: flex;
   color: var(--app-muted);
 }
 
-.secondary-auth-button:hover {
-  color: var(--app-ink);
+.authentication-state[data-status="authenticated"] {
+  color: var(--app-success);
 }
 
-.authentication-settings {
+.authentication-state[data-status="unauthenticated"] {
+  color: var(--app-danger);
+}
+
+.authentication-state .icon {
+  opacity: 1;
+}
+
+.authentication-actions,
+.authentication-device {
   display: grid;
-  margin-top: var(--app-space-sm);
-  gap: var(--app-space-sm);
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--app-emphasis-motion-duration) ease,
+    opacity var(--app-emphasis-motion-duration) ease,
+    visibility 0s linear var(--app-emphasis-motion-duration);
+}
+
+.authentication-panel:is(:hover, :focus-within) .authentication-actions,
+.authentication[data-expanded="true"] .authentication-actions,
+.authentication-device[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: inherit;
+  transition-delay: 0s;
+}
+
+.authentication-buttons,
+.authentication-device-content {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.authentication-buttons button {
+  flex-shrink: 0;
+  min-width: 0;
+  margin-top: var(--app-space-md);
+  margin-bottom: 1px;
+}
+
+.authentication-buttons button:focus-visible {
+  outline-offset: calc(-1 * var(--app-focus-width));
+}
+
+.authentication-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.authentication-spinner {
+  animation: progress-spin 1s linear infinite;
+}
+
+@media (hover: none) {
+  .authentication-actions {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
 }
 
 .main-content {
@@ -679,7 +759,8 @@
     transform: none;
   }
 
-  .operation-progress::before {
+  .operation-progress::before,
+  .authentication-spinner {
     animation: none;
   }
 }
@@ -687,7 +768,7 @@
 /* CSS custom properties cannot be used in media conditions. */
 @media (width < 896px) {
   .sidebar {
-    padding: var(--app-space-lg);
+    --app-sidebar-padding: var(--app-space-lg);
   }
 
   .page-content {
@@ -720,7 +801,7 @@
     gap: var(--app-space-section);
     border-right: 0;
     border-bottom: var(--app-border-thin) solid var(--app-line);
-    padding: var(--app-space-section);
+    --app-sidebar-padding: var(--app-space-section);
   }
 
   .app-navigation {
@@ -733,7 +814,7 @@
     text-align: center;
   }
 
-  .authentication {
+  .sidebar > .authentication-panel {
     margin-top: 0;
   }
 
