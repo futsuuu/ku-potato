@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import BudouxText from "../../components/BudouxText";
 import ItemContent from "../../components/ItemContent";
 import PageHeader from "../../components/PageHeader";
+import HoverList from "../../components/HoverList";
 import Progress from "../../components/Progress";
 import RefreshButton from "../../components/RefreshButton";
 import { groupCourses } from "./course-groups";
@@ -41,7 +42,7 @@ function CourseRow(props: { course: Schema["Course"] }) {
       <Show
         when={props.course.availability === "available" && props.course.lmsCourseId}
         fallback={
-          <div class="course-link">
+          <div class="item-link">
             <CourseInfo course={props.course} />
             <Show when={props.course.availability !== "unavailable"}>
               <span class="muted-note">利用不可</span>
@@ -50,7 +51,7 @@ function CourseRow(props: { course: Schema["Course"] }) {
         }
       >
         {(id) => (
-          <a class="course-link linked-item" href={coursePath(id())}>
+          <a class="item-link linked-item" href={coursePath(id())}>
             <CourseInfo course={props.course} />
           </a>
         )}
@@ -78,23 +79,25 @@ export default function Courses() {
           error={workspace.courses.error()}
           status={workspace.courses.status()}
         />
-        <For
-          each={groups()}
-          fallback={
-            <p class="no-content">
-              {workspace.courses.pending() ? "講義を読み込んでいます。" : "講義がありません。"}
-            </p>
-          }
-        >
-          {(group) => (
-            <section class="course-group">
-              <h2 class="section-heading">{group.label}</h2>
-              <ul class="item-list">
-                <For each={group.courses}>{(course) => <CourseRow course={course} />}</For>
-              </ul>
-            </section>
-          )}
-        </For>
+        <HoverList>
+          <For
+            each={groups()}
+            fallback={
+              <p class="no-content">
+                {workspace.courses.pending() ? "講義を読み込んでいます。" : "講義がありません。"}
+              </p>
+            }
+          >
+            {(group) => (
+              <section class="grouped-list course-group">
+                <h2 class="group-intro">{group.label}</h2>
+                <ul class="item-list">
+                  <For each={group.courses}>{(course) => <CourseRow course={course} />}</For>
+                </ul>
+              </section>
+            )}
+          </For>
+        </HoverList>
       </div>
     </>
   );

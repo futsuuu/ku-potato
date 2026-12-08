@@ -6,6 +6,7 @@ import { coursePath, materialPath, useWorkspace } from "../../workspace";
 import BudouxText from "../../components/BudouxText";
 import MaterialSummary from "../../components/MaterialSummary";
 import PageHeader from "../../components/PageHeader";
+import HoverList from "../../components/HoverList";
 import Progress from "../../components/Progress";
 import RefreshButton from "../../components/RefreshButton";
 
@@ -49,36 +50,40 @@ export default function Assignments() {
             </p>
           )}
         </For>
-        <ul class="item-list">
-          <For
-            each={upcoming(assignments.data()?.assignments ?? [], now())}
-            fallback={
-              <li class="no-content">
-                {assignments.pending() ? "課題を読み込んでいます。" : "期限前の課題はありません。"}
-              </li>
-            }
-          >
-            {(assignment) => (
-              <li>
-                <a
-                  class="item-link linked-item"
-                  href={
-                    hasMaterialDetail(assignment.material.type)
-                      ? materialPath(assignment.lmsCourseId, assignment.material.lmsMaterialId)
-                      : coursePath(assignment.lmsCourseId)
-                  }
-                >
-                  <MaterialSummary material={assignment.material}>
-                    <span class="muted-note">
-                      <BudouxText text={workspace.courseName(assignment.lmsCourseId)} /> ·{" "}
-                      <BudouxText text={assignment.folderName} />
-                    </span>
-                  </MaterialSummary>
-                </a>
-              </li>
-            )}
-          </For>
-        </ul>
+        <HoverList>
+          <ul class="item-list">
+            <For
+              each={upcoming(assignments.data()?.assignments ?? [], now())}
+              fallback={
+                <li class="no-content">
+                  {assignments.pending()
+                    ? "課題を読み込んでいます。"
+                    : "期限前の課題はありません。"}
+                </li>
+              }
+            >
+              {(assignment) => (
+                <li>
+                  <a
+                    class="item-link linked-item"
+                    href={
+                      hasMaterialDetail(assignment.material.type)
+                        ? materialPath(assignment.lmsCourseId, assignment.material.lmsMaterialId)
+                        : coursePath(assignment.lmsCourseId)
+                    }
+                  >
+                    <MaterialSummary material={assignment.material}>
+                      <span class="muted-note">
+                        <BudouxText text={workspace.courseName(assignment.lmsCourseId)} /> ·{" "}
+                        <BudouxText text={assignment.folderName} />
+                      </span>
+                    </MaterialSummary>
+                  </a>
+                </li>
+              )}
+            </For>
+          </ul>
+        </HoverList>
       </div>
     </>
   );
