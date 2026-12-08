@@ -721,8 +721,15 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--app-space-md);
   padding: var(--app-space-lg);
+}
+
+.resource-row > .operation-feedback {
+  min-block-size: 0;
+}
+
+.resource-row > .operation-feedback:has(.operation-progress, .error-message) {
+  margin-block-start: var(--app-space-md);
 }
 
 .resource-row:has(.resource-main:focus-visible) {

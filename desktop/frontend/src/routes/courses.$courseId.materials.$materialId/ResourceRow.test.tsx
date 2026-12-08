@@ -76,7 +76,7 @@ it("shows a decorative file icon before the resource name", () => {
   expect(main.querySelector(".lucide-folder-closed")).toBeNull();
 });
 
-it("groups secondary actions in a popover without reserving empty feedback or action rows", () => {
+it("groups secondary actions in a popover and keeps idle feedback empty", () => {
   mount({ ...drive, googleDrive: { kind: "file", id: "drive_file", savedFile } });
   const trigger = document.querySelector<HTMLButtonElement>(".resource-menu-toggle")!;
   const menu = document.querySelector<HTMLElement>(".resource-menu")!;
@@ -87,7 +87,8 @@ it("groups secondary actions in a popover without reserving empty feedback or ac
   expect(menu.querySelector("button[autofocus]")?.textContent).toContain("リンクを開く");
   expect(document.querySelector(".resource-heading")?.contains(trigger)).toBe(true);
   expect(document.querySelector(".resource-actions")).toBeNull();
-  expect(document.querySelector(".operation-feedback")).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).toBe("");
+  expect(document.querySelector(".operation-progress")).toBeNull();
 });
 
 it.each([
@@ -101,7 +102,8 @@ it.each([
   expect(menu.querySelector("button")).toBeNull();
   expect(menu.querySelector(".resource-info")?.textContent).toContain(type);
   expect(document.querySelector(".resource-type")).toBeNull();
-  expect(document.querySelector(".operation-feedback")).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).toBe("");
+  expect(document.querySelector(".operation-progress")).toBeNull();
 });
 
 it.each([
@@ -144,7 +146,7 @@ it.each([false, true])("marks private resources beside their name with savedFile
   expect(document.querySelector(".resource-row > .muted-note")).toBeNull();
 });
 
-it("shows feedback only while downloading and disables the menu until completion", async () => {
+it("keeps the live region mounted across downloads and disables the menu until completion", async () => {
   let complete: (() => void) | undefined;
   api.googleDrive.download.mockImplementationOnce(
     () =>
@@ -155,14 +157,27 @@ it("shows feedback only while downloading and disables the menu until completion
   mount({ ...drive, googleDrive: { kind: "file", id: "drive_file", savedFile } });
   const menu = document.querySelector<HTMLElement>(".resource-menu")!;
   const trigger = document.querySelector<HTMLButtonElement>(".resource-menu-toggle")!;
+  const feedback = document.querySelector(".operation-feedback")!;
+  const status = document.querySelector('[role="status"]')!;
+  expect(status).not.toBeNull();
+  expect(status.textContent).toBe("");
+  expect(status.getAttribute("aria-live")).toBe("polite");
+  expect(status.getAttribute("aria-atomic")).toBe("true");
   click("再ダウンロード");
   expect(menu.hidePopover).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(document.querySelector(".operation-progress")).not.toBeNull());
   expect(trigger.disabled).toBe(true);
   expect(document.querySelector<HTMLButtonElement>(".resource-main")?.disabled).toBe(true);
+  expect(document.querySelector('[role="status"]')).toBe(status);
+  expect(status.textContent).toBe("読み込み中");
   complete?.();
-  await vi.waitFor(() => expect(trigger.disabled).toBe(false));
-  expect(document.querySelector(".operation-feedback")).toBeNull();
+  await vi.waitFor(() => {
+    expect(trigger.disabled).toBe(false);
+    expect(status.textContent).toBe("");
+  });
+  expect(document.querySelector(".operation-feedback")).toBe(feedback);
+  expect(document.querySelector('[role="status"]')).toBe(status);
+  expect(document.querySelector(".operation-progress")).toBeNull();
   expect(api.googleDrive.openFile).not.toHaveBeenCalled();
 });
 
@@ -227,12 +242,23 @@ it("opens Google Drive folders externally without using file download APIs", asy
 it("shows Google Drive failures without losing the saved file", async () => {
   api.googleDrive.download.mockRejectedValueOnce(new Error("download failed"));
   mount({ ...drive, googleDrive: { kind: "file", id: "drive_file", savedFile } });
+  const status = document.querySelector('[role="status"]')!;
+  expect(status).not.toBeNull();
   click("再ダウンロード");
-  await vi.waitFor(() => expect(document.body.textContent).toContain("download failed"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("download failed"),
+  );
+  expect(document.querySelector('[role="status"]')).toBe(status);
+  expect(status.textContent).toBe("");
   expect(api.googleDrive.openFile).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   click("Handout");
-  await vi.waitFor(() => expect(api.googleDrive.openFile).toHaveBeenCalledWith("drive_file"));
+  await vi.waitFor(() => {
+    expect(api.googleDrive.openFile).toHaveBeenCalledWith("drive_file");
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(status.textContent).toBe("");
+  });
+  expect(document.querySelector('[role="status"]')).toBe(status);
 });
 
 it.each([false, true])(
