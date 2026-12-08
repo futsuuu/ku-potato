@@ -138,6 +138,10 @@
   align-items: center;
 }
 
+.operation-feedback {
+  min-block-size: calc(var(--app-font-small) * var(--app-leading-body) + 2 * var(--app-space-sm));
+}
+
 .operation-progress {
   display: flex;
   flex-wrap: wrap;
@@ -145,6 +149,24 @@
   padding-block: var(--app-space-sm);
   font-size: var(--app-font-small);
   color: var(--app-muted);
+}
+
+.operation-progress::before {
+  content: "";
+  flex-shrink: 0;
+  align-self: center;
+  width: 1em;
+  height: 1em;
+  border: var(--app-focus-width) solid var(--app-line);
+  border-top-color: var(--app-muted);
+  border-radius: 50%;
+  animation: progress-spin 1s linear infinite;
+}
+
+@keyframes progress-spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 .refresh-button {
@@ -655,6 +677,10 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.app-button, .refresh-button):enabled:active {
     transform: none;
+  }
+
+  .operation-progress::before {
+    animation: none;
   }
 }
 
