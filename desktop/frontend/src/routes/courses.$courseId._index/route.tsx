@@ -8,6 +8,7 @@ import MaterialSummary from "../../components/MaterialSummary";
 import LmsHtmlContent from "../../components/LmsHtmlContent";
 import BudouxText from "../../components/BudouxText";
 import PageHeader from "../../components/PageHeader";
+import HoverList from "../../components/HoverList";
 import Progress from "../../components/Progress";
 import RefreshButton from "../../components/RefreshButton";
 
@@ -44,56 +45,58 @@ export default function Materials() {
           error={materials.error()}
           status={materials.status()}
         />
-        <For
-          each={materials.data()?.folders ?? []}
-          fallback={
-            <p class="no-content">
-              {materials.pending() ? "教材を読み込んでいます。" : "教材がありません。"}
-            </p>
-          }
-        >
-          {(folder) => (
-            <section class="folder-section">
-              <div class="folder-intro">
-                <h3>
-                  <BudouxText text={folder.name} />
-                </h3>
-                <Show when={folder.classDate}>
-                  <small class="folder-date muted-note tnum">
-                    授業日: {formatDate(folder.classDate!)}
-                  </small>
-                </Show>
-                <LmsHtmlContent html={folder.descriptionHtml ?? ""} kind="folder" />
-              </div>
-              <ul class="item-list">
-                <For
-                  each={folder.materials ?? []}
-                  fallback={<li class="folder-empty">このフォルダに教材はありません。</li>}
-                >
-                  {(material) => (
-                    <li>
-                      <Show
-                        when={hasMaterialDetail(material.type)}
-                        fallback={
-                          <div class="item-link">
-                            <MaterialSummary material={material} />
-                          </div>
-                        }
-                      >
-                        <a
-                          class="item-link linked-item"
-                          href={materialPath(courseId(), material.lmsMaterialId)}
+        <HoverList>
+          <For
+            each={materials.data()?.folders ?? []}
+            fallback={
+              <p class="no-content">
+                {materials.pending() ? "教材を読み込んでいます。" : "教材がありません。"}
+              </p>
+            }
+          >
+            {(folder) => (
+              <section class="grouped-list">
+                <div class="group-intro">
+                  <h3>
+                    <BudouxText text={folder.name} />
+                  </h3>
+                  <Show when={folder.classDate}>
+                    <small class="folder-date muted-note tnum">
+                      授業日: {formatDate(folder.classDate!)}
+                    </small>
+                  </Show>
+                  <LmsHtmlContent html={folder.descriptionHtml ?? ""} kind="folder" />
+                </div>
+                <ul class="item-list">
+                  <For
+                    each={folder.materials ?? []}
+                    fallback={<li class="folder-empty">このフォルダに教材はありません。</li>}
+                  >
+                    {(material) => (
+                      <li>
+                        <Show
+                          when={hasMaterialDetail(material.type)}
+                          fallback={
+                            <div class="item-link">
+                              <MaterialSummary material={material} />
+                            </div>
+                          }
                         >
-                          <MaterialSummary material={material} />
-                        </a>
-                      </Show>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </section>
-          )}
-        </For>
+                          <a
+                            class="item-link linked-item"
+                            href={materialPath(courseId(), material.lmsMaterialId)}
+                          >
+                            <MaterialSummary material={material} />
+                          </a>
+                        </Show>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </section>
+            )}
+          </For>
+        </HoverList>
       </div>
     </>
   );

@@ -263,9 +263,9 @@ function click(selector: string) {
 it("navigates full course/material links and restores browser back/forward", async () => {
   mount("/");
   await title("講義一覧");
-  await vi.waitFor(() => expect(document.querySelector(".course-link")).not.toBeNull());
+  await vi.waitFor(() => expect(document.querySelector(".grouped-list .item-link")).not.toBeNull());
   document.querySelector(".page-content")!.scrollTop = 200;
-  click(".course-link");
+  click(".item-link");
   await title(course.name);
   expect(document.querySelector(".page-content")?.scrollTop).toBe(0);
   expect(document.querySelector('nav[aria-label="パンくずリスト"] a[href="/"]')?.textContent).toBe(
@@ -290,7 +290,7 @@ it("shows a sanitized folder description beneath its name", async () => {
   mount("/courses/C%201");
   await title(course.name);
   await vi.waitFor(() => expect(document.querySelector(".folder-description")).not.toBeNull());
-  const heading = document.querySelector(".folder-section > div")!;
+  const heading = document.querySelector(".grouped-list > div")!;
   expect(heading.querySelector("h3")?.textContent).toBe("第1回");
   expect(heading.querySelector(".folder-description")?.textContent).toBe("今週の教材です。案内");
   expect(heading.querySelector(".folder-description script")).toBeNull();
@@ -696,14 +696,14 @@ it.each([
     api.courses.mockRejectedValueOnce(new Error("同期に失敗しました。"));
   }
   mount("/");
-  await vi.waitFor(() => expect(document.querySelector(".course-link")).not.toBeNull());
+  await vi.waitFor(() => expect(document.querySelector(".item-link")).not.toBeNull());
   const sync = document.querySelector<HTMLButtonElement>(".page-header button")!;
   await vi.waitFor(() => expect(sync.disabled).toBe(false));
   sync.click();
   await vi.waitFor(() =>
     expect(document.querySelector(".page-content")?.textContent).toContain(expected),
   );
-  expect(document.querySelector(".course-link")?.textContent).toContain(course.name);
+  expect(document.querySelector(".item-link")?.textContent).toContain(course.name);
   expect(api.courses).toHaveBeenLastCalledWith("true", expect.anything());
   expect(sync.disabled).toBe(outcome === "pending");
 });
