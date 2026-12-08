@@ -38,14 +38,10 @@ func (i *KogakuinSSO) Status(ctx context.Context) (bool, error) {
 	return err == nil, err
 }
 
-// SSOCookies verifies that SSO alone can establish a new LMS session. An existing
-// LMS or university authentication session is not evidence that SSO is valid.
 func (i *KogakuinSSO) SSOCookies(ctx context.Context) ([]*network.CookieParam, error) {
 	return i.ssoCookies(ctx, false)
 }
 
-// RenewSSOCookies uses the same verification as SSOCookies: neither can bypass
-// SSO using an existing LMS session. Only refreshed SSO cookies are persisted.
 func (i *KogakuinSSO) RenewSSOCookies(ctx context.Context) ([]*network.CookieParam, error) {
 	return i.ssoCookies(ctx, false)
 }

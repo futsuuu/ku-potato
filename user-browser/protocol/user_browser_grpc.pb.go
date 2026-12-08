@@ -31,13 +31,43 @@ const (
 // UserBrowserServiceClient is the client API for UserBrowserService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// Each RPC requires exactly one x-ku-potato-user-browser-token metadata value
+// matching the service token. Otherwise it returns UNAUTHENTICATED.
+//
+// Classified failures return FAILED_PRECONDITION with a Failure detail. Branch
+// on Failure.reason, not the message text. Cancellation and deadline expiry
+// return CANCELED and DEADLINE_EXCEEDED, respectively.
 type UserBrowserServiceClient interface {
+	// Does not prompt for user interaction unless interactive is true.
+	// Interactive Google login clears existing Google cookies before sign-in.
+	// A failed or canceled attempt can leave the user signed out.
 	Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error)
+	// Checks authentication without prompting for user interaction. Returns
+	// authenticated = false when login is required, not when the check fails.
 	Status(ctx context.Context, in *StatusRequest, opts ...grpc.CallOption) (*StatusResponse, error)
+	// Stores the credential locally before submitting enrollment to Kogakuin
+	// SSO. Failure or cancellation can leave a local credential behind.
+	// Does not prompt for user interaction unless interactive is true.
+	//
+	// If the registration check finds an existing local credential, including
+	// on retry, it returns FAILURE_REASON_CONFLICT. An earlier error, such as
+	// FAILURE_REASON_BROWSER_START, can take precedence.
 	RegisterWebAuthn(ctx context.Context, in *RegisterWebAuthnRequest, opts ...grpc.CallOption) (*RegisterWebAuthnResponse, error)
+	// Reports whether a local credential is stored, not whether the provider
+	// still accepts it. Unreadable or invalid stored credentials return
+	// FAILURE_REASON_AUTHENTICATION_STORAGE rather than registered = false.
 	WebAuthnRegistrationStatus(ctx context.Context, in *WebAuthnRegistrationStatusRequest, opts ...grpc.CallOption) (*WebAuthnRegistrationStatusResponse, error)
+	// Deletes only the local credential, without revoking it with the provider.
+	// Succeeds even if the credential is already absent.
 	DeleteWebAuthn(ctx context.Context, in *DeleteWebAuthnRequest, opts ...grpc.CallOption) (*DeleteWebAuthnResponse, error)
+	// Verifies noninteractively that SSO can establish a new KU-LMS session.
+	// An existing KU-LMS or university gateway session is insufficient on its
+	// own. On success, refreshes the stored SSO cookies without replacing
+	// cookies for other services. Returns only SSO cookies.
 	SSOCookies(ctx context.Context, in *SSOCookiesRequest, opts ...grpc.CallOption) (*SSOCookiesResponse, error)
+	// Requires a usable Drive session for the university Google account.
+	// Does not prompt for user interaction or export SSO cookies.
 	GoogleCookies(ctx context.Context, in *GoogleCookiesRequest, opts ...grpc.CallOption) (*GoogleCookiesResponse, error)
 }
 
@@ -122,13 +152,43 @@ func (c *userBrowserServiceClient) GoogleCookies(ctx context.Context, in *Google
 // UserBrowserServiceServer is the server API for UserBrowserService service.
 // All implementations must embed UnimplementedUserBrowserServiceServer
 // for forward compatibility.
+//
+// Each RPC requires exactly one x-ku-potato-user-browser-token metadata value
+// matching the service token. Otherwise it returns UNAUTHENTICATED.
+//
+// Classified failures return FAILED_PRECONDITION with a Failure detail. Branch
+// on Failure.reason, not the message text. Cancellation and deadline expiry
+// return CANCELED and DEADLINE_EXCEEDED, respectively.
 type UserBrowserServiceServer interface {
+	// Does not prompt for user interaction unless interactive is true.
+	// Interactive Google login clears existing Google cookies before sign-in.
+	// A failed or canceled attempt can leave the user signed out.
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
+	// Checks authentication without prompting for user interaction. Returns
+	// authenticated = false when login is required, not when the check fails.
 	Status(context.Context, *StatusRequest) (*StatusResponse, error)
+	// Stores the credential locally before submitting enrollment to Kogakuin
+	// SSO. Failure or cancellation can leave a local credential behind.
+	// Does not prompt for user interaction unless interactive is true.
+	//
+	// If the registration check finds an existing local credential, including
+	// on retry, it returns FAILURE_REASON_CONFLICT. An earlier error, such as
+	// FAILURE_REASON_BROWSER_START, can take precedence.
 	RegisterWebAuthn(context.Context, *RegisterWebAuthnRequest) (*RegisterWebAuthnResponse, error)
+	// Reports whether a local credential is stored, not whether the provider
+	// still accepts it. Unreadable or invalid stored credentials return
+	// FAILURE_REASON_AUTHENTICATION_STORAGE rather than registered = false.
 	WebAuthnRegistrationStatus(context.Context, *WebAuthnRegistrationStatusRequest) (*WebAuthnRegistrationStatusResponse, error)
+	// Deletes only the local credential, without revoking it with the provider.
+	// Succeeds even if the credential is already absent.
 	DeleteWebAuthn(context.Context, *DeleteWebAuthnRequest) (*DeleteWebAuthnResponse, error)
+	// Verifies noninteractively that SSO can establish a new KU-LMS session.
+	// An existing KU-LMS or university gateway session is insufficient on its
+	// own. On success, refreshes the stored SSO cookies without replacing
+	// cookies for other services. Returns only SSO cookies.
 	SSOCookies(context.Context, *SSOCookiesRequest) (*SSOCookiesResponse, error)
+	// Requires a usable Drive session for the university Google account.
+	// Does not prompt for user interaction or export SSO cookies.
 	GoogleCookies(context.Context, *GoogleCookiesRequest) (*GoogleCookiesResponse, error)
 	mustEmbedUnimplementedUserBrowserServiceServer()
 }

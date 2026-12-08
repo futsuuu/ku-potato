@@ -199,7 +199,6 @@ func (g *Google) sessionCookies(ctx context.Context) ([]*network.Cookie, error) 
 	return cookies, nil
 }
 
-// Cookies exports only usable Google session cookies, never the SSO session.
 func (g *Google) Cookies(ctx context.Context) ([]*network.CookieParam, error) {
 	cookies, err := g.sessionCookies(ctx)
 	if err != nil {
