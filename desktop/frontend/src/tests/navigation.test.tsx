@@ -531,7 +531,7 @@ it.each([
   prepare();
   mount(path);
   await vi.waitFor(() => expect(document.querySelector(".no-content")?.textContent).toBe(expected));
-  expect(document.querySelector('.page-content [role="status"]')).toBeNull();
+  expect(document.querySelector('.page-content [role="status"]')?.textContent).toBe("");
 });
 
 it("distinguishes empty folders from missing materials", async () => {
