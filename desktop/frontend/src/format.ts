@@ -1,7 +1,7 @@
 import type { Schema } from "./api";
 
 export const materialTypes: Record<Schema["Material"]["type"], string> = {
-  material: "教材",
+  material: "資料",
   report: "レポート",
   test: "テスト",
   questionnaire: "アンケート",
