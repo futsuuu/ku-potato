@@ -12,7 +12,8 @@
   "packageRules": [
     {
       "matchManagers": ["npm"],
-      "groupName": "pnpm dependencies"
+      "groupName": "pnpm dependencies",
+      "minimumReleaseAge": "3 days"
     },
     {
       "matchManagers": ["cargo"],
