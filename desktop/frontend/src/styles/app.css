@@ -230,7 +230,6 @@
 .window-content {
   height: 100%;
   overflow: auto;
-  scrollbar-gutter: stable;
 }
 
 /* Reuse the page header instead of reserving a separate titlebar row. */
@@ -803,6 +802,8 @@
 }
 
 .resource-menu {
+  --resource-menu-radius: var(--app-space-sm);
+  --resource-menu-padding: var(--app-space-xs);
   position: fixed;
   position-area: block-end span-inline-start;
   position-try-fallbacks: flip-block, flip-inline;
@@ -810,10 +811,10 @@
   margin: var(--app-space-xs) 0;
   max-width: calc(100vw - var(--app-space-lg));
   border: var(--app-border-thin) solid var(--app-line);
-  border-radius: var(--app-space-sm);
+  border-radius: var(--resource-menu-radius);
   background: var(--app-canvas);
   color: var(--app-ink);
-  padding: var(--app-space-xs);
+  padding: var(--resource-menu-padding);
   box-shadow: 0 var(--app-space-xs) var(--app-space-lg)
     color-mix(in srgb, var(--app-ink) 12%, transparent);
 }
@@ -845,6 +846,10 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--app-space-sm);
+  border-radius: max(
+    0px,
+    calc(var(--resource-menu-radius) - var(--resource-menu-padding) - var(--app-border-thin))
+  );
   padding: var(--app-space-sm) var(--app-space-md);
   text-align: left;
   font-size: var(--app-font-small);
