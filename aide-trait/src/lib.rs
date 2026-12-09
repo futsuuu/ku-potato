@@ -4,6 +4,10 @@ extern crate self as aide_trait;
 
 pub use aide_trait_macros::api;
 
+#[cfg(doctest)]
+#[doc = include_str!("../tests/compile_fail.md")]
+mod compile_fail {}
+
 #[doc(hidden)]
 pub mod __private;
 
