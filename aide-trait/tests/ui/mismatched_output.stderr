@@ -1,0 +1,13 @@
+error[E0271]: expected `impl Future<Output = Json<u32>>` to be a future that resolves to `Json<String>`, but it resolves to `Json<u32>`
+  --> tests/ui/mismatched_output.rs:10:28
+   |
+10 |     async fn get(&self) -> axum::Json<u32> {
+   |                            ^^^^^^^^^^^^^^^ expected `Json<String>`, found `Json<u32>`
+   |
+   = note: expected struct `Json<String>`
+              found struct `Json<u32>`
+note: required by a bound in `Items::get::{anon_assoc#0}`
+  --> tests/ui/mismatched_output.rs:4:25
+   |
+ 4 |     async fn get(&self) -> axum::Json<String>;
+   |                         ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Items::get::{anon_assoc#0}`

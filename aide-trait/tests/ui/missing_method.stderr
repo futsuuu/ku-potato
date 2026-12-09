@@ -1,0 +1,8 @@
+error[E0046]: not all trait items implemented, missing: `get`
+ --> tests/ui/missing_method.rs:9:1
+  |
+4 |     async fn get(&self);
+  |           -------------- `get` from trait
+...
+9 | impl Items for App {}
+  | ^^^^^^^^^^^^^^^^^^ missing `get` in implementation

@@ -1,0 +1,24 @@
+[package]
+name = "aide-trait"
+description = "Generate OpenAPI and Axum routes from a Rust trait"
+version = "0.1.0"
+edition.workspace = true
+license = "MIT"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aide = { version = "0.15.1", features = ["axum", "axum-json", "axum-query"] }
+aide-trait-macros = { version = "0.1.0", path = "../aide-trait-macros" }
+axum = { version = "0.8", default-features = false }
+schemars = "0.9"
+thiserror = "2"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }
+tower = { version = "0.5", features = ["util"] }
+trybuild = "1"
