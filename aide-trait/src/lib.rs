@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 extern crate self as aide_trait;
 
 pub use aide_trait_macros::api;
