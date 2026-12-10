@@ -91,12 +91,19 @@ const assignment: Schema["Assignment"] = {
     publicationDeadlineAt: "2099-12-20T14:59:00Z",
   },
 };
+const baseAPI = createAPI("http://localhost");
 const api = {
-  ...createAPI("http://localhost"),
+  ...baseAPI,
+  download: vi.fn<API["download"]>(),
+  openResource: vi.fn<API["openResource"]>(),
+  googleDrive: {
+    ...baseAPI.googleDrive,
+    listFolder: vi.fn<API["googleDrive"]["listFolder"]>(),
+  },
   auth: vi.fn(async () => ({ status: "unauthenticated" as const })),
   webauthn: vi.fn(async () => ({ registered: false })),
   google: {
-    ...createAPI("http://localhost").google,
+    ...baseAPI.google,
     auth: vi.fn(async () => ({ status: "authenticated" as const })),
     login: vi.fn<API["google"]["login"]>(async () => ({ status: "authenticated" })),
     check: vi.fn<API["google"]["check"]>(async () => ({ status: "unauthenticated" })),
@@ -322,6 +329,92 @@ it("loads a deep link from URL parameters without a previous selection", async (
   expect(api.materials).toHaveBeenCalledWith("C 1", "auto", expect.anything());
   click('nav[aria-label="パンくずリスト"] a[href="/"]');
   await title("講義一覧");
+});
+
+it("preserves an expanded Drive folder and its pending child listing after a sibling download", async () => {
+  const folder = {
+    lmsResourceId: "SRS1",
+    name: "Drive folder",
+    type: "external",
+    status: "unknown",
+    url: "https://drive.google.com/drive/folders/root",
+    googleDrive: { kind: "folder", id: "root" },
+  } satisfies Schema["Resource"];
+  const sibling = {
+    lmsResourceId: "SRS2",
+    name: "LMS handout.pdf",
+    type: "file",
+    status: "unviewed",
+  } satisfies Schema["Resource"];
+  const child = {
+    id: "child",
+    kind: "folder",
+    name: "Drive subfolder",
+    observedInLatestRetrieval: true,
+    url: "https://drive.google.com/drive/folders/child",
+  } satisfies Schema["GoogleDriveFolderEntry"];
+  const nestedFile = {
+    id: "nested_file",
+    kind: "file",
+    name: "Nested file.pdf",
+    observedInLatestRetrieval: true,
+    url: "https://drive.google.com/file/d/nested_file/view",
+  } satisfies Schema["GoogleDriveFolderEntry"];
+  const file = { contentHash: "a".repeat(64), originalFilename: sibling.name, originalSize: 3 };
+  const listing = { completeness: "unknown", retrievedAt: "2026-04-01T00:00:00Z" } as const;
+  const updatedName = "Drive folder (updated)";
+  api.detail.mockResolvedValueOnce({ course, material, resources: [folder, sibling] });
+  api.detail.mockResolvedValueOnce({
+    course,
+    material,
+    resources: [
+      { ...sibling, status: "viewed", savedFile: file },
+      { ...folder, name: updatedName },
+    ],
+  });
+  api.download.mockResolvedValueOnce({ type: "file", file, downloadUrl: "/file" });
+  api.openResource.mockResolvedValueOnce(undefined);
+  let finishListing!: () => void;
+  api.googleDrive.listFolder
+    .mockResolvedValueOnce({ ...listing, folderId: folder.googleDrive.id, entries: [child] })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishListing = () => resolve({ ...listing, folderId: child.id, entries: [nestedFile] });
+        }),
+    );
+
+  const button = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(".resource-main")].find(
+      (button) => button.textContent === name,
+    );
+  mount("/courses/C%201/materials/M%201");
+  await vi.waitFor(() => expect(button(folder.name)).toBeDefined());
+  const parentButton = button(folder.name)!;
+  parentButton.click();
+  await vi.waitFor(() => expect(button(child.name)).toBeDefined());
+  const childButton = button(child.name)!;
+  childButton.click();
+  await vi.waitFor(() => expect(api.googleDrive.listFolder).toHaveBeenCalledTimes(2));
+  const childSignal = api.googleDrive.listFolder.mock.calls[1][2]?.signal;
+
+  button(sibling.name)!.click();
+  await vi.waitFor(() => expect(button(updatedName)).toBeDefined());
+  expect(api.download).toHaveBeenCalledExactlyOnceWith(
+    "M 1",
+    sibling.lmsResourceId,
+    expect.anything(),
+  );
+  expect(api.detail).toHaveBeenLastCalledWith("M 1", "false", expect.anything());
+  expect(button(updatedName)).toBe(parentButton);
+  expect(button(child.name)).toBe(childButton);
+  expect(parentButton.getAttribute("aria-expanded")).toBe("true");
+  expect(childButton.getAttribute("aria-expanded")).toBe("true");
+  expect(childSignal?.aborted).toBe(false);
+
+  finishListing();
+  await vi.waitFor(() => expect(button(nestedFile.name)).toBeDefined());
+  expect(api.googleDrive.listFolder).toHaveBeenCalledTimes(2);
 });
 
 it("uses the fetched course name in breadcrumbs when the course list is empty", async () => {
