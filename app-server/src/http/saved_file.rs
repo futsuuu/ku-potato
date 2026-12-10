@@ -190,15 +190,22 @@ fn parse_range_member(value: &str, size: u64) -> Result<Option<std::ops::Range<u
         let suffix = read_decimal(end)?;
         return Ok((suffix > 0).then_some(size.saturating_sub(suffix)..size));
     }
-    let start = read_decimal(start)?;
     let end = if end.is_empty() {
         u64::MAX
     } else {
+        let first = start.trim_start_matches('0');
+        let last = end.trim_start_matches('0');
+        if first
+            .len()
+            .cmp(&last.len())
+            .then_with(|| first.cmp(last))
+            .is_gt()
+        {
+            return Err(());
+        }
         read_decimal(end)?
     };
-    if end < start {
-        return Err(());
-    }
+    let start = read_decimal(start)?;
     Ok((start < size).then_some(start..end.saturating_add(1).min(size)))
 }
 

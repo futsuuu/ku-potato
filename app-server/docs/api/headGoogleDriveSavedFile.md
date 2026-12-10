@@ -4,7 +4,7 @@
 - **Path:** `/google-drive/files/{fileId}/file`
 - **Operation ID:** `headGoogleDriveSavedFile`
 
-Returns headers for the complete saved Google Drive file without a response body. Ignores Range and If-Range.
+Returns headers for the complete saved Google Drive file without a response body. Ignores Range, If-Range, If-Modified-Since, and If-Unmodified-Since.
 
 ## Effective servers
 
