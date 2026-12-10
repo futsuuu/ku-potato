@@ -19,6 +19,11 @@ pub struct Source {
     pub original_filename: String,
 }
 
+pub(crate) struct OpenedFile {
+    pub metadata: crate::model::SavedFile,
+    compressed: std::fs::File,
+}
+
 #[derive(Clone)]
 pub struct Store {
     root: std::path::PathBuf,
@@ -92,36 +97,50 @@ impl Store {
         }
     }
 
-    pub async fn materialize(
+    pub(crate) async fn open_file(
         &self,
         metadata: crate::model::SavedFile,
-    ) -> Result<std::path::PathBuf, Error> {
-        let store = self.clone();
-        tokio::task::spawn_blocking(move || store.materialize_blocking(&metadata)).await?
-    }
-
-    fn materialize_blocking(
-        &self,
-        metadata: &crate::model::SavedFile,
-    ) -> Result<std::path::PathBuf, Error> {
-        let filename = safe_filename(&metadata.original_filename);
-        let directory = self.materialized.join(metadata.content_hash.as_ref());
-        std::fs::create_dir_all(&directory)?;
-        let target = directory.join(filename);
-        let mut output = tempfile::NamedTempFile::new_in(&directory)?;
-        let file = std::fs::File::open(
+    ) -> Result<OpenedFile, Error> {
+        let compressed = tokio::fs::File::open(
             self.root
                 .join(format!("{}.zst", metadata.content_hash.as_ref())),
         )
+        .await
         .map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 Error::Missing
             } else {
                 error.into()
             }
-        })?;
-        let input = zstd::stream::read::Decoder::new(file)?;
-        let mut input = input.take(metadata.original_size.saturating_add(1));
+        })?
+        .into_std()
+        .await;
+        Ok(OpenedFile {
+            metadata,
+            compressed,
+        })
+    }
+
+    pub(crate) async fn materialize(&self, file: OpenedFile) -> Result<std::path::PathBuf, Error> {
+        let directory = self.materialized.join(file.metadata.content_hash.as_ref());
+        tokio::task::spawn_blocking(move || {
+            let filename = safe_filename(&file.metadata.original_filename);
+            std::fs::create_dir_all(&directory)?;
+            let target = directory.join(filename);
+            let mut output = tempfile::NamedTempFile::new_in(&directory)?;
+            file.copy_verified(output.as_file_mut())?;
+            output.as_file().sync_all()?;
+            output.persist(&target).map_err(|error| error.error)?;
+            Ok(target)
+        })
+        .await?
+    }
+}
+
+impl OpenedFile {
+    fn copy_verified(self, mut output: impl std::io::Write) -> Result<(), Error> {
+        let input = zstd::stream::read::Decoder::new(self.compressed)?;
+        let mut input = input.take(self.metadata.original_size.saturating_add(1));
         let mut hasher = sha2::Sha256::new();
         let mut size = 0_u64;
         let mut buffer = [0_u8; 64 * 1024];
@@ -134,14 +153,12 @@ impl Store {
             hasher.update(&buffer[..count]);
             size += count as u64;
         }
-        if size != metadata.original_size
-            || hex::encode(hasher.finalize()) != metadata.content_hash.as_ref()
+        if size != self.metadata.original_size
+            || hex::encode(hasher.finalize()) != self.metadata.content_hash.as_ref()
         {
             return Err(Error::InvalidContent("saved content hash or size mismatch"));
         }
-        output.as_file().sync_all()?;
-        output.persist(&target).map_err(|error| error.error)?;
-        Ok(target)
+        Ok(())
     }
 }
 
@@ -184,6 +201,13 @@ pub fn safe_filename(filename: &str) -> String {
 mod tests {
     use std::io::Write as _;
 
+    async fn materialize(
+        store: &super::Store,
+        metadata: crate::model::SavedFile,
+    ) -> Result<std::path::PathBuf, super::Error> {
+        store.materialize(store.open_file(metadata).await?).await
+    }
+
     #[tokio::test]
     async fn content_is_compressed_addressed_verified_and_repaired() {
         let temporary = tempfile::tempdir().unwrap();
@@ -200,12 +224,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(metadata.original_size, content.len() as u64);
-        let path = store.materialize(metadata.clone()).await.unwrap();
+        let path = materialize(&store, metadata.clone()).await.unwrap();
         assert_eq!(path.file_name().unwrap(), "lecture.txt");
         assert_eq!(std::fs::read(&path).unwrap(), content);
         std::fs::write(&path, b"modified by viewer").unwrap();
         assert_eq!(
-            std::fs::read(store.materialize(metadata.clone()).await.unwrap()).unwrap(),
+            std::fs::read(materialize(&store, metadata.clone()).await.unwrap()).unwrap(),
             content
         );
         let compressed = temporary
@@ -213,7 +237,7 @@ mod tests {
             .join("resources")
             .join(format!("{}.zst", metadata.content_hash.as_ref()));
         std::fs::write(&compressed, b"corrupt").unwrap();
-        assert!(store.materialize(metadata.clone()).await.is_err());
+        assert!(materialize(&store, metadata.clone()).await.is_err());
         let mut input = tempfile::NamedTempFile::new_in(temporary.path()).unwrap();
         input.write_all(&content).unwrap();
         let repaired = store
@@ -225,7 +249,7 @@ mod tests {
             .unwrap();
         assert_eq!(repaired.content_hash, metadata.content_hash);
         assert_eq!(
-            std::fs::read(store.materialize(repaired).await.unwrap()).unwrap(),
+            std::fs::read(materialize(&store, repaired).await.unwrap()).unwrap(),
             content
         );
     }
@@ -249,18 +273,18 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            std::fs::read(store.materialize(metadata.clone()).await.unwrap()).unwrap(),
+            std::fs::read(materialize(&store, metadata.clone()).await.unwrap()).unwrap(),
             b"hello"
         );
         let mut wrong = metadata.clone();
         wrong.original_size = 4;
-        assert!(store.materialize(wrong).await.is_err());
+        assert!(materialize(&store, wrong).await.is_err());
         std::fs::write(
             &path,
             zstd::stream::encode_all(b"jello".as_slice(), 3).unwrap(),
         )
         .unwrap();
-        assert!(store.materialize(metadata).await.is_err());
+        assert!(materialize(&store, metadata).await.is_err());
     }
 
     #[test]

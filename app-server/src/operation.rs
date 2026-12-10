@@ -148,6 +148,22 @@ enum FileTarget {
     },
 }
 
+pub(crate) enum SavedFileLookup<'a> {
+    Lms {
+        material: &'a crate::model::MaterialId,
+        resource: &'a crate::model::ResourceId,
+    },
+    GoogleDrive(&'a crate::model::GoogleDriveId),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum OpenSavedFileError {
+    #[error(transparent)]
+    Archive(#[from] crate::archive::Error),
+    #[error(transparent)]
+    Files(#[from] crate::files::Error),
+}
+
 impl Request {
     fn allows_interaction(&self) -> bool {
         matches!(
@@ -438,6 +454,22 @@ impl Coordinator {
         self.tasks.wait().await;
     }
 
+    pub(crate) async fn open_saved_file(
+        &self,
+        lookup: SavedFileLookup<'_>,
+    ) -> Result<crate::files::OpenedFile, OpenSavedFileError> {
+        let _guard = self.file_persistence.lock().await;
+        let metadata = match lookup {
+            SavedFileLookup::Lms { material, resource } => {
+                self.archive.saved_file(material, resource).await?
+            }
+            SavedFileLookup::GoogleDrive(file) => {
+                self.archive.google_drive_saved_file(file).await?
+            }
+        };
+        Ok(self.files.open_file(metadata).await?)
+    }
+
     async fn save_file(
         self: &std::sync::Arc<Self>,
         target: FileTarget,
@@ -532,32 +564,38 @@ async fn file_replacement_removes_only_content_without_remaining_references() {
     let original = save("SRS1", b"original").await.unwrap();
     let same = save("SRS1", b"original").await.unwrap();
     assert_eq!(original.content_hash, same.content_hash);
-    operations
-        .files
-        .materialize(original.clone())
+    materialize_saved_content(&operations.files, original.clone())
         .await
         .unwrap();
     save("SRS2", b"original").await.unwrap();
     let updated = save("SRS1", b"updated").await.unwrap();
     assert_ne!(original.content_hash, updated.content_hash);
-    operations
-        .files
-        .materialize(original.clone())
+    materialize_saved_content(&operations.files, original.clone())
         .await
         .unwrap();
     let (first, second) = tokio::join!(save("SRS1", b"final"), save("SRS2", b"updated"));
     let first = first.unwrap();
     let second = second.unwrap();
     assert!(matches!(
-        operations.files.materialize(original.clone()).await,
+        materialize_saved_content(&operations.files, original.clone()).await,
         Err(crate::files::Error::Missing)
     ));
     assert_eq!(
-        std::fs::read(operations.files.materialize(second).await.unwrap()).unwrap(),
+        std::fs::read(
+            materialize_saved_content(&operations.files, second)
+                .await
+                .unwrap()
+        )
+        .unwrap(),
         b"updated"
     );
     assert_eq!(
-        std::fs::read(operations.files.materialize(first).await.unwrap()).unwrap(),
+        std::fs::read(
+            materialize_saved_content(&operations.files, first)
+                .await
+                .unwrap()
+        )
+        .unwrap(),
         b"final"
     );
     assert!(
@@ -571,15 +609,17 @@ async fn file_replacement_removes_only_content_without_remaining_references() {
 }
 
 #[tokio::test]
-async fn shared_content_is_retained_until_both_sources_replace_it() {
+async fn read_handles_remain_valid_after_both_sources_replace_shared_content() {
     let fixture = crate::rpc::tests::Fixture::new().await;
     let operations = fixture.operations().await;
     let retrieval = resource_retrieval(&operations).await;
+    let resource: crate::model::ResourceId = "SRS1".to_owned().try_into().unwrap();
+    let drive_id: crate::model::GoogleDriveId = "drive_file".to_owned().try_into().unwrap();
     let save_lms = |content: &[u8]| {
         operations.save_file(
             FileTarget::Lms {
                 retrieval: retrieval.clone(),
-                resource: "SRS1".to_owned().try_into().unwrap(),
+                resource: resource.clone(),
             },
             source(content),
         )
@@ -587,7 +627,7 @@ async fn shared_content_is_retained_until_both_sources_replace_it() {
     let save_drive = |content: &[u8]| {
         operations.save_file(
             FileTarget::GoogleDrive {
-                file: "drive_file".to_owned().try_into().unwrap(),
+                file: drive_id.clone(),
             },
             source(content),
         )
@@ -595,20 +635,34 @@ async fn shared_content_is_retained_until_both_sources_replace_it() {
     let original = save_lms(b"shared").await.unwrap();
     let drive = save_drive(b"shared").await.unwrap();
     assert_eq!(original.content_hash, drive.content_hash);
+    let old_lms = operations
+        .open_saved_file(SavedFileLookup::Lms {
+            material: &retrieval.material_id,
+            resource: &resource,
+        })
+        .await
+        .unwrap();
     save_lms(b"lms update").await.unwrap();
-    assert_eq!(
-        std::fs::read(operations.files.materialize(drive).await.unwrap()).unwrap(),
-        b"shared"
-    );
+    let old_drive = operations
+        .open_saved_file(SavedFileLookup::GoogleDrive(&drive_id))
+        .await
+        .unwrap();
     let updated = save_drive(b"drive update").await.unwrap();
     assert!(matches!(
-        operations.files.materialize(original).await,
+        operations.files.open_file(original).await,
         Err(crate::files::Error::Missing)
     ));
-    assert_eq!(
-        std::fs::read(operations.files.materialize(updated).await.unwrap()).unwrap(),
-        b"drive update"
-    );
+    for opened in [old_lms, old_drive] {
+        assert_eq!(
+            std::fs::read(operations.files.materialize(opened).await.unwrap()).unwrap(),
+            b"shared"
+        );
+    }
+    let current = operations
+        .open_saved_file(SavedFileLookup::GoogleDrive(&drive_id))
+        .await
+        .unwrap();
+    assert_eq!(current.metadata.content_hash, updated.content_hash);
     operations.shutdown().await;
 }
 
@@ -682,7 +736,12 @@ async fn failed_file_replacements_discard_new_content_but_keep_shared_content() 
         .unwrap();
     assert_eq!(saved.content_hash, original.content_hash);
     assert_eq!(
-        std::fs::read(operations.files.materialize(saved).await.unwrap()).unwrap(),
+        std::fs::read(
+            materialize_saved_content(&operations.files, saved)
+                .await
+                .unwrap()
+        )
+        .unwrap(),
         b"original"
     );
     assert_eq!(
@@ -731,7 +790,12 @@ async fn file_persistence_finishes_after_its_observer_is_canceled() {
         .await
         .unwrap();
     assert_eq!(
-        std::fs::read(operations.files.materialize(saved).await.unwrap()).unwrap(),
+        std::fs::read(
+            materialize_saved_content(&operations.files, saved)
+                .await
+                .unwrap()
+        )
+        .unwrap(),
         b"saved"
     );
     assert_eq!(
@@ -740,6 +804,14 @@ async fn file_persistence_finishes_after_its_observer_is_canceled() {
             .count(),
         1
     );
+}
+
+#[cfg(test)]
+async fn materialize_saved_content(
+    files: &crate::files::Store,
+    metadata: crate::model::SavedFile,
+) -> Result<std::path::PathBuf, crate::files::Error> {
+    files.materialize(files.open_file(metadata).await?).await
 }
 
 #[cfg(test)]
