@@ -63,6 +63,11 @@ impl Store {
         Ok(Self { connection })
     }
 
+    #[cfg(test)]
+    pub(crate) async fn lock_connection(&self) -> sea_orm::DatabaseTransaction {
+        self.connection.begin().await.unwrap()
+    }
+
     pub async fn append(
         &self,
         snapshot: crate::model::Snapshot,

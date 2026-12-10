@@ -192,6 +192,7 @@ struct Synchronization {
 }
 
 const STREAM_DESCRIPTION: &str = "Valid requests return HTTP 200 with SSE status events followed by exactly one result or error event, then close. Operation outcomes do not change the HTTP status: authentication-required is blocked, cancelled is cancelled, and other errors are failed. HTTP errors describe request rejection before streaming. Disconnecting detaches observation; execution continues. Repeat the request to observe equivalent active work.";
+const DOWNLOAD_STREAM_RESPONSE_DESCRIPTION: &str = "The job timeout applies until saved-file publication begins. Once publication begins, the stream waits for the save result.";
 
 #[derive(utoipa::OpenApi)]
 #[openapi(info(
@@ -830,6 +831,7 @@ async fn detail(
     responses(
         (
             status = 200,
+            description = DOWNLOAD_STREAM_RESPONSE_DESCRIPTION,
             body = [StreamEvent<crate::model::Download>],
             content_type = "text/event-stream"
         ),
@@ -1139,6 +1141,7 @@ async fn google_drive_list_folder(
     responses(
         (
             status = 200,
+            description = DOWNLOAD_STREAM_RESPONSE_DESCRIPTION,
             body = [StreamEvent<crate::model::GoogleDriveDownload>],
             content_type = "text/event-stream"
         ),
