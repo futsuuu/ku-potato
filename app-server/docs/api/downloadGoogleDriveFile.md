@@ -30,7 +30,7 @@ schema: [GoogleDriveDownloadInput](schemas/GoogleDriveDownloadInput.md), no addi
 
 ## Responses
 
-### 200
+### 200 The job timeout applies until saved-file publication begins. Once publication begins, the stream waits for the save result.
 
 **Content type:** `text/event-stream`
 

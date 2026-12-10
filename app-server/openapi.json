@@ -585,6 +585,7 @@
         },
         "responses": {
           "200": {
+            "description": "The job timeout applies until saved-file publication begins. Once publication begins, the stream waits for the save result.",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -1038,6 +1039,7 @@
         ],
         "responses": {
           "200": {
+            "description": "The job timeout applies until saved-file publication begins. Once publication begins, the stream waits for the save result.",
             "content": {
               "text/event-stream": {
                 "schema": {

@@ -19,6 +19,11 @@ pub struct Source {
     pub original_filename: String,
 }
 
+pub(crate) struct StagedFile {
+    metadata: crate::model::SavedFile,
+    compressed: tempfile::NamedTempFile,
+}
+
 pub(crate) struct OpenedFile {
     pub metadata: crate::model::SavedFile,
     compressed: std::fs::File,
@@ -49,44 +54,35 @@ impl Store {
         Ok(Self { root, materialized })
     }
 
-    pub async fn save(&self, source: Source) -> Result<crate::model::SavedFile, Error> {
-        let store = self.clone();
-        tokio::task::spawn_blocking(move || store.save_blocking(source)).await?
+    pub(crate) async fn stage_file(&self, source: Source) -> Result<StagedFile, Error> {
+        let root = self.root.clone();
+        tokio::task::spawn_blocking(move || StagedFile::compress(source, &root)).await?
     }
 
-    fn save_blocking(&self, source: Source) -> Result<crate::model::SavedFile, Error> {
-        let mut input = source.temporary_file.reopen()?;
-        let mut output = tempfile::NamedTempFile::new_in(&self.root)?;
-        let mut hasher = sha2::Sha256::new();
-        let mut encoder = zstd::stream::write::Encoder::new(output.as_file_mut(), 3)?;
-        let mut size = 0_u64;
-        let mut buffer = [0_u8; 64 * 1024];
-        loop {
-            let count = input.read(&mut buffer)?;
-            if count == 0 {
-                break;
-            }
-            encoder.write_all(&buffer[..count])?;
-            hasher.update(&buffer[..count]);
-            size = size
-                .checked_add(count as u64)
-                .ok_or(Error::InvalidContent("file size overflow"))?;
-        }
-        encoder.finish()?;
-        output.as_file().sync_all()?;
-        let digest = hex::encode(hasher.finalize());
-        let metadata = crate::model::SavedFile {
-            content_hash: digest
-                .try_into()
-                .map_err(|_| Error::InvalidContent("SHA-256 digest"))?,
-            original_filename: source.original_filename,
-            original_size: size,
-        };
+    pub(crate) async fn publish_file(
+        &self,
+        staged: StagedFile,
+    ) -> Result<crate::model::SavedFile, Error> {
         let target = self
             .root
-            .join(format!("{}.zst", metadata.content_hash.as_ref()));
-        output.persist(&target).map_err(|error| error.error)?;
-        Ok(metadata)
+            .join(format!("{}.zst", staged.metadata.content_hash.as_ref()));
+        tokio::task::spawn_blocking(move || {
+            staged
+                .compressed
+                .persist(target)
+                .map_err(|error| error.error)?;
+            Ok(staged.metadata)
+        })
+        .await?
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn save_fixture(
+        &self,
+        source: Source,
+    ) -> Result<crate::model::SavedFile, Error> {
+        let staged = self.stage_file(source).await?;
+        self.publish_file(staged).await
     }
 
     pub async fn remove_content(&self, hash: &crate::model::ContentHash) -> Result<(), Error> {
@@ -134,6 +130,42 @@ impl Store {
             Ok(target)
         })
         .await?
+    }
+}
+
+impl StagedFile {
+    fn compress(source: Source, root: &std::path::Path) -> Result<Self, Error> {
+        let mut input = source.temporary_file.reopen()?;
+        let mut output = tempfile::NamedTempFile::new_in(root)?;
+        let mut hasher = sha2::Sha256::new();
+        let mut encoder = zstd::stream::write::Encoder::new(output.as_file_mut(), 3)?;
+        let mut size = 0_u64;
+        let mut buffer = [0_u8; 64 * 1024];
+        loop {
+            let count = input.read(&mut buffer)?;
+            if count == 0 {
+                break;
+            }
+            encoder.write_all(&buffer[..count])?;
+            hasher.update(&buffer[..count]);
+            size = size
+                .checked_add(count as u64)
+                .ok_or(Error::InvalidContent("file size overflow"))?;
+        }
+        encoder.finish()?;
+        output.as_file().sync_all()?;
+        let digest = hex::encode(hasher.finalize());
+        let metadata = crate::model::SavedFile {
+            content_hash: digest
+                .try_into()
+                .map_err(|_| Error::InvalidContent("SHA-256 digest"))?,
+            original_filename: source.original_filename,
+            original_size: size,
+        };
+        Ok(Self {
+            metadata,
+            compressed: output,
+        })
     }
 }
 
@@ -217,7 +249,7 @@ mod tests {
         let mut input = tempfile::NamedTempFile::new_in(temporary.path()).unwrap();
         input.write_all(&content).unwrap();
         let metadata = store
-            .save(super::Source {
+            .save_fixture(super::Source {
                 temporary_file: input,
                 original_filename: "../../lecture.txt".into(),
             })
@@ -241,7 +273,7 @@ mod tests {
         let mut input = tempfile::NamedTempFile::new_in(temporary.path()).unwrap();
         input.write_all(&content).unwrap();
         let repaired = store
-            .save(super::Source {
+            .save_fixture(super::Source {
                 temporary_file: input,
                 original_filename: "lecture.txt".into(),
             })

@@ -148,6 +148,19 @@ enum FileTarget {
     },
 }
 
+struct FilePublication<'a> {
+    _guard: tokio::sync::MutexGuard<'a, ()>,
+    staged: crate::files::StagedFile,
+}
+
+enum Execution<'a> {
+    Complete(serde_json::Value),
+    Publish {
+        target: FileTarget,
+        publication: FilePublication<'a>,
+    },
+}
+
 pub(crate) enum SavedFileLookup<'a> {
     Lms {
         material: &'a crate::model::MaterialId,
@@ -412,13 +425,7 @@ impl Coordinator {
                 } else {
                     operations.options.job_timeout
                 };
-                let result = tokio::select! {
-                    _ = operations.stop.cancelled() => Err(Error::Cancelled),
-                    result = tokio::time::timeout(
-                        timeout,
-                        operations.execute_locked(&request, &sender)
-                    ) => result.unwrap_or(Err(Error::Timeout)),
-                };
+                let result = operations.run_operation(&request, &sender, timeout).await;
                 if let Err(error) = &result {
                     if crate::error::Public::from(error).reason == crate::error::Reason::Cancelled {
                         tracing::info!("operation cancelled");
@@ -470,56 +477,67 @@ impl Coordinator {
         Ok(self.files.open_file(metadata).await?)
     }
 
+    async fn prepare_file_publication(
+        &self,
+        source: crate::files::Source,
+    ) -> Result<FilePublication<'_>, Error> {
+        let files = self.files.clone();
+        let staged = self
+            .tasks
+            .spawn(async move { files.stage_file(source).await })
+            .await??;
+        Ok(FilePublication {
+            _guard: self.file_persistence.lock().await,
+            staged,
+        })
+    }
+
+    async fn publish_saved_file(
+        &self,
+        target: &FileTarget,
+        publication: FilePublication<'_>,
+    ) -> Result<crate::model::SavedFile, Error> {
+        let file = self.files.publish_file(publication.staged).await?;
+        let result = match target {
+            FileTarget::Lms {
+                retrieval,
+                resource,
+            } => {
+                self.archive
+                    .replace_saved_file(retrieval.clone(), resource, &file)
+                    .await
+            }
+            FileTarget::GoogleDrive { file: id } => {
+                self.archive
+                    .replace_google_drive_saved_file(id, &file)
+                    .await
+            }
+        };
+        match result {
+            Ok(previous) => {
+                if let Some(previous) = previous
+                    && previous.content_hash != file.content_hash
+                {
+                    self.remove_unreferenced_content(&previous.content_hash)
+                        .await;
+                }
+                Ok(file)
+            }
+            Err(error) => {
+                self.remove_unreferenced_content(&file.content_hash).await;
+                Err(error.into())
+            }
+        }
+    }
+
+    #[cfg(test)]
     async fn save_file(
-        self: &std::sync::Arc<Self>,
+        &self,
         target: FileTarget,
         source: crate::files::Source,
     ) -> Result<crate::model::SavedFile, Error> {
-        let operations = self.clone();
-        self.tasks
-            .spawn(
-                async move {
-                    let _guard = operations.file_persistence.lock().await;
-                    let file = operations.files.save(source).await?;
-                    let result = match target {
-                        FileTarget::Lms {
-                            retrieval,
-                            resource,
-                        } => {
-                            operations
-                                .archive
-                                .replace_saved_file(retrieval, &resource, &file)
-                                .await
-                        }
-                        FileTarget::GoogleDrive { file: id } => {
-                            operations
-                                .archive
-                                .replace_google_drive_saved_file(&id, &file)
-                                .await
-                        }
-                    };
-                    match result {
-                        Ok(previous) => {
-                            if let Some(previous) = previous
-                                && previous.content_hash != file.content_hash
-                            {
-                                operations
-                                    .remove_unreferenced_content(&previous.content_hash)
-                                    .await;
-                            }
-                            Ok(file)
-                        }
-                        Err(error) => {
-                            operations
-                                .remove_unreferenced_content(&file.content_hash)
-                                .await;
-                            Err(error.into())
-                        }
-                    }
-                }
-                .instrument(tracing::info_span!("operation.save_file")),
-            )
-            .await?
+        let publication = self.prepare_file_publication(source).await?;
+        self.publish_saved_file(&target, publication).await
     }
 }
 
@@ -754,56 +772,118 @@ async fn failed_file_replacements_discard_new_content_but_keep_shared_content() 
 }
 
 #[tokio::test]
-async fn file_persistence_finishes_after_its_observer_is_canceled() {
+async fn canceled_save_does_not_publish_staged_content() {
     let fixture = crate::rpc::tests::Fixture::new().await;
     let operations = fixture.operations().await;
-    let retrieval = resource_retrieval(&operations).await;
+    let file: crate::model::GoogleDriveId = "drive_file".to_owned().try_into().unwrap();
+    let root = fixture.temporary.path().join("resources");
+    let guard = operations.file_persistence.lock().await;
+    let mut saving = Box::pin(operations.save_file(
+        FileTarget::GoogleDrive { file: file.clone() },
+        source(b"old"),
+    ));
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        tokio::select! {
+            result = &mut saving => panic!("publication completed while locked: {result:?}"),
+            () = async {
+                while std::fs::read_dir(&root).unwrap().count() == 0 {
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+            } => (),
+        }
+    })
+    .await
+    .expect("the file should stage while publication is locked");
+    drop(saving);
+    drop(guard);
+    operations.shutdown().await;
+    assert!(matches!(
+        operations.archive.google_drive_saved_file(&file).await,
+        Err(crate::archive::Error::Missing)
+    ));
+    assert_eq!(std::fs::read_dir(root).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn download_waits_for_publication_past_the_job_timeout() {
+    let fixture = crate::rpc::tests::Fixture::new().await;
+    let root = fixture.temporary.path().join("resources");
+    let job_timeout = std::time::Duration::from_secs(1);
+    let mut operations = fixture.operations().await;
+    std::sync::Arc::get_mut(&mut operations)
+        .unwrap()
+        .options
+        .job_timeout = job_timeout;
     let material: crate::model::MaterialId = "MAT1".to_owned().try_into().unwrap();
     let resource: crate::model::ResourceId = "SRS1".to_owned().try_into().unwrap();
     let guard = operations.file_persistence.lock().await;
-    let mut saving = Box::pin(operations.save_file(
-        FileTarget::Lms {
-            retrieval: retrieval.clone(),
+    let mut updates = operations
+        .observe_or_start(Request::Download {
+            material: material.clone(),
             resource: resource.clone(),
-        },
-        source(b"saved"),
-    ));
-    assert!(futures_util::poll!(saving.as_mut()).is_pending());
-    let mut failing = Box::pin(operations.save_file(
-        FileTarget::Lms {
-            retrieval: crate::archive::ResourceRetrieval {
-                id: "missing".into(),
-                ..retrieval
-            },
-            resource: resource.clone(),
-        },
-        source(b"orphan"),
-    ));
-    assert!(futures_util::poll!(failing.as_mut()).is_pending());
-    drop(saving);
-    drop(failing);
+        })
+        .await;
+    updates
+        .wait_for(|update| {
+            matches!(
+                update,
+                Update::Running(Progress {
+                    stage: Stage::Saving,
+                    ..
+                }) | Update::Finished(_)
+            )
+        })
+        .await
+        .unwrap();
+    assert!(matches!(*updates.borrow(), Update::Running(_)));
+    let connection = operations.archive.lock_connection().await;
     drop(guard);
-    operations.shutdown().await;
-    let saved = operations
+
+    tokio::time::timeout(job_timeout, async {
+        while !std::fs::read_dir(&root).unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .path()
+                .extension()
+                .is_some_and(|ext| ext == "zst")
+        }) {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("publication should begin while the database writer is locked");
+    assert!(
+        tokio::time::timeout(
+            job_timeout,
+            updates.wait_for(|update| matches!(update, Update::Finished(_)))
+        )
+        .await
+        .is_err(),
+        "publication is still blocked: {:?}",
+        *updates.borrow()
+    );
+    connection.rollback().await.unwrap();
+    let finished = updates
+        .wait_for(|update| matches!(update, Update::Finished(_)))
+        .await
+        .unwrap()
+        .clone();
+    assert!(matches!(finished, Update::Finished(Ok(_))), "{finished:?}");
+    let file = operations
         .archive
         .saved_file(&material, &resource)
         .await
         .unwrap();
     assert_eq!(
         std::fs::read(
-            materialize_saved_content(&operations.files, saved)
+            materialize_saved_content(&operations.files, file)
                 .await
                 .unwrap()
         )
         .unwrap(),
-        b"saved"
+        b"hello"
     );
-    assert_eq!(
-        std::fs::read_dir(fixture.temporary.path().join("resources"))
-            .unwrap()
-            .count(),
-        1
-    );
+    operations.shutdown().await;
 }
 
 #[cfg(test)]
@@ -861,11 +941,56 @@ impl Coordinator {
         }
     }
 
-    async fn execute_locked(
-        self: &std::sync::Arc<Self>,
+    async fn run_operation(
+        &self,
         request: &Request,
         sender: &tokio::sync::watch::Sender<Update>,
+        timeout: std::time::Duration,
     ) -> Result<serde_json::Value, Error> {
+        let execution = tokio::select! {
+            _ = self.stop.cancelled() => Err(Error::Cancelled),
+            result = tokio::time::timeout(timeout, self.execute_locked(request, sender)) => {
+                result.unwrap_or(Err(Error::Timeout))
+            }
+        }?;
+        match execution {
+            Execution::Complete(value) => Ok(value),
+            Execution::Publish {
+                target,
+                publication,
+            } => {
+                let file = self
+                    .publish_saved_file(&target, publication)
+                    .instrument(tracing::info_span!("operation.save_file"))
+                    .await?;
+                match target {
+                    FileTarget::Lms {
+                        retrieval,
+                        resource,
+                    } => Ok(serde_json::to_value(crate::model::Download::File {
+                        file,
+                        download_url: format!(
+                            "/materials/{}/resources/{}/file",
+                            retrieval.material_id.as_ref(),
+                            resource.as_ref()
+                        ),
+                    })?),
+                    FileTarget::GoogleDrive { file: id } => {
+                        Ok(serde_json::to_value(crate::model::GoogleDriveDownload {
+                            file,
+                            download_url: format!("/google-drive/files/{}/file", id.as_ref()),
+                        })?)
+                    }
+                }
+            }
+        }
+    }
+
+    async fn execute_locked(
+        &self,
+        request: &Request,
+        sender: &tokio::sync::watch::Sender<Update>,
+    ) -> Result<Execution<'_>, Error> {
         if request.changes_authentication() {
             let _guard = self.authentication_gate.write().await;
             self.execute(request, sender).await
@@ -959,11 +1084,11 @@ impl Coordinator {
     }
 
     async fn execute(
-        self: &std::sync::Arc<Self>,
+        &self,
         request: &Request,
         sender: &tokio::sync::watch::Sender<Update>,
-    ) -> Result<serde_json::Value, Error> {
-        match request {
+    ) -> Result<Execution<'_>, Error> {
+        let result = match request {
             Request::Login {
                 provider,
                 interactive,
@@ -972,15 +1097,13 @@ impl Coordinator {
                 self.user_browser.login(*provider, *interactive).await?;
                 self.set_authentication(*provider, crate::model::Authentication::Authenticated)
                     .await;
-                Ok(serde_json::to_value(
-                    crate::model::Authentication::Authenticated,
-                )?)
+                serde_json::to_value(crate::model::Authentication::Authenticated)?
             }
             Request::CheckAuthentication(provider) => {
                 report_stage(sender, Stage::Authenticating);
                 let state = self.user_browser.authentication_status(*provider).await?;
                 self.set_authentication(*provider, state).await;
-                Ok(serde_json::to_value(state)?)
+                serde_json::to_value(state)?
             }
             Request::RegisterWebAuthnCredential { interactive } => {
                 report_stage(sender, Stage::Registering);
@@ -992,15 +1115,11 @@ impl Coordinator {
                     crate::model::Authentication::Authenticated,
                 )
                 .await;
-                Ok(serde_json::to_value(crate::model::Registration {
-                    registered: true,
-                })?)
+                serde_json::to_value(crate::model::Registration { registered: true })?
             }
             Request::DeleteWebAuthnCredential => {
                 self.user_browser.delete_web_authn_credential().await?;
-                Ok(serde_json::to_value(crate::model::Registration {
-                    registered: false,
-                })?)
+                serde_json::to_value(crate::model::Registration { registered: false })?
             }
             Request::Courses(_) => {
                 report_stage(sender, Stage::FetchingCourses);
@@ -1009,13 +1128,11 @@ impl Coordinator {
                         .await?,
                 )
                 .await?;
-                Ok(serde_json::to_value(self.archive.courses().await?)?)
+                serde_json::to_value(self.archive.courses().await?)?
             }
             Request::Materials { course, .. } => {
                 report_stage(sender, Stage::FetchingMaterials);
-                Ok(serde_json::to_value(
-                    self.synchronize_materials(course).await?,
-                )?)
+                serde_json::to_value(self.synchronize_materials(course).await?)?
             }
             Request::Assignments { courses, .. } => {
                 let courses = if courses.is_empty() {
@@ -1097,9 +1214,7 @@ impl Coordinator {
                         }
                     }
                 }
-                Ok(serde_json::to_value(collect_assignments(
-                    listings, failures,
-                ))?)
+                serde_json::to_value(collect_assignments(listings, failures))?
             }
             Request::Detail { material, .. } => {
                 report_stage(sender, Stage::FetchingMaterialDetail);
@@ -1112,9 +1227,7 @@ impl Coordinator {
                     .await?,
                 )
                 .await?;
-                Ok(serde_json::to_value(
-                    self.archive.material_detail(material).await?,
-                )?)
+                serde_json::to_value(self.archive.material_detail(material).await?)?
             }
             Request::Download { material, resource } => {
                 report_stage(sender, Stage::Downloading);
@@ -1133,31 +1246,21 @@ impl Coordinator {
                 let source = match outcome? {
                     crate::browser_worker::DownloadOutcome::File(source) => source,
                     crate::browser_worker::DownloadOutcome::ExternalUrl(url) => {
-                        return Ok(serde_json::to_value(crate::model::Download::External {
-                            url,
-                        })?);
+                        return Ok(Execution::Complete(serde_json::to_value(
+                            crate::model::Download::External { url },
+                        )?));
                     }
                 };
                 report_stage(sender, Stage::Saving);
                 let retrieval =
                     retrieval.ok_or(Error::InvalidSnapshot("file without resource retrieval"))?;
-                let file = self
-                    .save_file(
-                        FileTarget::Lms {
-                            retrieval,
-                            resource: resource.clone(),
-                        },
-                        source,
-                    )
-                    .await?;
-                Ok(serde_json::to_value(crate::model::Download::File {
-                    file,
-                    download_url: format!(
-                        "/materials/{}/resources/{}/file",
-                        material.as_ref(),
-                        resource.as_ref()
-                    ),
-                })?)
+                return Ok(Execution::Publish {
+                    target: FileTarget::Lms {
+                        retrieval,
+                        resource: resource.clone(),
+                    },
+                    publication: self.prepare_file_publication(source).await?,
+                });
             }
             Request::ListGoogleDriveFolder { url, .. } => {
                 report_stage(sender, Stage::FetchingResources);
@@ -1172,9 +1275,7 @@ impl Coordinator {
                 self.archive
                     .update_google_drive_folder(&url.folder_id(), listing)
                     .await?;
-                Ok(serde_json::to_value(
-                    self.archive.google_drive_folder(&url.folder_id()).await?,
-                )?)
+                serde_json::to_value(self.archive.google_drive_folder(&url.folder_id()).await?)?
             }
             Request::DownloadGoogleDrive { url } => {
                 report_stage(sender, Stage::Downloading);
@@ -1188,16 +1289,15 @@ impl Coordinator {
                 )
                 .await?;
                 report_stage(sender, Stage::Saving);
-                let id = url.file_id();
-                let file = self
-                    .save_file(FileTarget::GoogleDrive { file: id.clone() }, source)
-                    .await?;
-                Ok(serde_json::to_value(crate::model::GoogleDriveDownload {
-                    file,
-                    download_url: format!("/google-drive/files/{}/file", id.as_ref()),
-                })?)
+                return Ok(Execution::Publish {
+                    target: FileTarget::GoogleDrive {
+                        file: url.file_id(),
+                    },
+                    publication: self.prepare_file_publication(source).await?,
+                });
             }
-        }
+        };
+        Ok(Execution::Complete(result))
     }
 }
 
