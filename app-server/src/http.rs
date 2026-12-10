@@ -25,6 +25,15 @@ enum Error {
     Header(#[from] axum::http::header::InvalidHeaderValue),
 }
 
+impl From<crate::operation::OpenSavedFileError> for Error {
+    fn from(error: crate::operation::OpenSavedFileError) -> Self {
+        match error {
+            crate::operation::OpenSavedFileError::Archive(error) => Self::Archive(error),
+            crate::operation::OpenSavedFileError::Files(error) => Self::Files(error),
+        }
+    }
+}
+
 impl axum::response::IntoResponse for Error {
     fn into_response(self) -> axum::response::Response {
         let public = error::Details::from(&self);
@@ -925,12 +934,14 @@ async fn prepare(
         resource_id: resource,
     }): axum::extract::Path<ResourceIdentifiers>,
 ) -> Result<axum::Json<Data<ResourcePath>>, Error> {
-    let metadata = state
+    let opened = state
         .operations
-        .archive
-        .saved_file(&material, &resource)
+        .open_saved_file(crate::operation::SavedFileLookup::Lms {
+            material: &material,
+            resource: &resource,
+        })
         .await?;
-    let path = state.operations.files.materialize(metadata).await?;
+    let path = state.operations.files.materialize(opened).await?;
     Ok(axum::Json(Data {
         data: ResourcePath { path },
     }))
@@ -976,20 +987,22 @@ async fn file(
     }): axum::extract::Path<ResourceIdentifiers>,
     request: axum::extract::Request,
 ) -> Result<axum::response::Response, Error> {
-    let metadata = state
+    let opened = state
         .operations
-        .archive
-        .saved_file(&material, &resource)
+        .open_saved_file(crate::operation::SavedFileLookup::Lms {
+            material: &material,
+            resource: &resource,
+        })
         .await?;
-    serve_file(&state.operations.files, metadata, request).await
+    serve_file(&state.operations.files, opened, request).await
 }
 
 async fn serve_file(
     files: &crate::files::Store,
-    metadata: crate::model::SavedFile,
+    opened: crate::files::OpenedFile,
     mut request: axum::extract::Request,
 ) -> Result<axum::response::Response, Error> {
-    let tag = format!("\"{}\"", metadata.content_hash.as_ref());
+    let tag = format!("\"{}\"", opened.metadata.content_hash.as_ref());
     if request
         .headers()
         .get(axum::http::header::IF_NONE_MATCH)
@@ -1014,7 +1027,8 @@ async fn serve_file(
         request.headers_mut().remove(axum::http::header::RANGE);
     }
     request.headers_mut().remove(axum::http::header::IF_RANGE);
-    let path = files.materialize(metadata.clone()).await?;
+    let filename = crate::files::safe_filename(&opened.metadata.original_filename);
+    let path = files.materialize(opened).await?;
     let mut response = tower_http::services::ServeFile::new(path)
         .oneshot(request)
         .await
@@ -1028,7 +1042,6 @@ async fn serve_file(
         axum::http::header::CONTENT_TYPE,
         axum::http::HeaderValue::from_static("application/octet-stream"),
     );
-    let filename = crate::files::safe_filename(&metadata.original_filename);
     let encoded =
         percent_encoding::utf8_percent_encode(&filename, percent_encoding::NON_ALPHANUMERIC);
     response.headers_mut().insert(
@@ -1165,12 +1178,11 @@ async fn google_drive_prepare(
     axum::extract::State(state): axum::extract::State<State>,
     axum::extract::Path(file): axum::extract::Path<crate::model::GoogleDriveId>,
 ) -> Result<axum::Json<Data<ResourcePath>>, Error> {
-    let metadata = state
+    let opened = state
         .operations
-        .archive
-        .google_drive_saved_file(&file)
+        .open_saved_file(crate::operation::SavedFileLookup::GoogleDrive(&file))
         .await?;
-    let path = state.operations.files.materialize(metadata).await?;
+    let path = state.operations.files.materialize(opened).await?;
     Ok(axum::Json(Data {
         data: ResourcePath { path },
     }))
@@ -1204,12 +1216,11 @@ async fn google_drive_file(
     axum::extract::Path(file): axum::extract::Path<crate::model::GoogleDriveId>,
     request: axum::extract::Request,
 ) -> Result<axum::response::Response, Error> {
-    let metadata = state
+    let opened = state
         .operations
-        .archive
-        .google_drive_saved_file(&file)
+        .open_saved_file(crate::operation::SavedFileLookup::GoogleDrive(&file))
         .await?;
-    serve_file(&state.operations.files, metadata, request).await
+    serve_file(&state.operations.files, opened, request).await
 }
 
 #[utoipa::path(
