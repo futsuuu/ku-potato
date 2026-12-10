@@ -4,7 +4,7 @@
 - **Path:** `/materials/{materialId}/resources/{resourceId}/file`
 - **Operation ID:** `getSavedFile`
 
-Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.
+Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Ignores If-Modified-Since and If-Unmodified-Since.
 
 ## Effective servers
 
@@ -22,7 +22,7 @@ Serves verified saved content without downloading missing files. The ETag identi
   Byte range to retrieve.
 - **`If-Range`**: `string | null`
 
-  Apply Range only if the saved file's ETag matches.
+  Apply Range only if this value matches the saved file's strong ETag. A date value causes Range to be ignored.
 - **`If-None-Match`**: `string | null`
 
   Return 304 if the saved file's ETag matches.

@@ -960,7 +960,7 @@ async fn prepare(
         (
             "If-Range" = Option<String>,
             Header,
-            description = "Apply Range only if the saved file's ETag matches."
+            description = "Apply Range only if this value matches the saved file's strong ETag. A date value causes Range to be ignored."
         ),
         (
             "If-None-Match" = Option<String>,
@@ -970,7 +970,7 @@ async fn prepare(
         ("If-Match" = Option<String>, Header)
     ),
     summary = "Serve a saved file",
-    description = "Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
+    description = "Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Ignores If-Modified-Since and If-Unmodified-Since.",
     responses(
         (status = 200, body = inline(Binary), content_type = "application/octet-stream"),
         (status = 206, body = inline(Binary), content_type = "application/octet-stream"),
@@ -1016,7 +1016,7 @@ async fn file(
         ("If-Match" = Option<String>, Header)
     ),
     summary = "Read saved file headers",
-    description = "Returns headers for the complete saved file without a response body. Ignores Range and If-Range.",
+    description = "Returns headers for the complete saved file without a response body. Ignores Range, If-Range, If-Modified-Since, and If-Unmodified-Since.",
     responses(
         (status = 200),
         (status = 304),
@@ -1141,13 +1141,13 @@ async fn google_drive_prepare(
         (
             "If-Range" = Option<String>,
             Header,
-            description = "Apply Range only if the saved file's ETag matches."
+            description = "Apply Range only if this value matches the saved file's strong ETag. A date value causes Range to be ignored."
         ),
         ("If-None-Match" = Option<String>, Header),
         ("If-Match" = Option<String>, Header)
     ),
     summary = "Serve a saved Google Drive file",
-    description = "Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
+    description = "Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Ignores If-Modified-Since and If-Unmodified-Since.",
     responses(
         (status = 200, body = inline(Binary), content_type = "application/octet-stream"),
         (status = 206, body = inline(Binary), content_type = "application/octet-stream"),
@@ -1182,7 +1182,7 @@ async fn google_drive_file(
         ("If-Match" = Option<String>, Header)
     ),
     summary = "Read saved Google Drive file headers",
-    description = "Returns headers for the complete saved Google Drive file without a response body. Ignores Range and If-Range.",
+    description = "Returns headers for the complete saved Google Drive file without a response body. Ignores Range, If-Range, If-Modified-Since, and If-Unmodified-Since.",
     responses(
         (status = 200),
         (status = 304),
@@ -2361,6 +2361,24 @@ mod tests {
             ("bytes=100-, 2-2", 200, None, "hello"),
             ("bytes=100-, 200-", 416, Some("bytes */5"), ""),
             ("bytes=18446744073709551616-", 416, Some("bytes */5"), ""),
+            (
+                "bytes=18446744073709551616-018446744073709551615,0-0",
+                416,
+                Some("bytes */5"),
+                "",
+            ),
+            (
+                "bytes=100000000000000000000-99999999999999999999,0-0",
+                416,
+                Some("bytes */5"),
+                "",
+            ),
+            (
+                "bytes=99999999999999999999-100000000000000000000,0-0",
+                200,
+                None,
+                "hello",
+            ),
             ("items=0-0", 200, None, "hello"),
         ] {
             let result = response(&router, "GET", path, &[("Range", range)], "").await;

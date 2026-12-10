@@ -630,7 +630,7 @@
     "/google-drive/files/{fileId}/file": {
       "get": {
         "summary": "Serve a saved Google Drive file",
-        "description": "Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
+        "description": "Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Ignores If-Modified-Since and If-Unmodified-Since.",
         "operationId": "getGoogleDriveSavedFile",
         "parameters": [
           {
@@ -655,7 +655,7 @@
           {
             "name": "If-Range",
             "in": "header",
-            "description": "Apply Range only if the saved file's ETag matches.",
+            "description": "Apply Range only if this value matches the saved file's strong ETag. A date value causes Range to be ignored.",
             "required": false,
             "schema": {
               "type": [
@@ -753,7 +753,7 @@
       },
       "head": {
         "summary": "Read saved Google Drive file headers",
-        "description": "Returns headers for the complete saved Google Drive file without a response body. Ignores Range and If-Range.",
+        "description": "Returns headers for the complete saved Google Drive file without a response body. Ignores Range, If-Range, If-Modified-Since, and If-Unmodified-Since.",
         "operationId": "headGoogleDriveSavedFile",
         "parameters": [
           {
@@ -1080,7 +1080,7 @@
     "/materials/{materialId}/resources/{resourceId}/file": {
       "get": {
         "summary": "Serve a saved file",
-        "description": "Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
+        "description": "Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Ignores If-Modified-Since and If-Unmodified-Since.",
         "operationId": "getSavedFile",
         "parameters": [
           {
@@ -1114,7 +1114,7 @@
           {
             "name": "If-Range",
             "in": "header",
-            "description": "Apply Range only if the saved file's ETag matches.",
+            "description": "Apply Range only if this value matches the saved file's strong ETag. A date value causes Range to be ignored.",
             "required": false,
             "schema": {
               "type": [
@@ -1213,7 +1213,7 @@
       },
       "head": {
         "summary": "Read saved file headers",
-        "description": "Returns headers for the complete saved file without a response body. Ignores Range and If-Range.",
+        "description": "Returns headers for the complete saved file without a response body. Ignores Range, If-Range, If-Modified-Since, and If-Unmodified-Since.",
         "operationId": "headSavedFile",
         "parameters": [
           {

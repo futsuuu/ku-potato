@@ -4,7 +4,7 @@
 - **Path:** `/google-drive/files/{fileId}/file`
 - **Operation ID:** `getGoogleDriveSavedFile`
 
-Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.
+Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Ignores If-Modified-Since and If-Unmodified-Since.
 
 ## Effective servers
 
@@ -19,7 +19,7 @@ Serves verified Google Drive content without downloading missing files. The ETag
 - **`Range`**: `string | null`
 - **`If-Range`**: `string | null`
 
-  Apply Range only if the saved file's ETag matches.
+  Apply Range only if this value matches the saved file's strong ETag. A date value causes Range to be ignored.
 - **`If-None-Match`**: `string | null`
 - **`If-Match`**: `string | null`
 
