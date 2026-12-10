@@ -122,6 +122,7 @@ export default function MaterialDetail() {
                 <ul class="item-list resource-list">
                   <For
                     each={detail.data()?.resources ?? []}
+                    keyed={(resource) => resource.lmsResourceId}
                     fallback={
                       <li class="no-content">
                         {detail.pending()
@@ -136,7 +137,7 @@ export default function MaterialDetail() {
                       <ResourceRow
                         api={workspace.api}
                         materialId={materialId()}
-                        resource={resource}
+                        resource={resource()}
                         reload={() => void load(materialId(), "false")}
                       />
                     )}
