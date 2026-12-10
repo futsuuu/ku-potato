@@ -256,17 +256,22 @@ struct MaterialPosition {
     material: usize,
 }
 
+fn select_course_material_retrievals()
+-> sea_orm::Select<super::entity::lms_course_material_retrievals::Entity> {
+    super::entity::lms_course_material_retrievals::Entity::find()
+        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampMillis)
+        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampCounter)
+        .order_by_desc(super::entity::lms_course_material_retrievals::Column::Id)
+}
+
 pub async fn course_materials(
     connection: &impl sea_orm::ConnectionTrait,
     course: &crate::model::CourseId,
 ) -> Result<crate::model::CourseMaterials, super::Error> {
-    let retrievals = super::entity::lms_course_material_retrievals::Entity::find()
+    let retrievals = select_course_material_retrievals()
         .filter(
             super::entity::lms_course_material_retrievals::Column::LmsCourseId.eq(course.as_ref()),
         )
-        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampMillis)
-        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampCounter)
-        .order_by_desc(super::entity::lms_course_material_retrievals::Column::Id)
         .all(connection)
         .await?;
     let latest = retrievals.first().ok_or(super::Error::Missing)?.id.clone();
@@ -376,14 +381,11 @@ pub async fn find_course_for_material(
         .column(super::entity::lms_course_materials::Column::RetrievalId)
         .filter(super::entity::lms_course_materials::Column::LmsMaterialId.eq(material.as_ref()))
         .into_query();
-    let retrieval = super::entity::lms_course_material_retrievals::Entity::find()
+    let retrieval = select_course_material_retrievals()
         .filter(
             super::entity::lms_course_material_retrievals::Column::Id
                 .in_subquery(retrievals_with_material),
         )
-        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampMillis)
-        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampCounter)
-        .order_by_desc(super::entity::lms_course_material_retrievals::Column::Id)
         .one(connection)
         .await?;
     Ok(retrieval
@@ -411,6 +413,72 @@ async fn latest_resources(
     )
 }
 
+async fn load_detail_material(
+    connection: &impl sea_orm::ConnectionTrait,
+    id: &crate::model::MaterialId,
+    course: &crate::model::CourseId,
+    course_archived: bool,
+) -> Result<crate::model::Material, super::Error> {
+    let rows = super::entity::lms_course_materials::Entity::find()
+        .join(
+            sea_orm::JoinType::InnerJoin,
+            super::entity::lms_course_materials::Entity::belongs_to(
+                super::entity::lms_course_material_retrievals::Entity,
+            )
+            .from(super::entity::lms_course_materials::Column::RetrievalId)
+            .to(super::entity::lms_course_material_retrievals::Column::Id)
+            .into(),
+        )
+        .filter(super::entity::lms_course_materials::Column::LmsMaterialId.eq(id.as_ref()))
+        .filter(
+            super::entity::lms_course_material_retrievals::Column::LmsCourseId.eq(course.as_ref()),
+        )
+        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampMillis)
+        .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampCounter)
+        .order_by_desc(super::entity::lms_course_material_retrievals::Column::Id);
+    let row = rows
+        .clone()
+        .one(connection)
+        .await?
+        .ok_or(super::Error::Missing)?;
+    let retrieval = row.retrieval_id.clone();
+    let mut material: crate::model::Material = row.try_into()?;
+    let inaccessible = material.inaccessible();
+    material.archived = course_archived
+        || inaccessible
+        || select_course_material_retrievals()
+            .filter(
+                super::entity::lms_course_material_retrievals::Column::LmsCourseId
+                    .eq(course.as_ref()),
+            )
+            .one(connection)
+            .await?
+            .is_none_or(|latest| latest.id != retrieval);
+    if inaccessible
+        && let Some(row) = rows
+            .filter(
+                super::entity::lms_course_materials::Column::PublicationDeadlineKind.ne("closed"),
+            )
+            .filter(
+                sea_orm::Condition::any()
+                    .add(
+                        super::entity::lms_course_materials::Column::ResourceAvailability.is_null(),
+                    )
+                    .add(
+                        super::entity::lms_course_materials::Column::ResourceAvailability
+                            .eq("available"),
+                    ),
+            )
+            .one(connection)
+            .await?
+    {
+        let accessible: crate::model::Material = row.try_into()?;
+        material.name = accessible.name;
+        material.deadline = accessible.deadline;
+    }
+    Ok(material)
+}
+
 pub async fn material_detail(
     connection: &impl sea_orm::ConnectionTrait,
     id: &crate::model::MaterialId,
@@ -418,18 +486,15 @@ pub async fn material_detail(
     let course_id = find_course_for_material(connection, id)
         .await?
         .ok_or(super::Error::Missing)?;
-    let course = courses(connection)
-        .await?
+    let courses = courses(connection).await?;
+    let course_archived = courses
+        .iter()
+        .any(|course| course.id() == Some(&course_id) && course.archived);
+    let course = courses
         .into_iter()
         .find(|course| course.id() == Some(&course_id))
         .ok_or(super::Error::Missing)?;
-    let material = course_materials(connection, &course_id)
-        .await?
-        .folders
-        .into_iter()
-        .flat_map(|folder| folder.materials)
-        .find(|material| &material.id == id)
-        .ok_or(super::Error::Missing)?;
+    let mut material = load_detail_material(connection, id, &course_id, course_archived).await?;
     let mut resources = Vec::new();
     let retrievals = super::entity::lms_material_resource_retrievals::Entity::find()
         .filter(
@@ -440,11 +505,12 @@ pub async fn material_detail(
         .order_by_desc(super::entity::lms_material_resource_retrievals::Column::Id)
         .all(connection)
         .await?;
-    if retrievals.is_empty()
-        && matches!(material.kind, crate::model::MaterialKind::Material { .. })
-        && !material.archived
-    {
-        return Err(super::Error::Missing);
+    if matches!(material.kind, crate::model::MaterialKind::Material { .. }) {
+        if let Some(latest) = retrievals.first() {
+            material.retrieved_at = Some(super::mapping::timestamp(latest.retrieved_at)?);
+        } else if !material.archived {
+            return Err(super::Error::Missing);
+        }
     }
     let saved = super::entity::lms_saved_files::Entity::find()
         .filter(super::entity::lms_saved_files::Column::LmsMaterialId.eq(id.as_ref()))
