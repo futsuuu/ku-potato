@@ -362,6 +362,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn material_lookup_handles_history_beyond_the_sqlite_parameter_limit() {
+        let store = super::Store::open("sqlite::memory:").await.unwrap();
+        store
+            .connection
+            .execute_unprepared(
+                "WITH RECURSIVE history(counter) AS (
+                    VALUES(1) UNION ALL SELECT counter + 1 FROM history WHERE counter < 32768
+                )
+                INSERT INTO lms_course_material_retrievals
+                    (id, retrieved_at, timestamp_millis, timestamp_counter, lms_course_id)
+                SELECT printf('historical-%d', counter), 0, 0, counter, 'old-course'
+                FROM history;
+                INSERT INTO lms_course_material_folders (retrieval_id, position, name)
+                SELECT id, 0, 'folder' FROM lms_course_material_retrievals;
+                INSERT INTO lms_course_materials
+                    (retrieval_id, position, folder_position, lms_material_id, name, type, status,
+                     material_link_available, publication_deadline_kind, resource_availability)
+                SELECT id, 0, 0, 'MAT1', 'old name', 'material', 'viewed', 1, 'unlisted', 'available'
+                FROM lms_course_material_retrievals;",
+            )
+            .await
+            .unwrap();
+        store
+            .append(snapshot(
+                vec![material("MAT1", "current name")],
+                Some(vec![resource("SRS1")]),
+            ))
+            .await
+            .unwrap();
+        let material = "MAT1".to_owned().try_into().unwrap();
+        let course = "course1".to_owned().try_into().unwrap();
+        assert_eq!(
+            store.find_course_for_material(&material).await.unwrap(),
+            Some(course)
+        );
+        let detail = store.material_detail(&material).await.unwrap();
+        assert_eq!(detail.material.name, "current name");
+        assert_eq!(detail.resources[0].id.as_ref(), "SRS1");
+    }
+
+    #[tokio::test]
     async fn closed_materials_preserve_accessible_metadata() {
         let store = super::Store::open("sqlite::memory:").await.unwrap();
         store

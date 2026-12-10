@@ -3,6 +3,8 @@ use sea_orm::ColumnTrait as _;
 use sea_orm::EntityTrait as _;
 use sea_orm::QueryFilter as _;
 use sea_orm::QueryOrder as _;
+use sea_orm::QuerySelect as _;
+use sea_orm::QueryTrait as _;
 
 pub async fn append(
     connection: &sea_orm::DatabaseTransaction,
@@ -369,14 +371,15 @@ pub async fn find_course_for_material(
     connection: &impl sea_orm::ConnectionTrait,
     material: &crate::model::MaterialId,
 ) -> Result<Option<crate::model::CourseId>, super::Error> {
-    let rows = super::entity::lms_course_materials::Entity::find()
+    let retrievals_with_material = super::entity::lms_course_materials::Entity::find()
+        .select_only()
+        .column(super::entity::lms_course_materials::Column::RetrievalId)
         .filter(super::entity::lms_course_materials::Column::LmsMaterialId.eq(material.as_ref()))
-        .all(connection)
-        .await?;
+        .into_query();
     let retrieval = super::entity::lms_course_material_retrievals::Entity::find()
         .filter(
             super::entity::lms_course_material_retrievals::Column::Id
-                .is_in(rows.into_iter().map(|row| row.retrieval_id)),
+                .in_subquery(retrievals_with_material),
         )
         .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampMillis)
         .order_by_desc(super::entity::lms_course_material_retrievals::Column::TimestampCounter)
