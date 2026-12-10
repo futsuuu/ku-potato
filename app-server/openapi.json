@@ -630,7 +630,7 @@
     "/google-drive/files/{fileId}/file": {
       "get": {
         "summary": "Serve a saved Google Drive file",
-        "description": "Serves verified Google Drive content with range requests and ETag conditionals. Does not download missing content.",
+        "description": "Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
         "operationId": "getGoogleDriveSavedFile",
         "parameters": [
           {
@@ -655,6 +655,7 @@
           {
             "name": "If-Range",
             "in": "header",
+            "description": "Apply Range only if the saved file's ETag matches.",
             "required": false,
             "schema": {
               "type": [
@@ -665,6 +666,17 @@
           },
           {
             "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "If-Match",
             "in": "header",
             "required": false,
             "schema": {
@@ -724,6 +736,9 @@
               }
             }
           },
+          "412": {
+            "description": "A request precondition failed."
+          },
           "416": {},
           "500": {
             "content": {
@@ -738,7 +753,7 @@
       },
       "head": {
         "summary": "Read saved Google Drive file headers",
-        "description": "Returns the same headers as a Google Drive saved-file GET request without a response body.",
+        "description": "Returns headers for the complete saved Google Drive file without a response body. Ignores Range and If-Range.",
         "operationId": "headGoogleDriveSavedFile",
         "parameters": [
           {
@@ -747,28 +762,6 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/GoogleDriveId"
-            }
-          },
-          {
-            "name": "Range",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "If-Range",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
             }
           },
           {
@@ -781,16 +774,28 @@
                 "null"
               ]
             }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {},
-          "206": {},
           "304": {},
           "400": {},
           "403": {},
           "404": {},
-          "416": {},
+          "412": {
+            "description": "A request precondition failed."
+          },
           "500": {}
         }
       }
@@ -1075,7 +1080,7 @@
     "/materials/{materialId}/resources/{resourceId}/file": {
       "get": {
         "summary": "Serve a saved file",
-        "description": "Serves verified saved content with range requests and ETag conditionals. Does not download missing content.",
+        "description": "Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
         "operationId": "getSavedFile",
         "parameters": [
           {
@@ -1122,6 +1127,17 @@
             "name": "If-None-Match",
             "in": "header",
             "description": "Return 304 if the saved file's ETag matches.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
             "required": false,
             "schema": {
               "type": [
@@ -1180,6 +1196,9 @@
               }
             }
           },
+          "412": {
+            "description": "A request precondition failed."
+          },
           "416": {},
           "500": {
             "content": {
@@ -1194,7 +1213,7 @@
       },
       "head": {
         "summary": "Read saved file headers",
-        "description": "Returns the same headers as a saved-file GET request without a response body.",
+        "description": "Returns headers for the complete saved file without a response body. Ignores Range and If-Range.",
         "operationId": "headSavedFile",
         "parameters": [
           {
@@ -1214,33 +1233,20 @@
             }
           },
           {
-            "name": "Range",
-            "in": "header",
-            "description": "Byte range to retrieve.",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "If-Range",
-            "in": "header",
-            "description": "Apply Range only if the saved file's ETag matches.",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
             "name": "If-None-Match",
             "in": "header",
             "description": "Return 304 if the saved file's ETag matches.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
             "required": false,
             "schema": {
               "type": [
@@ -1252,12 +1258,13 @@
         ],
         "responses": {
           "200": {},
-          "206": {},
           "304": {},
           "400": {},
           "403": {},
           "404": {},
-          "416": {},
+          "412": {
+            "description": "A request precondition failed."
+          },
           "500": {}
         }
       }

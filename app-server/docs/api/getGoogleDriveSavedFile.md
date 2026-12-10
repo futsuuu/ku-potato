@@ -4,7 +4,7 @@
 - **Path:** `/google-drive/files/{fileId}/file`
 - **Operation ID:** `getGoogleDriveSavedFile`
 
-Serves verified Google Drive content with range requests and ETag conditionals. Does not download missing content.
+Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.
 
 ## Effective servers
 
@@ -18,7 +18,10 @@ Serves verified Google Drive content with range requests and ETag conditionals. 
 
 - **`Range`**: `string | null`
 - **`If-Range`**: `string | null`
+
+  Apply Range only if the saved file's ETag matches.
 - **`If-None-Match`**: `string | null`
+- **`If-Match`**: `string | null`
 
 ## Responses
 
@@ -50,6 +53,8 @@ schema: [ErrorBody](schemas/ErrorBody.md)
 - **`error` (required)**: [HttpError](schemas/HttpError.md)
 
   A failure to handle an HTTP request, not the outcome of a streamed operation.
+
+### 412 A request precondition failed.
 
 ### 416
 
