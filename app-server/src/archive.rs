@@ -403,6 +403,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn material_detail_does_not_load_unrelated_folders() {
+        let store = super::Store::open("sqlite::memory:").await.unwrap();
+        store
+            .append(snapshot(vec![material("MAT2", "history")], None))
+            .await
+            .unwrap();
+        store
+            .connection
+            .execute_unprepared("UPDATE lms_course_material_folders SET class_date = 'not a date'")
+            .await
+            .unwrap();
+        store
+            .append(snapshot(
+                vec![material("MAT1", "current")],
+                Some(vec![resource("SRS1")]),
+            ))
+            .await
+            .unwrap();
+
+        let detail = store
+            .material_detail(&"MAT1".to_owned().try_into().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(detail.material.name, "current");
+        assert!(!detail.material.archived);
+        assert!(detail.material.retrieved_at.is_some());
+    }
+
+    #[tokio::test]
     async fn closed_materials_preserve_accessible_metadata() {
         let store = super::Store::open("sqlite::memory:").await.unwrap();
         store
