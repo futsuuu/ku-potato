@@ -1,7 +1,7 @@
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
 import { action } from "storybook/actions";
 import type { Schema } from "../../api";
-import { createStoryAPI } from "../../../.storybook/fixtures";
+import { createStoryAPI, googleDriveFolder } from "../../../.storybook/fixtures";
 import ResourceRow from "./ResourceRow";
 import HoverList from "../../components/HoverList";
 
@@ -110,6 +110,9 @@ export const GoogleDriveFile: Story = {
     },
   },
 };
+export const GoogleDriveFolder: Story = {
+  args: { resource: googleDriveFolder },
+};
 export const GoogleDriveDownloadFailed: Story = {
   parameters: {
     docs: {
@@ -123,7 +126,7 @@ export const GoogleDriveDownloadFailed: Story = {
       googleDrive: {
         ...meta.args.api.googleDrive,
         download: async () => {
-          throw new Error("Google Drive のダウンロードに失敗しました。");
+          throw new Error("Google Driveのダウンロードに失敗しました。");
         },
       },
     },

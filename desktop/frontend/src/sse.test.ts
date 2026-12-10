@@ -45,6 +45,33 @@ describe("SSE", () => {
       globalThis.fetch = original;
     }
   });
+  it("requests a Google Drive folder with its full URL as one query parameter", async () => {
+    const original = globalThis.fetch;
+    const requests: Request[] = [];
+    const folderUrl = "https://drive.google.com/drive/folders/root?resourcekey=a%2Bb%26c&usp=share";
+    const contents = {
+      folderId: "root",
+      retrievedAt: "2026-04-01T00:00:00Z",
+      completeness: "unknown",
+      entries: [],
+    };
+    globalThis.fetch = async (request) => {
+      requests.push(request as Request);
+      return response(`event: result\ndata: ${JSON.stringify({ data: contents })}\n\n`);
+    };
+    try {
+      const api = createAPI("http://127.0.0.1:8787");
+      expect(await api.googleDrive.listFolder(folderUrl, "auto")).toEqual(contents);
+      expect(requests).toHaveLength(1);
+      const request = requests[0];
+      const url = new URL(request.url);
+      expect(request.method).toBe("GET");
+      expect(url.pathname).toBe("/google-drive/folders/list");
+      expect(Object.fromEntries(url.searchParams)).toEqual({ url: folderUrl, sync: "auto" });
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
   it("rejects terminal errors and incomplete streams", async () => {
     const original = globalThis.fetch;
     try {

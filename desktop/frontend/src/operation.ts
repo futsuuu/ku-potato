@@ -8,10 +8,17 @@ export function createOperation<T>() {
   const [error, setError] = createSignal("");
   const [status, setStatus] = createSignal<Status | undefined>(undefined);
   let current: AbortController | undefined;
-  onCleanup(() => {
-    current?.abort();
+  function detach() {
+    const controller = current;
     current = undefined;
-  });
+    controller?.abort();
+  }
+  onCleanup(detach);
+
+  function cancel() {
+    detach();
+    setPending(false);
+  }
   async function run(load: (options: Observe) => Promise<T>) {
     current?.abort();
     const controller = new AbortController();
@@ -36,5 +43,5 @@ export function createOperation<T>() {
     }
   }
   const clear = () => setData(undefined);
-  return { data, pending, error, status, run, clear };
+  return { data, pending, error, status, run, clear, cancel };
 }

@@ -4,8 +4,7 @@ import type { JSX } from "@solidjs/web";
 const targetSelector = 'a.linked-item[href]:not([aria-disabled="true"]), .resource-main:enabled';
 
 function findItem(root: HTMLElement, target: EventTarget | null) {
-  const control = target instanceof Element ? target.closest<HTMLElement>(targetSelector) : null;
-  const item = control?.closest<HTMLElement>(".resource-row") ?? control;
+  const item = target instanceof Element ? target.closest<HTMLElement>(targetSelector) : null;
   return item && root.contains(item) ? item : null;
 }
 

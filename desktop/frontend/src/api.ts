@@ -82,6 +82,16 @@ export function createAPI(baseUrl: string) {
       },
     },
     googleDrive: {
+      listFolder(url: string, sync: Sync, options: Observe = {}) {
+        return stream<"listGoogleDriveFolder">(
+          client.GET("/google-drive/folders/list", {
+            params: { query: { url, sync } },
+            parseAs: "stream",
+            signal: options.signal,
+          }),
+          options,
+        );
+      },
       download(url: string, options: Observe = {}) {
         return stream<"downloadGoogleDriveFile">(
           client.POST("/google-drive/files/download", {
