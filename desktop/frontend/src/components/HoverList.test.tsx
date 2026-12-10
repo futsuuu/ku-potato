@@ -38,6 +38,18 @@ function mount() {
               Unavailable resource
             </button>
           </li>
+          <li class="resource-row">
+            <div class="resource-heading">
+              <button class="resource-main" aria-expanded="true">
+                Folder
+              </button>
+            </div>
+            <ul>
+              <li class="resource-row">
+                <button class="resource-main">Nested resource</button>
+              </li>
+            </ul>
+          </li>
         </ul>
       </HoverList>
     ),
@@ -92,21 +104,39 @@ it("continues across row gaps but resets after leaving the list", () => {
   expect(root.style.getPropertyValue("--hover-duration")).toBe("0s");
 });
 
-it("highlights the full resource row rather than just its primary button", () => {
+it("highlights the full-width resource button without its secondary UI", () => {
   const { root, first } = mount();
   const row = root.querySelector<HTMLElement>(".resource-row")!;
   const main = row.querySelector(".resource-main")!;
-  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 300, 500, 150));
+  vi.spyOn(main, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 300, 500, 60));
   hover(first);
   hover(main.querySelector("span")!, first);
   expect(root.style.getPropertyValue("--hover-x")).toBe("0px");
   expect(root.style.getPropertyValue("--hover-y")).toBe("100px");
   expect(root.style.getPropertyValue("--hover-width")).toBe("500px");
-  expect(root.style.getPropertyValue("--hover-height")).toBe("150px");
+  expect(root.style.getPropertyValue("--hover-height")).toBe("60px");
   expect(root.style.getPropertyValue("--hover-duration")).toBe("50ms");
   const style = root.getAttribute("style");
   hover(row.querySelector(".resource-action")!, main);
   expect(root.getAttribute("style")).toBe(style);
+});
+
+it("highlights an expanded folder heading and its nested resource independently", () => {
+  const { root } = mount();
+  const folder = root.querySelector('.resource-main[aria-expanded="true"]')!;
+  const nested = root.querySelector(".resource-row .resource-row .resource-main")!;
+  vi.spyOn(folder, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 310, 500, 60));
+  vi.spyOn(nested, "getBoundingClientRect").mockReturnValue(new DOMRect(135, 370, 430, 60));
+  hover(folder);
+  expect(root.style.getPropertyValue("--hover-y")).toBe("110px");
+  expect(root.style.getPropertyValue("--hover-height")).toBe("60px");
+  folder.setAttribute("aria-expanded", "false");
+  hover(folder);
+  expect(root.style.getPropertyValue("--hover-height")).toBe("60px");
+  folder.setAttribute("aria-expanded", "true");
+  hover(nested, folder);
+  expect(root.style.getPropertyValue("--hover-y")).toBe("170px");
+  expect(root.style.getPropertyValue("--hover-height")).toBe("60px");
 });
 
 it("ignores touch input, unavailable rows, disabled controls, and secondary actions", () => {

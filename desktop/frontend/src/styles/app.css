@@ -425,7 +425,8 @@
 }
 
 .authentication-actions,
-.authentication-device {
+.authentication-device,
+.drive-folder-panel {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
@@ -438,7 +439,8 @@
 
 .authentication-panel:is(:hover, :focus-within) .authentication-actions,
 .authentication[data-expanded="true"] .authentication-actions,
-.authentication-device[data-expanded="true"] {
+.authentication-device[data-expanded="true"],
+.drive-folder-panel[data-expanded="true"] {
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: inherit;
@@ -711,16 +713,8 @@
   margin-top: var(--app-space-md);
 }
 
-/* Resource rows use a stretched primary button, with actions above it. */
 .resource-list {
   border-top: 0;
-}
-
-.resource-row {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: var(--app-space-lg);
 }
 
 .resource-row > .operation-feedback {
@@ -728,27 +722,25 @@
 }
 
 .resource-row > .operation-feedback:has(.operation-progress, .error-message) {
-  margin-block-start: var(--app-space-md);
+  margin: 0 var(--app-space-lg) var(--app-space-lg);
 }
 
-.resource-row:has(.resource-main:focus-visible) {
-  outline: var(--app-focus-width) solid var(--app-accent);
-  outline-offset: var(--app-focus-width);
-}
-
+/* Layer the menu trigger over the full-width button, not over the folder contents. */
 .resource-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--app-space-md);
+  --resource-menu-size: 2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .resource-main {
-  flex: 1;
+  grid-area: 1 / 1;
   min-width: 0;
+  min-block-size: calc(var(--resource-menu-size) + 2 * var(--app-space-lg));
   display: flex;
   align-items: center;
   gap: var(--app-space-sm);
+  padding: var(--app-space-lg);
+  padding-inline-end: calc(var(--app-space-lg) + var(--app-space-md) + var(--resource-menu-size));
   overflow-wrap: anywhere;
   text-align: left;
 }
@@ -763,33 +755,27 @@
   transform: translateY(1px);
 }
 
-.resource-main::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
 .resource-archived {
-  position: relative;
-  z-index: var(--app-z-action);
   display: inline-flex;
   flex-shrink: 0;
   color: var(--app-muted);
 }
 
 .resource-menu-toggle {
-  position: relative;
+  grid-area: 1 / 1;
+  place-self: center end;
   z-index: var(--app-z-action);
-  flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
+  inline-size: var(--resource-menu-size);
+  block-size: var(--resource-menu-size);
+  margin-inline-end: var(--app-space-lg);
   display: grid;
   place-items: center;
   opacity: 0;
   pointer-events: none;
 }
 
-.resource-row:is(:hover, :has(:focus-visible, .resource-menu:popover-open)) .resource-menu-toggle {
+.resource-heading:is(:hover, :has(> :focus-visible, > .resource-menu:popover-open))
+  > .resource-menu-toggle {
   opacity: 1;
   pointer-events: auto;
 }
@@ -857,6 +843,22 @@
 
 :is(.resource-menu-toggle, .resource-action):enabled:hover {
   background: var(--app-surface);
+}
+
+.drive-folder-panel-content {
+  min-block-size: 0;
+  overflow: clip;
+  overflow-clip-margin: calc(2 * var(--app-focus-width));
+}
+
+.drive-folder {
+  margin-inline: var(--app-space-lg);
+  border-inline-start: var(--app-border-thin) solid var(--app-line);
+  padding-inline-start: var(--app-space-md);
+}
+
+.drive-folder > .operation-feedback {
+  min-block-size: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

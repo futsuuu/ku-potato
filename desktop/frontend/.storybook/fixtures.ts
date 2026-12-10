@@ -147,6 +147,23 @@ export const savedFile = {
   originalSize: 123456,
 } satisfies Schema["SavedFile"];
 
+export const googleDriveFolder = {
+  lmsResourceId: "drive-folder-1",
+  name: "Google Driveの資料フォルダー",
+  type: "external",
+  status: "viewed",
+  url: "https://drive.google.com/drive/folders/drive_folder",
+  googleDrive: { kind: "folder", id: "drive_folder" },
+} satisfies Schema["Resource"];
+
+const driveChildFolder = {
+  id: "drive_child",
+  kind: "folder",
+  name: "演習",
+  observedInLatestRetrieval: true,
+  url: "https://drive.google.com/drive/folders/drive_child",
+} satisfies Schema["GoogleDriveFolderEntry"];
+
 export const resources: Schema["Resource"][] = [
   { lmsResourceId: "file-1", name: "第3回 講義資料.pdf", type: "file", status: "unviewed" },
   {
@@ -165,12 +182,13 @@ export const resources: Schema["Resource"][] = [
   },
   {
     lmsResourceId: "drive-1",
-    name: "Google Drive の補足資料",
+    name: "Google Driveの補足資料",
     type: "external",
     status: "viewed",
     url: "https://drive.google.com/file/d/drive_file/view",
     googleDrive: { kind: "file", id: "drive_file", savedFile },
   },
+  googleDriveFolder,
   {
     lmsResourceId: "archived-1",
     name: "公開終了・保存済みの資料.pdf",
@@ -312,6 +330,48 @@ export function createStoryAPI(overrides: Partial<API> = {}): API {
       },
     },
     googleDrive: {
+      listFolder: async (url, sync) => {
+        action("googleDrive.listFolder")(url, sync);
+        const retrieval = { completeness: "unknown" as const, retrievedAt: "2026-12-01T01:00:00Z" };
+        if (url === driveChildFolder.url) {
+          return {
+            ...retrieval,
+            folderId: driveChildFolder.id,
+            entries: [
+              {
+                id: "drive_exercise",
+                kind: "file",
+                name: "演習問題.pdf",
+                observedInLatestRetrieval: true,
+                url: "https://drive.google.com/file/d/drive_exercise/view",
+              },
+            ],
+          };
+        }
+        if (url !== googleDriveFolder.url) throw new Error("不明なフォルダーです。");
+        return {
+          ...retrieval,
+          folderId: googleDriveFolder.googleDrive.id,
+          entries: [
+            driveChildFolder,
+            {
+              id: "drive_file",
+              kind: "file",
+              name: "講義資料.pdf",
+              observedInLatestRetrieval: true,
+              url: "https://drive.google.com/file/d/drive_file/view",
+              savedFile,
+            },
+            {
+              id: "drive_reference",
+              kind: "file",
+              name: "参考資料.pdf",
+              observedInLatestRetrieval: false,
+              url: "https://drive.google.com/file/d/drive_reference/view",
+            },
+          ],
+        };
+      },
       download: async (url) => {
         action("googleDrive.download")(url);
         return { downloadUrl: "#download", file: savedFile };
