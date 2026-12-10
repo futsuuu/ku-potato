@@ -4,7 +4,7 @@
 - **Path:** `/materials/{materialId}/resources/{resourceId}/file`
 - **Operation ID:** `getSavedFile`
 
-Serves verified saved content with range requests and ETag conditionals. Does not download missing content.
+Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.
 
 ## Effective servers
 
@@ -26,6 +26,7 @@ Serves verified saved content with range requests and ETag conditionals. Does no
 - **`If-None-Match`**: `string | null`
 
   Return 304 if the saved file's ETag matches.
+- **`If-Match`**: `string | null`
 
 ## Responses
 
@@ -57,6 +58,8 @@ schema: [ErrorBody](schemas/ErrorBody.md)
 - **`error` (required)**: [HttpError](schemas/HttpError.md)
 
   A failure to handle an HTTP request, not the outcome of a streamed operation.
+
+### 412 A request precondition failed.
 
 ### 416
 

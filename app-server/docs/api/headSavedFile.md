@@ -4,7 +4,7 @@
 - **Path:** `/materials/{materialId}/resources/{resourceId}/file`
 - **Operation ID:** `headSavedFile`
 
-Returns the same headers as a saved-file GET request without a response body.
+Returns headers for the complete saved file without a response body. Ignores Range and If-Range.
 
 ## Effective servers
 
@@ -17,21 +17,14 @@ Returns the same headers as a saved-file GET request without a response body.
 
 ## Header parameters
 
-- **`Range`**: `string | null`
-
-  Byte range to retrieve.
-- **`If-Range`**: `string | null`
-
-  Apply Range only if the saved file's ETag matches.
 - **`If-None-Match`**: `string | null`
 
   Return 304 if the saved file's ETag matches.
+- **`If-Match`**: `string | null`
 
 ## Responses
 
 ### 200
-
-### 206
 
 ### 304
 
@@ -41,7 +34,7 @@ Returns the same headers as a saved-file GET request without a response body.
 
 ### 404
 
-### 416
+### 412 A request precondition failed.
 
 ### 500
 

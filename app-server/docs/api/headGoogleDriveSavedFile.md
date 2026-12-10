@@ -4,7 +4,7 @@
 - **Path:** `/google-drive/files/{fileId}/file`
 - **Operation ID:** `headGoogleDriveSavedFile`
 
-Returns the same headers as a Google Drive saved-file GET request without a response body.
+Returns headers for the complete saved Google Drive file without a response body. Ignores Range and If-Range.
 
 ## Effective servers
 
@@ -16,15 +16,12 @@ Returns the same headers as a Google Drive saved-file GET request without a resp
 
 ## Header parameters
 
-- **`Range`**: `string | null`
-- **`If-Range`**: `string | null`
 - **`If-None-Match`**: `string | null`
+- **`If-Match`**: `string | null`
 
 ## Responses
 
 ### 200
-
-### 206
 
 ### 304
 
@@ -34,7 +31,7 @@ Returns the same headers as a Google Drive saved-file GET request without a resp
 
 ### 404
 
-### 416
+### 412 A request precondition failed.
 
 ### 500
 

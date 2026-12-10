@@ -1,7 +1,7 @@
 pub mod error;
+mod saved_file;
 
 use axum::response::IntoResponse as _;
-use tower::ServiceExt as _;
 
 #[derive(Debug, thiserror::Error)]
 enum Error {
@@ -317,12 +317,13 @@ async fn local_only(
             .get("Access-Control-Request-Headers")
             .and_then(|value| value.to_str().ok())
             .unwrap_or("");
+        const ALLOWED_HEADERS: &str = "Content-Type, Range, If-Range, If-Match, If-None-Match";
         if !matches!(method, "GET" | "POST" | "DELETE" | "HEAD")
-            || headers.split(',').any(|header| {
-                !matches!(
-                    header.trim().to_ascii_lowercase().as_str(),
-                    "" | "content-type" | "range" | "if-range" | "if-none-match"
-                )
+            || headers.split(',').map(str::trim).any(|header| {
+                !header.is_empty()
+                    && !ALLOWED_HEADERS
+                        .split(", ")
+                        .any(|allowed| header.eq_ignore_ascii_case(allowed))
             })
         {
             Error::Forbidden.into_response()
@@ -331,10 +332,7 @@ async fn local_only(
                 axum::http::StatusCode::NO_CONTENT,
                 [
                     ("Access-Control-Allow-Methods", "GET, POST, DELETE, HEAD"),
-                    (
-                        "Access-Control-Allow-Headers",
-                        "Content-Type, Range, If-Range, If-None-Match",
-                    ),
+                    ("Access-Control-Allow-Headers", ALLOWED_HEADERS),
                 ],
             )
                 .into_response()
@@ -371,7 +369,9 @@ async fn local_only(
         );
         response.headers_mut().insert(
             "Access-Control-Expose-Headers",
-            axum::http::HeaderValue::from_static("Content-Disposition, ETag"),
+            axum::http::HeaderValue::from_static(
+                "Accept-Ranges, Content-Disposition, Content-Range, ETag",
+            ),
         );
     }
     response
@@ -966,14 +966,16 @@ async fn prepare(
             "If-None-Match" = Option<String>,
             Header,
             description = "Return 304 if the saved file's ETag matches."
-        )
+        ),
+        ("If-Match" = Option<String>, Header)
     ),
     summary = "Serve a saved file",
-    description = "Serves verified saved content with range requests and ETag conditionals. Does not download missing content.",
+    description = "Serves verified saved content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
     responses(
         (status = 200, body = inline(Binary), content_type = "application/octet-stream"),
         (status = 206, body = inline(Binary), content_type = "application/octet-stream"),
         (status = 304),
+        (status = 412, description = "A request precondition failed."),
         (status = 416),
         (status = 400, body = ErrorBody),
         (status = 403, body = ErrorBody),
@@ -996,63 +998,7 @@ async fn file(
             resource: &resource,
         })
         .await?;
-    serve_file(&state.operations.files, opened, request).await
-}
-
-async fn serve_file(
-    files: &crate::files::Store,
-    opened: crate::files::OpenedFile,
-    mut request: axum::extract::Request,
-) -> Result<axum::response::Response, Error> {
-    let tag = format!("\"{}\"", opened.metadata.content_hash.as_ref());
-    if request
-        .headers()
-        .get(axum::http::header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| {
-            value
-                .split(',')
-                .any(|value| value.trim() == "*" || value.trim().trim_start_matches("W/") == tag)
-        })
-    {
-        return Ok((
-            axum::http::StatusCode::NOT_MODIFIED,
-            [(axum::http::header::ETAG, tag)],
-        )
-            .into_response());
-    }
-    if request
-        .headers()
-        .get(axum::http::header::IF_RANGE)
-        .is_some_and(|value| value != tag.as_str())
-    {
-        request.headers_mut().remove(axum::http::header::RANGE);
-    }
-    request.headers_mut().remove(axum::http::header::IF_RANGE);
-    let filename = crate::files::safe_filename(&opened.metadata.original_filename);
-    let path = files.materialize(opened).await?;
-    let mut response = tower_http::services::ServeFile::new(path)
-        .oneshot(request)
-        .await
-        .unwrap_or_else(|error| match error {})
-        .map(axum::body::Body::new);
-    response.headers_mut().insert(
-        axum::http::header::ETAG,
-        tag.parse().map_err(Error::Header)?,
-    );
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static("application/octet-stream"),
-    );
-    let encoded =
-        percent_encoding::utf8_percent_encode(&filename, percent_encoding::NON_ALPHANUMERIC);
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_DISPOSITION,
-        format!("attachment; filename=\"resource\"; filename*=UTF-8''{encoded}")
-            .parse()
-            .map_err(Error::Header)?,
-    );
-    Ok(response)
+    saved_file::serve(&state.operations.files, opened, request).await
 }
 
 #[utoipa::path(
@@ -1062,25 +1008,19 @@ async fn serve_file(
     params(
         ("materialId" = crate::model::MaterialId, Path),
         ("resourceId" = crate::model::ResourceId, Path),
-        ("Range" = Option<String>, Header, description = "Byte range to retrieve."),
-        (
-            "If-Range" = Option<String>,
-            Header,
-            description = "Apply Range only if the saved file's ETag matches."
-        ),
         (
             "If-None-Match" = Option<String>,
             Header,
             description = "Return 304 if the saved file's ETag matches."
-        )
+        ),
+        ("If-Match" = Option<String>, Header)
     ),
     summary = "Read saved file headers",
-    description = "Returns the same headers as a saved-file GET request without a response body.",
+    description = "Returns headers for the complete saved file without a response body. Ignores Range and If-Range.",
     responses(
         (status = 200),
-        (status = 206),
         (status = 304),
-        (status = 416),
+        (status = 412, description = "A request precondition failed."),
         (status = 400),
         (status = 403),
         (status = 404),
@@ -1198,15 +1138,21 @@ async fn google_drive_prepare(
     params(
         ("fileId" = crate::model::GoogleDriveId, Path),
         ("Range" = Option<String>, Header),
-        ("If-Range" = Option<String>, Header),
-        ("If-None-Match" = Option<String>, Header)
+        (
+            "If-Range" = Option<String>,
+            Header,
+            description = "Apply Range only if the saved file's ETag matches."
+        ),
+        ("If-None-Match" = Option<String>, Header),
+        ("If-Match" = Option<String>, Header)
     ),
     summary = "Serve a saved Google Drive file",
-    description = "Serves verified Google Drive content with range requests and ETag conditionals. Does not download missing content.",
+    description = "Serves verified Google Drive content without downloading missing files. The ETag identifies both the content and the filename. Date-based conditions are ignored.",
     responses(
         (status = 200, body = inline(Binary), content_type = "application/octet-stream"),
         (status = 206, body = inline(Binary), content_type = "application/octet-stream"),
         (status = 304),
+        (status = 412, description = "A request precondition failed."),
         (status = 416),
         (status = 400, body = ErrorBody),
         (status = 403, body = ErrorBody),
@@ -1223,7 +1169,7 @@ async fn google_drive_file(
         .operations
         .open_saved_file(crate::operation::SavedFileLookup::GoogleDrive(&file))
         .await?;
-    serve_file(&state.operations.files, opened, request).await
+    saved_file::serve(&state.operations.files, opened, request).await
 }
 
 #[utoipa::path(
@@ -1232,17 +1178,15 @@ async fn google_drive_file(
     operation_id = "headGoogleDriveSavedFile",
     params(
         ("fileId" = crate::model::GoogleDriveId, Path),
-        ("Range" = Option<String>, Header),
-        ("If-Range" = Option<String>, Header),
-        ("If-None-Match" = Option<String>, Header)
+        ("If-None-Match" = Option<String>, Header),
+        ("If-Match" = Option<String>, Header)
     ),
     summary = "Read saved Google Drive file headers",
-    description = "Returns the same headers as a Google Drive saved-file GET request without a response body.",
+    description = "Returns headers for the complete saved Google Drive file without a response body. Ignores Range and If-Range.",
     responses(
         (status = 200),
-        (status = 206),
         (status = 304),
-        (status = 416),
+        (status = 412, description = "A request precondition failed."),
         (status = 400),
         (status = 403),
         (status = 404),
@@ -1781,14 +1725,45 @@ mod tests {
             for (status, response) in responses {
                 assert!(response.get("content").is_none(), "HEAD {path}: {status}");
             }
+            let get_responses = document["paths"][path]["get"]["responses"]
+                .as_object()
+                .unwrap();
             assert_eq!(
                 responses.keys().collect::<Vec<_>>(),
-                document["paths"][path]["get"]["responses"]
-                    .as_object()
-                    .unwrap()
+                get_responses
                     .keys()
+                    .filter(|status| !matches!(status.as_str(), "206" | "416"))
                     .collect::<Vec<_>>()
             );
+            assert!(get_responses.contains_key("206"));
+            assert!(get_responses.contains_key("416"));
+            assert!(responses.contains_key("412"));
+            for method in ["get", "head"] {
+                let parameters = document["paths"][path][method]["parameters"]
+                    .as_array()
+                    .unwrap();
+                for name in ["Range", "If-Range"] {
+                    assert_eq!(
+                        parameters.iter().any(|parameter| parameter["name"] == name),
+                        method == "get"
+                    );
+                }
+                for name in ["If-Match", "If-None-Match"] {
+                    assert!(
+                        parameters
+                            .iter()
+                            .any(|parameter| parameter["in"] == "header"
+                                && parameter["name"] == name),
+                        "{method} {path}: {name}"
+                    );
+                }
+                for name in ["If-Modified-Since", "If-Unmodified-Since"] {
+                    assert!(
+                        !parameters.iter().any(|parameter| parameter["name"] == name),
+                        "{method} {path}: {name}"
+                    );
+                }
+            }
             for status in ["400", "403", "404", "500"] {
                 assert!(responses.contains_key(status));
                 assert_eq!(
@@ -1884,7 +1859,7 @@ mod tests {
                 ("Access-Control-Request-Method", "POST"),
                 (
                     "Access-Control-Request-Headers",
-                    "content-type, range, if-range, if-none-match",
+                    "content-type, range, if-range, if-match, if-none-match",
                 ),
             ],
             "",
@@ -1895,11 +1870,12 @@ mod tests {
             response.headers()["access-control-allow-origin"],
             "http://wails.localhost"
         );
-        assert!(
-            response.headers()["access-control-allow-headers"]
-                .to_str()
-                .unwrap()
-                .contains("If-Range")
+        let allowed = response.headers()["access-control-allow-headers"]
+            .to_str()
+            .unwrap();
+        assert_eq!(
+            allowed,
+            "Content-Type, Range, If-Range, If-Match, If-None-Match"
         );
     }
 
@@ -2093,10 +2069,8 @@ mod tests {
             "application/json",
             &prepared,
         );
-        assert_eq!(
-            std::fs::read(prepared["data"]["path"].as_str().unwrap()).unwrap(),
-            b"hello"
-        );
+        let prepared_path = prepared["data"]["path"].as_str().unwrap();
+        assert_eq!(std::fs::read(prepared_path).unwrap(), b"hello");
         for path in [
             "/materials/MAT1/resources/SRS1/file",
             "/google-drive/files/drive_file/file",
@@ -2104,21 +2078,64 @@ mod tests {
             let complete = response(&router, "GET", path, &[], "").await;
             assert_eq!(complete.status(), 200);
             let tag = complete.headers()["etag"].to_str().unwrap().to_owned();
+            assert!(!complete.headers().contains_key("last-modified"));
+            std::fs::write(prepared_path, b"jello").unwrap();
             assert_eq!(bytes(complete).await, b"hello");
             let head = response(&router, "HEAD", path, &[], "").await;
             assert_eq!(head.status(), 200);
             assert_eq!(head.headers()["content-length"], "5");
             assert!(bytes(head).await.is_empty());
-            let partial_head = response(&router, "HEAD", path, &[("Range", "bytes=1-3")], "").await;
-            assert_eq!(partial_head.status(), 206);
-            assert!(bytes(partial_head).await.is_empty());
-            let unsatisfiable_head =
-                response(&router, "HEAD", path, &[("Range", "bytes=99-")], "").await;
-            assert_eq!(unsatisfiable_head.status(), 416);
-            assert!(bytes(unsatisfiable_head).await.is_empty());
-            let partial = response(&router, "GET", path, &[("Range", "bytes=1-3")], "").await;
+            for method in ["GET", "HEAD"] {
+                for header in [
+                    ("If-Modified-Since", "Sat, 01 Jan 2050 00:00:00 GMT"),
+                    ("If-Unmodified-Since", "Thu, 01 Jan 1970 00:00:00 GMT"),
+                ] {
+                    let result = response(&router, method, path, &[header], "").await;
+                    assert_eq!(result.status(), 200, "{method} {path}: {header:?}");
+                    assert!(!result.headers().contains_key("last-modified"));
+                }
+            }
+            for range in ["bytes=1-3", "bytes=99-", "bytes=invalid"] {
+                let head = response(
+                    &router,
+                    "HEAD",
+                    path,
+                    &[("Range", range), ("If-Range", &tag)],
+                    "",
+                )
+                .await;
+                assert_eq!(head.status(), 200, "{range}");
+                assert_eq!(head.headers()["content-length"], "5");
+                assert!(!head.headers().contains_key("content-range"));
+                assert!(bytes(head).await.is_empty());
+            }
+            let not_modified = response(
+                &router,
+                "HEAD",
+                path,
+                &[("Range", "bytes=99-"), ("If-None-Match", &tag)],
+                "",
+            )
+            .await;
+            assert_eq!(not_modified.status(), 304);
+            assert!(bytes(not_modified).await.is_empty());
+            let partial = response(
+                &router,
+                "GET",
+                path,
+                &[("Range", "bytes=1-3"), ("Origin", "http://wails.localhost")],
+                "",
+            )
+            .await;
             assert_eq!(partial.status(), 206);
             assert_eq!(partial.headers()["content-range"], "bytes 1-3/5");
+            assert!(
+                partial.headers()["access-control-expose-headers"]
+                    .to_str()
+                    .unwrap()
+                    .split(", ")
+                    .any(|header| header == "Content-Range")
+            );
             assert_eq!(bytes(partial).await, b"ell");
             assert_eq!(
                 response(&router, "GET", path, &[("Range", "bytes=99-")], "")
@@ -2167,6 +2184,235 @@ mod tests {
             .status(),
             404
         );
+        let materialized = fixture.temporary.path().join("ku-potato-opened-resources");
+        std::fs::remove_dir_all(&materialized).unwrap();
+        std::fs::write(&materialized, b"not a directory").unwrap();
+        let paths = [
+            "/materials/MAT1/resources/SRS1/file",
+            "/google-drive/files/drive_file/file",
+        ];
+        let response_with_etag = response(&router, "HEAD", paths[0], &[], "").await;
+        let tag = response_with_etag.headers()["etag"].to_str().unwrap();
+        for path in paths {
+            let head = response(&router, "HEAD", path, &[], "").await;
+            assert_eq!(head.status(), 200);
+            assert_eq!(head.headers()["content-length"], "5");
+            assert!(bytes(head).await.is_empty());
+            assert_eq!(
+                response(&router, "GET", path, &[("If-None-Match", tag)], "")
+                    .await
+                    .status(),
+                304
+            );
+        }
+
+        let compressed = fixture
+            .temporary
+            .path()
+            .join("resources")
+            .join(format!("{}.zst", metadata.content_hash.as_ref()));
+        std::fs::write(
+            &compressed,
+            zstd::stream::encode_all(&b"jello"[..], 3).unwrap(),
+        )
+        .unwrap();
+        for (missing, status) in [(false, 500), (true, 404)] {
+            if missing {
+                std::fs::remove_file(&compressed).unwrap();
+            }
+            for path in paths {
+                for method in ["GET", "HEAD"] {
+                    for headers in [[("If-None-Match", tag)], [("If-Match", "\"old\"")]] {
+                        let result = response(&router, method, path, &headers, "").await;
+                        assert_eq!(result.status(), status, "{method} {path} {headers:?}");
+                    }
+                }
+            }
+        }
+        operations.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn saved_file_etag_changes_when_only_the_filename_changes() {
+        let fixture = crate::rpc::tests::Fixture::new().await;
+        let operations = fixture.operations().await;
+        let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
+        let drive_file = "drive_file".to_owned().try_into().unwrap();
+        let mut file = operations
+            .files
+            .save_fixture(crate::files::Source {
+                temporary_file: tempfile::NamedTempFile::new().unwrap(),
+                original_filename: "original.txt".into(),
+            })
+            .await
+            .unwrap();
+        operations
+            .archive
+            .replace_google_drive_saved_file(&drive_file, &file)
+            .await
+            .unwrap();
+        let path = "/google-drive/files/drive_file/file";
+        let original = response(&router, "GET", path, &[], "").await;
+        assert_eq!(original.status(), 200);
+        let old_tag = original.headers()["etag"].to_str().unwrap();
+
+        file.original_filename = "renamed.txt".into();
+        operations
+            .archive
+            .replace_google_drive_saved_file(&drive_file, &file)
+            .await
+            .unwrap();
+        let renamed = response(&router, "GET", path, &[("If-None-Match", old_tag)], "").await;
+        assert_eq!(renamed.status(), 200);
+        assert_ne!(renamed.headers()["etag"], old_tag);
+        assert!(
+            renamed.headers()["content-disposition"]
+                .to_str()
+                .unwrap()
+                .ends_with("renamed%2Etxt")
+        );
+        let new_tag = renamed.headers()["etag"].to_str().unwrap();
+        assert_eq!(
+            response(&router, "HEAD", path, &[("If-None-Match", new_tag)], "")
+                .await
+                .status(),
+            304
+        );
+        operations.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn saved_file_validates_conditions_and_ranges() {
+        use std::io::Write as _;
+
+        let fixture = crate::rpc::tests::Fixture::new().await;
+        let operations = fixture.operations().await;
+        let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
+        let path = "/google-drive/files/drive_file/file";
+        let mut input = tempfile::NamedTempFile::new().unwrap();
+        input.write_all(b"hello").unwrap();
+        let metadata = operations
+            .files
+            .save_fixture(crate::files::Source {
+                temporary_file: input,
+                original_filename: "file.txt".into(),
+            })
+            .await
+            .unwrap();
+        operations
+            .archive
+            .replace_google_drive_saved_file(
+                &"drive_file".to_owned().try_into().unwrap(),
+                &metadata,
+            )
+            .await
+            .unwrap();
+        let complete = response(&router, "GET", path, &[], "").await;
+        let tag = complete.headers()["etag"].to_str().unwrap();
+        for (headers, status) in [
+            (vec![("If-Match", tag)], 200),
+            (vec![("If-Match", "\"old\""), ("If-None-Match", tag)], 412),
+            (vec![("If-Match", &format!("W/{tag}"))], 412),
+            (vec![("If-None-Match", "\"one,*,two\"")], 200),
+            (
+                vec![("If-None-Match", "\"one\""), ("If-None-Match", tag)],
+                304,
+            ),
+            (vec![("If-None-Match", &format!("W/W/{tag}"))], 200),
+            (vec![("If-None-Match", "*, \"one\"")], 200),
+            (
+                vec![
+                    ("Range", "bytes=0-0"),
+                    ("If-Range", "Sat, 01 Jan 2050 00:00:00 GMT"),
+                ],
+                200,
+            ),
+            (vec![("Range", "bytes=0-0"), ("If-Range", tag)], 206),
+            (
+                vec![
+                    ("Range", "bytes=0-0"),
+                    ("If-Range", tag),
+                    ("If-Range", "\"old\""),
+                ],
+                200,
+            ),
+        ] {
+            let result = response(&router, "GET", path, &headers, "").await;
+            assert_eq!(result.status(), status, "{headers:?}");
+            assert_eq!(result.headers()["etag"], tag);
+            assert!(!result.headers().contains_key("last-modified"));
+        }
+        for (range, status, content_range, body) in [
+            ("Bytes=01-02", 206, Some("bytes 1-2/5"), "el"),
+            (
+                "bytes=2-18446744073709551616",
+                206,
+                Some("bytes 2-4/5"),
+                "llo",
+            ),
+            (
+                "bytes=-18446744073709551616",
+                206,
+                Some("bytes 0-4/5"),
+                "hello",
+            ),
+            ("bytes=-10", 206, Some("bytes 0-4/5"), "hello"),
+            ("bytes=0-0,2-2", 200, None, "hello"),
+            ("bytes=100-, 2-2", 200, None, "hello"),
+            ("bytes=100-, 200-", 416, Some("bytes */5"), ""),
+            ("bytes=18446744073709551616-", 416, Some("bytes */5"), ""),
+            ("items=0-0", 200, None, "hello"),
+        ] {
+            let result = response(&router, "GET", path, &[("Range", range)], "").await;
+            assert_eq!(result.status(), status, "{range}");
+            assert_eq!(
+                result
+                    .headers()
+                    .get("content-range")
+                    .map(|value| value.to_str().unwrap()),
+                content_range,
+                "{range}"
+            );
+            assert_eq!(bytes(result).await, body.as_bytes(), "{range}");
+        }
+        let empty = operations
+            .files
+            .save_fixture(crate::files::Source {
+                temporary_file: tempfile::NamedTempFile::new().unwrap(),
+                original_filename: "empty.txt".into(),
+            })
+            .await
+            .unwrap();
+        operations
+            .archive
+            .replace_google_drive_saved_file(&"empty_file".to_owned().try_into().unwrap(), &empty)
+            .await
+            .unwrap();
+        for (range, status, content_range) in [
+            ("bytes=-1", 200, None),
+            ("bytes=0-0", 416, Some("bytes */0")),
+            ("bytes=0-", 416, Some("bytes */0")),
+            ("bytes=-0", 416, Some("bytes */0")),
+        ] {
+            let result = response(
+                &router,
+                "GET",
+                "/google-drive/files/empty_file/file",
+                &[("Range", range)],
+                "",
+            )
+            .await;
+            assert_eq!(result.status(), status, "{range}");
+            assert_eq!(
+                result
+                    .headers()
+                    .get("content-range")
+                    .map(|value| value.to_str().unwrap()),
+                content_range,
+                "{range}"
+            );
+            assert!(bytes(result).await.is_empty());
+        }
         operations.shutdown().await;
     }
 
