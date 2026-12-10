@@ -1652,6 +1652,7 @@ dependencies = [
  "prost-types",
  "reqwest",
  "reqwest_cookie_store",
+ "rustix",
  "sea-orm",
  "serde",
  "serde_json",

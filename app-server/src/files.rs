@@ -141,13 +141,13 @@ impl Store {
 
         let directory = self.materialized.clone();
         tokio::task::spawn_blocking(move || {
-            let mut output = match tempfile::tempfile_in(&directory) {
+            let mut output = match create_response_file(&directory) {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                     if let Some(parent) = directory.parent() {
                         crate::settings::create_private_directory(parent)?;
                     }
                     crate::settings::create_private_directory(&directory)?;
-                    tempfile::tempfile_in(&directory)?
+                    create_response_file(&directory)?
                 }
                 result => result?,
             };
@@ -157,6 +157,42 @@ impl Store {
         })
         .await?
     }
+}
+
+fn create_response_file(directory: &std::path::Path) -> std::io::Result<std::fs::File> {
+    #[cfg(target_os = "linux")]
+    {
+        match rustix::fs::open(
+            directory,
+            rustix::fs::OFlags::RDWR
+                | rustix::fs::OFlags::CLOEXEC
+                | rustix::fs::OFlags::TMPFILE
+                | rustix::fs::OFlags::EXCL,
+            rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+        ) {
+            Ok(file) => return Ok(file.into()),
+            Err(
+                rustix::io::Errno::OPNOTSUPP | rustix::io::Errno::ISDIR | rustix::io::Errno::NOENT,
+            ) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+
+    #[cfg(unix)]
+    {
+        unlink_response_file(tempfile::NamedTempFile::new_in(directory)?)
+    }
+    #[cfg(not(unix))]
+    {
+        tempfile::tempfile_in(directory)
+    }
+}
+
+#[cfg(unix)]
+fn unlink_response_file(temporary: tempfile::NamedTempFile) -> std::io::Result<std::fs::File> {
+    let (file, path) = temporary.into_parts();
+    path.close()?;
+    Ok(file)
 }
 
 impl StagedFile {
@@ -262,6 +298,28 @@ pub fn safe_filename(filename: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::io::Write as _;
+
+    #[cfg(unix)]
+    #[test]
+    fn response_file_unlinks_the_named_fallback_before_use() {
+        use std::os::unix::fs::MetadataExt as _;
+
+        let directory = tempfile::tempdir().unwrap();
+        let temporary = tempfile::NamedTempFile::new_in(directory.path()).unwrap();
+        let file = super::unlink_response_file(temporary).unwrap();
+        assert_eq!(file.metadata().unwrap().nlink(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn response_file_rejects_unlink_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let temporary = tempfile::NamedTempFile::new_in(directory.path()).unwrap();
+        std::fs::rename(temporary.path(), directory.path().join("original")).unwrap();
+        std::fs::create_dir(temporary.path()).unwrap();
+
+        assert!(super::unlink_response_file(temporary).is_err());
+    }
 
     #[tokio::test]
     async fn verified_read_recreates_the_missing_temporary_directory() {
