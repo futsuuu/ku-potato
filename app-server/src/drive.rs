@@ -28,13 +28,33 @@ pub fn create_client(
     google_drive::Client::new(std::sync::Arc::new(store)).map_err(Error::Client)
 }
 
+pub async fn find_linked_resource(
+    archive: &crate::archive::Store,
+    url: &str,
+) -> Result<Option<crate::model::GoogleDrive>, crate::archive::Error> {
+    let Ok(url) = url::Url::parse(url) else {
+        return Ok(None);
+    };
+    if let Some(link) = google_drive::download::Link::parse(&url) {
+        let id = link.id().to_owned().into();
+        let saved_file = archive.find_google_drive_saved_file(&id).await?;
+        Ok(Some(crate::model::GoogleDrive::File { id, saved_file }))
+    } else {
+        Ok(
+            google_drive::folder::Link::parse(&url).map(|link| crate::model::GoogleDrive::Folder {
+                id: link.id().to_owned().into(),
+            }),
+        )
+    }
+}
+
 pub async fn download_file(
     client: &google_drive::Client,
-    request_url: &url::Url,
+    link: &google_drive::download::Link,
     temporary: &std::path::Path,
 ) -> Result<crate::files::Source, Error> {
-    let download = client.download_file(request_url).await?;
-    let filename = crate::files::safe_filename(&download.filename);
+    let download = client.download_file(link).await?;
+    let filename = download.filename.clone();
     let file = tempfile::NamedTempFile::new_in(temporary).map_err(Error::Storage)?;
     let mut output = tokio::fs::File::from_std(file.reopen().map_err(Error::Storage)?);
     let stream = download.bytes_stream();
@@ -47,23 +67,4 @@ pub async fn download_file(
         temporary_file: file,
         original_filename: filename,
     })
-}
-
-#[tokio::test]
-async fn downloads_use_the_supplied_client_without_creating_files_for_unsupported_urls() {
-    let client =
-        google_drive::Client::new(std::sync::Arc::new(reqwest::cookie::Jar::default())).unwrap();
-    let temporary = tempfile::tempdir().unwrap();
-    assert!(matches!(
-        download_file(
-            &client,
-            &url::Url::parse("https://example.com/file").unwrap(),
-            temporary.path()
-        )
-        .await,
-        Err(Error::Download(
-            google_drive::download::Error::UnsupportedUrl
-        ))
-    ));
-    assert_eq!(std::fs::read_dir(temporary.path()).unwrap().count(), 0);
 }

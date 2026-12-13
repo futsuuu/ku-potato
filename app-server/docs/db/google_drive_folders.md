@@ -10,7 +10,7 @@ Google Driveのフォルダーごとの最終取得情報。取得成功時だ�
 ```sql
 CREATE TABLE google_drive_folders (
     -- Google Driveのフォルダーごとの最終取得情報。取得成功時だけ更新し、一覧の完全性は判定しない
-    folder_id TEXT PRIMARY KEY NOT NULL CHECK (length(folder_id) BETWEEN 1 AND 256 AND folder_id NOT GLOB '*[^A-Za-z0-9_-]*'), -- Google DriveのフォルダーID
+    folder_id TEXT PRIMARY KEY NOT NULL, -- Google DriveのフォルダーID
     retrieval_id TEXT NOT NULL, -- 最後に成功した一覧取得を識別するID（UUID）。取得履歴への参照ではない
     retrieved_at INTEGER NOT NULL CHECK (retrieved_at >= 0) -- 最後に取得が成功した時刻（Unixミリ秒）
 )
@@ -38,7 +38,6 @@ CREATE TABLE google_drive_folders (
 | ---- | ---- | ---------- |
 | folder_id | PRIMARY KEY | PRIMARY KEY (folder_id) |
 | sqlite_autoindex_google_drive_folders_1 | PRIMARY KEY | PRIMARY KEY (folder_id) |
-| - | CHECK | CHECK (length(folder_id) BETWEEN 1 AND 256 AND folder_id NOT GLOB '*[^A-Za-z0-9_-]*') |
 | - | CHECK | CHECK (retrieved_at >= 0) |
 
 ## Indexes

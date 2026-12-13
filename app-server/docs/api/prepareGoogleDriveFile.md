@@ -12,7 +12,7 @@ Verifies and materializes a saved Google Drive file and returns its local filesy
 
 ## Path parameters
 
-- **`fileId` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+- **`fileId` (required)**: `string`
 
 ## Responses
 

@@ -73,6 +73,16 @@ pub(crate) mod tests {
         pub registration_error: std::sync::Mutex<Option<tonic::Status>>,
     }
 
+    impl Service {
+        fn snapshot(&self) -> crate::browser_worker::protocol::Snapshot {
+            self.snapshot_override
+                .lock()
+                .unwrap()
+                .clone()
+                .unwrap_or_else(snapshot)
+        }
+    }
+
     pub(crate) struct Fixture {
         pub service: std::sync::Arc<Service>,
         pub browser_worker: crate::browser_worker::Client,
@@ -325,12 +335,7 @@ pub(crate) mod tests {
             if request.get_ref().course_id.as_ref().unwrap().value == "missing-snapshot" {
                 return Ok(tonic::Response::new(Default::default()));
             }
-            let mut value = self
-                .snapshot_override
-                .lock()
-                .unwrap()
-                .clone()
-                .unwrap_or_else(snapshot);
+            let mut value = self.snapshot();
             value.material_id = None;
             value.detail = None;
             Ok(tonic::Response::new(
@@ -351,13 +356,7 @@ pub(crate) mod tests {
             Ok(tonic::Response::new(
                 crate::browser_worker::protocol::MaterialContentsResponse {
                     snapshot: (request.get_ref().material_id.as_ref().unwrap().value != "MAT0")
-                        .then(|| {
-                            self.snapshot_override
-                                .lock()
-                                .unwrap()
-                                .clone()
-                                .unwrap_or_else(snapshot)
-                        }),
+                        .then(|| self.snapshot()),
                 },
             ))
         }
@@ -381,7 +380,7 @@ pub(crate) mod tests {
                     crate::browser_worker::protocol::DownloadResponse {
                         part: Some(crate::browser_worker::protocol::download_response::Part::Header(
                             crate::browser_worker::protocol::DownloadHeader {
-                                snapshot: Some(snapshot()),
+                                snapshot: Some(self.snapshot()),
                                 outcome: Some(
                                     crate::browser_worker::protocol::download_header::Outcome::ExternalUrl(
                                         "https://drive.google.com/file/d/example/view".into(),
@@ -396,7 +395,7 @@ pub(crate) mod tests {
                 part: Some(
                     crate::browser_worker::protocol::download_response::Part::Header(
                         crate::browser_worker::protocol::DownloadHeader {
-                            snapshot: Some(snapshot()),
+                            snapshot: Some(self.snapshot()),
                             outcome: Some(
                                 crate::browser_worker::protocol::download_header::Outcome::File(
                                     crate::browser_worker::protocol::FileDownload {

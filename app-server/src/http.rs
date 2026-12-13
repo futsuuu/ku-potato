@@ -142,7 +142,7 @@ struct ResourceIdentifiers {
 #[serde(deny_unknown_fields)]
 #[schema(example = json!({ "url": "https://drive.google.com/file/d/drive_file-123/view" }))]
 struct GoogleDriveDownloadInput {
-    url: crate::model::GoogleDriveFileUrl,
+    url: String,
 }
 
 #[derive(serde::Deserialize, utoipa::IntoParams)]
@@ -153,7 +153,7 @@ struct GoogleDriveFolderInput {
         inline,
         example = "https://drive.google.com/drive/folders/folder_123?resourcekey=key"
     )]
-    url: crate::model::GoogleDriveFolderUrl,
+    url: String,
     #[serde(default)]
     #[param(inline)]
     sync: crate::model::SyncPolicy,
@@ -737,7 +737,7 @@ fn parse_assignment_query(raw: Option<&str>) -> Result<crate::operation::Request
             "sync" => {
                 return Err(Error::InvalidInput("sync must not be repeated".into()));
             }
-            "courseId" if courses.len() < 500 => courses.push(value.into_owned().try_into()?),
+            "courseId" if courses.len() < 500 => courses.push(value.into_owned().into()),
             "courseId" => return Err(Error::InvalidInput("Too many courses".into())),
             _ => (),
         }
@@ -1061,10 +1061,17 @@ async fn google_drive_list_folder(
 ) -> Result<axum::response::Response, Error> {
     let axum::extract::Query(input) =
         input.map_err(|error| Error::InvalidInput(error.body_text()))?;
+    let link = url::Url::parse(&input.url)
+        .ok()
+        .as_ref()
+        .and_then(google_drive::folder::Link::parse)
+        .ok_or_else(|| {
+            Error::InvalidInput("The URL is not a supported Google Drive folder link".into())
+        })?;
     Ok(stream_operation(
         state.operations,
         crate::operation::Request::ListGoogleDriveFolder {
-            url: input.url,
+            link,
             policy: input.sync,
         },
     )
@@ -1095,9 +1102,16 @@ async fn google_drive_download(
     input: Result<axum::Json<GoogleDriveDownloadInput>, axum::extract::rejection::JsonRejection>,
 ) -> Result<axum::response::Response, Error> {
     let axum::Json(input) = input?;
+    let link = url::Url::parse(&input.url)
+        .ok()
+        .as_ref()
+        .and_then(google_drive::download::Link::parse)
+        .ok_or_else(|| {
+            Error::InvalidInput("The URL is not a supported Google Drive file link".into())
+        })?;
     Ok(stream_operation(
         state.operations,
-        crate::operation::Request::DownloadGoogleDrive { url: input.url },
+        crate::operation::Request::DownloadGoogleDrive { link },
     )
     .await)
 }
@@ -1794,8 +1808,7 @@ mod tests {
             match parameter["name"].as_str().unwrap() {
                 "url" => {
                     assert_eq!(parameter["required"], true);
-                    let _: crate::model::GoogleDriveFolderUrl =
-                        serde_json::from_value(parameter["example"].clone()).unwrap();
+                    let _: String = serde_json::from_value(parameter["example"].clone()).unwrap();
                 }
                 "sync" => assert_eq!(parameter["required"], false),
                 name => panic!("unexpected query parameter: {name}"),
@@ -1932,14 +1945,8 @@ mod tests {
             "/courses?sync=",
             "/courses?sync=invalid",
             "/courses?sync=true&sync=false",
-            "/assignments?courseId=",
-            "/assignments?courseId=course1&courseId=",
             "/assignments?sync=invalid",
             "/assignments?sync=",
-            "/materials/invalid",
-            "/materials/invalid/resources/SRS1/file",
-            "/materials/MAT1/resources/invalid/file",
-            "/google-drive/files/invalid%21/file",
         ] {
             assert_eq!(
                 response(&router, "GET", path, &[], "").await.status(),
@@ -2038,18 +2045,12 @@ mod tests {
         .await;
         let metadata = operations
             .archive
-            .saved_file(
-                &"MAT1".to_owned().try_into().unwrap(),
-                &"SRS1".to_owned().try_into().unwrap(),
-            )
+            .saved_file(&"MAT1".to_owned().into(), &"SRS1".to_owned().into())
             .await
             .unwrap();
         operations
             .archive
-            .replace_google_drive_saved_file(
-                &"drive_file".to_owned().try_into().unwrap(),
-                &metadata,
-            )
+            .replace_google_drive_saved_file(&"drive_file".to_owned().into(), &metadata)
             .await
             .unwrap();
         let prepared = response(
@@ -2237,7 +2238,7 @@ mod tests {
         let fixture = crate::rpc::tests::Fixture::new().await;
         let operations = fixture.operations().await;
         let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
-        let drive_file = "drive_file".to_owned().try_into().unwrap();
+        let drive_file = "drive_file".to_owned().into();
         let mut file = operations
             .files
             .save_fixture(crate::files::Source {
@@ -2301,10 +2302,7 @@ mod tests {
             .unwrap();
         operations
             .archive
-            .replace_google_drive_saved_file(
-                &"drive_file".to_owned().try_into().unwrap(),
-                &metadata,
-            )
+            .replace_google_drive_saved_file(&"drive_file".to_owned().into(), &metadata)
             .await
             .unwrap();
         let complete = response(&router, "GET", path, &[], "").await;
@@ -2403,7 +2401,7 @@ mod tests {
             .unwrap();
         operations
             .archive
-            .replace_google_drive_saved_file(&"empty_file".to_owned().try_into().unwrap(), &empty)
+            .replace_google_drive_saved_file(&"empty_file".to_owned().into(), &empty)
             .await
             .unwrap();
         for (range, status, content_range) in [
@@ -2453,19 +2451,6 @@ mod tests {
         };
         let url = "https://drive.google.com/drive/folders/root?resourcekey=secret%26part%3Dtwo%2Bthree&usp=sharing";
         let request_path = path(url, None);
-        let axum::extract::Query(input) =
-            axum::extract::Query::<super::GoogleDriveFolderInput>::try_from_uri(
-                &request_path.parse().unwrap(),
-            )
-            .unwrap();
-        assert_eq!(input.sync, crate::model::SyncPolicy::Auto);
-        assert!(
-            input
-                .url
-                .as_ref()
-                .query_pairs()
-                .any(|(key, value)| key == "resourcekey" && value == "secret&part=two+three")
-        );
         for request_path in [
             "/google-drive/folders/list".to_owned(),
             path("", None),
@@ -2498,7 +2483,7 @@ mod tests {
         operations
             .archive
             .update_google_drive_folder(
-                &input.url.folder_id(),
+                &"root".to_owned().into(),
                 google_drive::folder::Listing { entries: vec![] },
             )
             .await
@@ -2527,7 +2512,7 @@ mod tests {
         assert!(
             operations
                 .archive
-                .google_drive_folder(&input.url.folder_id())
+                .google_drive_folder(&"root".to_owned().into())
                 .await
                 .unwrap()
                 .entries
@@ -2536,14 +2521,14 @@ mod tests {
         assert!(matches!(
             operations
                 .archive
-                .google_drive_folder(&"missing".to_owned().try_into().unwrap())
+                .google_drive_folder(&"missing".to_owned().into())
                 .await,
             Err(crate::archive::Error::Missing)
         ));
         assert!(matches!(
             operations
                 .archive
-                .material_detail(&"MAT1".to_owned().try_into().unwrap())
+                .material_detail(&"MAT1".to_owned().into())
                 .await,
             Err(crate::archive::Error::Missing)
         ));
@@ -2617,16 +2602,73 @@ mod tests {
         assert!(matches!(
             operations
                 .archive
-                .material_detail(&"MAT1".to_owned().try_into().unwrap())
+                .material_detail(&"MAT1".to_owned().into())
                 .await,
             Err(crate::archive::Error::Missing)
         ));
         assert!(matches!(
             operations
                 .archive
-                .google_drive_saved_file(&"drive_file".to_owned().try_into().unwrap())
+                .google_drive_saved_file(&"drive_file".to_owned().into())
                 .await,
             Err(crate::archive::Error::Missing)
+        ));
+        operations.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn opaque_lms_ids_survive_download_publication_and_archive_reads() {
+        let fixture = crate::rpc::tests::Fixture::new().await;
+        let operations = fixture.operations().await;
+        let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
+        let material = "教材/?#%";
+        let resource = "資料/2026";
+        let mut snapshot = crate::rpc::tests::snapshot();
+        snapshot.material_id.as_mut().unwrap().value = material.into();
+        snapshot.course_materials.as_mut().unwrap().folders[0].materials[0]
+            .id
+            .as_mut()
+            .unwrap()
+            .value = material.into();
+        let Some(crate::browser_worker::protocol::snapshot::Detail::ResourceList(list)) =
+            &mut snapshot.detail
+        else {
+            panic!("expected resource list");
+        };
+        list.resources[0].id.as_mut().unwrap().value = resource.into();
+        let source_url = "https://DRIVE.google.com:443/file/d/example/view?resourcekey=a%2fb";
+        let mut external = list.resources[0].clone();
+        external.id.as_mut().unwrap().value = "unrecognized/link-id".into();
+        external.content = Some(
+            crate::browser_worker::protocol::resource::Content::ExternalUrl(source_url.into()),
+        );
+        list.resources.push(external);
+        *fixture.service.snapshot_override.lock().unwrap() = Some(snapshot);
+
+        let material_path = "/materials/%E6%95%99%E6%9D%90%2F%3F%23%25";
+        let resource_path = format!("{material_path}/resources/%E8%B3%87%E6%96%99%2F2026");
+        let downloaded = stream(&router, "POST", &format!("{resource_path}/download"), "").await;
+        let (event, body) = downloaded.last().unwrap();
+        assert_eq!(event, "result", "{body}");
+        let file_url = format!("{resource_path}/file");
+        assert_eq!(body["data"]["downloadUrl"], file_url);
+        let file = response(&router, "GET", &file_url, &[], "").await;
+        assert_eq!(file.status(), 200);
+        assert_eq!(bytes(file).await, b"hello");
+
+        let detail = stream(&router, "GET", &format!("{material_path}?sync=false"), "").await;
+        let (event, body) = detail.last().unwrap();
+        assert_eq!(event, "result", "{body}");
+        assert_eq!(body["data"]["material"]["lmsMaterialId"], material);
+        let resources = &body["data"]["resources"];
+        assert_eq!(resources[0]["lmsResourceId"], resource);
+        assert_eq!(resources[1]["url"], source_url);
+        assert_eq!(resources[1]["googleDrive"]["id"], "example");
+        assert!(matches!(
+            operations
+                .cached_authentication(crate::user_browser::Provider::KogakuinSso)
+                .await,
+            crate::model::Authentication::Unknown
         ));
         operations.shutdown().await;
     }
@@ -2650,7 +2692,7 @@ mod tests {
         assert_eq!(events.last().unwrap().0, "error");
         let detail = operations
             .archive
-            .material_detail(&"MAT1".to_owned().try_into().unwrap())
+            .material_detail(&"MAT1".to_owned().into())
             .await
             .unwrap();
         assert_eq!(detail.resources.len(), 1);
@@ -2847,13 +2889,13 @@ mod tests {
             name: id.into(),
             academic_year: year.try_into().unwrap(),
             access: crate::model::Access::Available {
-                id: id.to_owned().try_into().unwrap(),
+                id: id.to_owned().into(),
             },
             schedule: crate::model::Schedule::Other,
             archived: false,
         };
         let material = crate::model::Material {
-            id: "REP1".to_owned().try_into().unwrap(),
+            id: "REP1".to_owned().into(),
             name: "Report".into(),
             kind: crate::model::MaterialKind::Report {
                 status: crate::model::ReportStatus::Unsubmitted,
@@ -2871,7 +2913,7 @@ mod tests {
                     entries: vec![make_course("course1", 2025), make_course("course2", 2025)],
                 }),
                 materials: Some(crate::model::CourseMaterials {
-                    course_id: "course1".to_owned().try_into().unwrap(),
+                    course_id: "course1".to_owned().into(),
                     folders: vec![crate::model::Folder {
                         name: "Week 1".into(),
                         class_date: None,

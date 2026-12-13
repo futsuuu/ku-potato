@@ -30,7 +30,7 @@ impl super::entity::lms_courses::Model {
         archived: bool,
     ) -> Result<crate::model::Course, super::Error> {
         let access = match (self.availability.as_str(), self.lms_course_id) {
-            ("available", Some(id)) => crate::model::Access::Available { id: id.try_into()? },
+            ("available", Some(id)) => crate::model::Access::Available { id: id.into() },
             ("unavailable", None) => crate::model::Access::Unavailable,
             _ => return Err(super::Error::InvalidData("stored course access")),
         };
@@ -82,7 +82,7 @@ impl TryFrom<super::entity::lms_course_materials::Model> for crate::model::Mater
             _ => return Err(super::Error::InvalidData("stored deadline")),
         };
         Ok(Self {
-            id: row.lms_material_id.try_into()?,
+            id: row.lms_material_id.into(),
             name: row.name,
             kind,
             deadline,
@@ -98,7 +98,7 @@ impl TryFrom<super::entity::lms_material_resources::Model> for crate::model::Res
 
     fn try_from(row: super::entity::lms_material_resources::Model) -> Result<Self, Self::Error> {
         Ok(Self {
-            id: row.lms_resource_id.try_into()?,
+            id: row.lms_resource_id.into(),
             name: row.name,
             status: parse_enum(row.status)?,
             content: serde_json::from_value(
@@ -444,7 +444,7 @@ mod tests {
     fn courses_preserve_access_and_schedule() {
         for access in [
             crate::model::Access::Available {
-                id: "course".to_owned().try_into().unwrap(),
+                id: "course".to_owned().into(),
             },
             crate::model::Access::Unavailable,
         ] {
@@ -490,7 +490,7 @@ mod tests {
             crate::model::Deadline::Unknown,
         ] {
             let material = crate::model::Material {
-                id: "MAT1".to_owned().try_into().unwrap(),
+                id: "MAT1".to_owned().into(),
                 name: "Material".into(),
                 kind: crate::model::MaterialKind::Material {
                     status: crate::model::DocumentStatus::Viewed,
@@ -519,7 +519,7 @@ mod tests {
 
     #[test]
     fn resources_preserve_content_and_optional_urls() {
-        let url: crate::model::WebUrl = "https://example.com/file".to_owned().try_into().unwrap();
+        let url: crate::model::WebUrl = "https://example.com/file".to_owned().into();
         for content in [
             crate::model::ResourceContent::File { url: None },
             crate::model::ResourceContent::File {
@@ -530,7 +530,7 @@ mod tests {
             crate::model::ResourceContent::Unknown { url: Some(url) },
         ] {
             let resource = crate::model::Resource {
-                id: "SRS1".to_owned().try_into().unwrap(),
+                id: "SRS1".to_owned().into(),
                 name: "Resource".into(),
                 status: crate::model::ResourceStatus::Viewed,
                 content,

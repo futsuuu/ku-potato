@@ -3,18 +3,18 @@
 **One of:**
 
 - `object`
-  - **`id` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+  - **`id` (required)**: `string`
   - **`kind` (required)**: `string`, possible values: `"file"`
   - **`name` (required)**: `string`
   - **`observedInLatestRetrieval` (required)**: `boolean`
-  - **`url` (required)**: `string`, format: `uri`
+  - **`url` (required)**: `string`
   - **`savedFile`**: [SavedFile](SavedFile.md) | `null`
 - `object`, maxProperties: `5`
-  - **`id` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+  - **`id` (required)**: `string`
   - **`kind` (required)**: `string`, possible values: `"folder"`
   - **`name` (required)**: `string`
   - **`observedInLatestRetrieval` (required)**: `boolean`
-  - **`url` (required)**: `string`, format: `uri`
+  - **`url` (required)**: `string`
 
 **Example:**
 

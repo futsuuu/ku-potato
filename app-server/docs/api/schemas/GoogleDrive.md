@@ -3,11 +3,11 @@
 **One of:**
 
 - `object`
-  - **`id` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+  - **`id` (required)**: `string`
   - **`kind` (required)**: `string`, possible values: `"file"`
   - **`savedFile`**: [SavedFile](SavedFile.md) | `null`
 - `object`, maxProperties: `2`
-  - **`id` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+  - **`id` (required)**: `string`
   - **`kind` (required)**: `string`, possible values: `"folder"`
 
 **Example:**

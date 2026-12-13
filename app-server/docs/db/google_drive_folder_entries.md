@@ -11,7 +11,7 @@
 CREATE TABLE google_drive_folder_entries (
     -- フォルダー直下の項目ごとの最終観測情報。再取得で未観測になっても保持し、古い属性は残さない
     folder_id TEXT NOT NULL REFERENCES google_drive_folders(folder_id), -- 親のGoogle DriveフォルダーID
-    entry_id TEXT NOT NULL CHECK (length(entry_id) BETWEEN 1 AND 256 AND entry_id NOT GLOB '*[^A-Za-z0-9_-]*'), -- Google Driveのファイルまたは子フォルダーのID
+    entry_id TEXT NOT NULL, -- Google Driveのファイルまたは子フォルダーのID
     retrieval_id TEXT NOT NULL, -- この項目を最後に観測した一覧の取得ID（UUID）
     kind TEXT NOT NULL CHECK (kind IN ('file', 'folder')), -- 項目種別：file（ファイル）、folder（子フォルダー）
     name TEXT NOT NULL, -- 最後に観測した表示名。同名の別項目も許可する
@@ -47,7 +47,6 @@ CREATE TABLE google_drive_folder_entries (
 | entry_id | PRIMARY KEY | PRIMARY KEY (entry_id) |
 | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (folder_id) REFERENCES google_drive_folders (folder_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
 | sqlite_autoindex_google_drive_folder_entries_1 | PRIMARY KEY | PRIMARY KEY (folder_id, entry_id) |
-| - | CHECK | CHECK (length(entry_id) BETWEEN 1 AND 256 AND entry_id NOT GLOB '*[^A-Za-z0-9_-]*') |
 | - | CHECK | CHECK (kind IN ('file', 'folder')) |
 
 ## Indexes

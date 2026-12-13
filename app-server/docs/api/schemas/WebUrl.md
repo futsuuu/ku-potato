@@ -1,5 +1,5 @@
 # WebUrl
 
-**Type:** `string`, format: `uri`
+**Type:** `string`
 
 [API index](../README.md)

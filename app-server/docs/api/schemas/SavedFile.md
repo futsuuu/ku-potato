@@ -10,7 +10,7 @@
 
 ```json
 {
-  "contentHash": "",
+  "contentHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "originalFilename": "",
   "originalSize": 0
 }

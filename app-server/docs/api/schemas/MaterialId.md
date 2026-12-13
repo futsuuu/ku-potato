@@ -1,5 +1,5 @@
 # MaterialId
 
-**Type:** `string`, maxLength: `200`, pattern: `^[A-Z]+[0-9]+$`
+**Type:** `string`
 
 [API index](../README.md)

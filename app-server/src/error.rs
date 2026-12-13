@@ -4,6 +4,7 @@
 #[serde(rename_all = "kebab-case")]
 #[schema(as = OperationErrorReason)]
 pub enum Reason {
+    InvalidLookup,
     Conflict,
     AuthenticationRequired,
     ArchiveDataMissing,
@@ -103,6 +104,7 @@ impl From<&crate::browser_worker::Error> for Public {
             crate::browser_worker::Error::UnsupportedResource { .. } => Reason::UnsupportedResource,
             crate::browser_worker::Error::Source { .. } => Reason::Source,
             crate::browser_worker::Error::Forbidden { .. } => Reason::Forbidden,
+            crate::browser_worker::Error::InvalidLookup { .. } => Reason::InvalidLookup,
             crate::browser_worker::Error::InvalidResponse { .. } => {
                 return Self {
                     reason: Reason::Source,
@@ -396,7 +398,6 @@ fn folder_errors_keep_public_classifications_without_exposing_details() {
             google_drive::folder::Error::Request(google_drive::RequestError::AccessDenied),
             Reason::Forbidden,
         ),
-        (google_drive::folder::Error::UnsupportedUrl, Reason::Source),
         (
             google_drive::folder::Error::Request(google_drive::RequestError::InvalidResponse {
                 reason: "private folder metadata",

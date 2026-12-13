@@ -1,5 +1,5 @@
 # GoogleDriveId
 
-**Type:** `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+**Type:** `string`
 
 [API index](../README.md)

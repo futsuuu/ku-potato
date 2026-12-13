@@ -4,7 +4,7 @@
 
 - `object`
   - **`availability` (required)**: `string`, possible values: `"available"`
-  - **`lmsCourseId` (required)**: `string`, minLength: `1`, maxLength: `200`
+  - **`lmsCourseId` (required)**: `string`
 - `object`
   - **`availability` (required)**: `string`, possible values: `"unavailable"`
 

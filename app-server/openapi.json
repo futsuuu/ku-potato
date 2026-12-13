@@ -875,8 +875,7 @@
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string",
-              "format": "uri"
+              "type": "string"
             },
             "example": "https://drive.google.com/drive/folders/folder_123?resourcekey=key"
           },
@@ -1639,9 +1638,7 @@
         }
       },
       "CourseId": {
-        "type": "string",
-        "maxLength": 200,
-        "minLength": 1
+        "type": "string"
       },
       "CourseMaterials": {
         "type": "object",
@@ -2329,17 +2326,13 @@
         ],
         "properties": {
           "url": {
-            "$ref": "#/components/schemas/GoogleDriveFileUrl"
+            "type": "string"
           }
         },
         "additionalProperties": false,
         "example": {
           "url": "https://drive.google.com/file/d/drive_file-123/view"
         }
-      },
-      "GoogleDriveFileUrl": {
-        "type": "string",
-        "format": "uri"
       },
       "GoogleDriveFolderContents": {
         "type": "object",
@@ -2466,10 +2459,7 @@
         }
       },
       "GoogleDriveId": {
-        "type": "string",
-        "maxLength": 256,
-        "minLength": 1,
-        "pattern": "^[A-Za-z0-9_-]+$"
+        "type": "string"
       },
       "Health": {
         "type": "object",
@@ -2558,9 +2548,7 @@
         ]
       },
       "MaterialId": {
-        "type": "string",
-        "maxLength": 200,
-        "pattern": "^[A-Z]+[0-9]+$"
+        "type": "string"
       },
       "MaterialKind": {
         "oneOf": [
@@ -2750,6 +2738,7 @@
       "OperationErrorReason": {
         "type": "string",
         "enum": [
+          "invalid-lookup",
           "conflict",
           "authentication-required",
           "archive-data-missing",
@@ -3155,9 +3144,7 @@
         ]
       },
       "ResourceId": {
-        "type": "string",
-        "maxLength": 200,
-        "pattern": "^SRS[0-9]+$"
+        "type": "string"
       },
       "ResourcePath": {
         "type": "object",
@@ -3972,8 +3959,7 @@
         ]
       },
       "WebUrl": {
-        "type": "string",
-        "format": "uri"
+        "type": "string"
       },
       "Weekday": {
         "type": "integer",

@@ -5,7 +5,7 @@
 - [MaterialKind](MaterialKind.md)
 - [Deadline](Deadline.md)
 - `object`
-  - **`lmsMaterialId` (required)**: `string`, maxLength: `200`, pattern: `^[A-Z]+[0-9]+$`
+  - **`lmsMaterialId` (required)**: `string`
   - **`materialLinkAvailable` (required)**: `boolean`
   - **`name` (required)**: `string`
   - **`archived`**: `boolean`

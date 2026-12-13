@@ -2,7 +2,7 @@
 
 **Type:** `object`, no additional properties
 
-- **`url` (required)**: `string`, format: `uri`
+- **`url` (required)**: `string`
 
 **Example:**
 

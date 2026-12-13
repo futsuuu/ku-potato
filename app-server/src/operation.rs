@@ -56,10 +56,10 @@ pub enum Request {
         resource: crate::model::ResourceId,
     },
     DownloadGoogleDrive {
-        url: crate::model::GoogleDriveFileUrl,
+        link: google_drive::download::Link,
     },
     ListGoogleDriveFolder {
-        url: crate::model::GoogleDriveFolderUrl,
+        link: google_drive::folder::Link,
         policy: crate::model::SyncPolicy,
     },
 }
@@ -147,6 +147,14 @@ impl Request {
             _ => (),
         }
     }
+}
+
+fn encode_path_segment(value: &str) -> percent_encoding::PercentEncode<'_> {
+    const PATH_SEGMENT: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+        .remove(b'-')
+        .remove(b'_')
+        .remove(b'~');
+    percent_encoding::utf8_percent_encode(value, PATH_SEGMENT)
 }
 
 struct CourseSynchronization {
@@ -503,7 +511,7 @@ async fn file_replacement_removes_only_content_without_remaining_references() {
         operations.save_file(
             FileTarget::Lms {
                 retrieval: retrieval.clone(),
-                resource: resource.to_owned().try_into().unwrap(),
+                resource: resource.to_owned().into(),
             },
             source(content),
         )
@@ -560,8 +568,8 @@ async fn read_handles_remain_valid_after_both_sources_replace_shared_content() {
     let fixture = crate::rpc::tests::Fixture::new().await;
     let operations = fixture.operations().await;
     let retrieval = resource_retrieval(&operations).await;
-    let resource: crate::model::ResourceId = "SRS1".to_owned().try_into().unwrap();
-    let drive_id: crate::model::GoogleDriveId = "drive_file".to_owned().try_into().unwrap();
+    let resource: crate::model::ResourceId = "SRS1".to_owned().into();
+    let drive_id: crate::model::GoogleDriveId = "drive_file".to_owned().into();
     let save_lms = |content: &[u8]| {
         operations.save_file(
             FileTarget::Lms {
@@ -623,8 +631,8 @@ async fn lms_downloads_return_drive_links_without_google_authentication() {
     let operations = fixture.operations().await;
     let mut updates = operations
         .observe_or_start(Request::Download {
-            material: "MAT1".to_owned().try_into().unwrap(),
-            resource: "SRS1".to_owned().try_into().unwrap(),
+            material: "MAT1".to_owned().into(),
+            resource: "SRS1".to_owned().into(),
         })
         .await;
     updates
@@ -642,10 +650,7 @@ async fn lms_downloads_return_drive_links_without_google_authentication() {
     assert!(matches!(
         operations
             .archive
-            .saved_file(
-                &"MAT1".to_owned().try_into().unwrap(),
-                &"SRS1".to_owned().try_into().unwrap()
-            )
+            .saved_file(&"MAT1".to_owned().into(), &"SRS1".to_owned().into())
             .await,
         Err(crate::archive::Error::Missing)
     ));
@@ -661,7 +666,7 @@ async fn failed_file_replacements_discard_new_content_but_keep_shared_content() 
         operations.save_file(
             FileTarget::Lms {
                 retrieval,
-                resource: "SRS1".to_owned().try_into().unwrap(),
+                resource: "SRS1".to_owned().into(),
             },
             source(content),
         )
@@ -675,10 +680,7 @@ async fn failed_file_replacements_discard_new_content_but_keep_shared_content() 
     assert!(save(missing, b"original").await.is_err());
     let saved = operations
         .archive
-        .saved_file(
-            &"MAT1".to_owned().try_into().unwrap(),
-            &"SRS1".to_owned().try_into().unwrap(),
-        )
+        .saved_file(&"MAT1".to_owned().into(), &"SRS1".to_owned().into())
         .await
         .unwrap();
     assert_eq!(saved.content_hash, original.content_hash);
@@ -704,7 +706,7 @@ async fn failed_file_replacements_discard_new_content_but_keep_shared_content() 
 async fn canceled_save_does_not_publish_staged_content() {
     let fixture = crate::rpc::tests::Fixture::new().await;
     let operations = fixture.operations().await;
-    let file: crate::model::GoogleDriveId = "drive_file".to_owned().try_into().unwrap();
+    let file: crate::model::GoogleDriveId = "drive_file".to_owned().into();
     let root = fixture.temporary.path().join("resources");
     let guard = operations.file_persistence.lock().await;
     let mut saving = Box::pin(operations.save_file(
@@ -743,8 +745,8 @@ async fn download_waits_for_publication_past_the_job_timeout() {
         .unwrap()
         .options
         .job_timeout = job_timeout;
-    let material: crate::model::MaterialId = "MAT1".to_owned().try_into().unwrap();
-    let resource: crate::model::ResourceId = "SRS1".to_owned().try_into().unwrap();
+    let material: crate::model::MaterialId = "MAT1".to_owned().into();
+    let resource: crate::model::ResourceId = "SRS1".to_owned().into();
     let guard = operations.file_persistence.lock().await;
     let mut updates = operations
         .observe_or_start(Request::Download {
@@ -838,7 +840,7 @@ fn source(content: &[u8]) -> crate::files::Source {
 async fn resource_retrieval(operations: &Coordinator) -> crate::archive::ResourceRetrieval {
     let mut snapshot = operations
         .browser_worker
-        .fetch_material_contents(&"MAT1".to_owned().try_into().unwrap(), None)
+        .fetch_material_contents(&"MAT1".to_owned().into(), None)
         .await
         .unwrap();
     let Some(crate::model::MaterialContent::Resources(resources)) =
@@ -847,7 +849,7 @@ async fn resource_retrieval(operations: &Coordinator) -> crate::archive::Resourc
         panic!("expected resource list in fixture");
     };
     let mut second = resources[0].clone();
-    second.id = "SRS2".to_owned().try_into().unwrap();
+    second.id = "SRS2".to_owned().into();
     resources.push(second);
     operations.archive.append(snapshot).await.unwrap().unwrap()
 }
@@ -900,14 +902,17 @@ impl Coordinator {
                         file,
                         download_url: format!(
                             "/materials/{}/resources/{}/file",
-                            retrieval.material_id.as_ref(),
-                            resource.as_ref()
+                            encode_path_segment(retrieval.material_id.as_ref()),
+                            encode_path_segment(resource.as_ref())
                         ),
                     })?),
                     FileTarget::GoogleDrive { file: id } => {
                         Ok(serde_json::to_value(crate::model::GoogleDriveDownload {
                             file,
-                            download_url: format!("/google-drive/files/{}/file", id.as_ref()),
+                            download_url: format!(
+                                "/google-drive/files/{}/file",
+                                encode_path_segment(id.as_ref())
+                            ),
                         })?)
                     }
                 }
@@ -932,14 +937,18 @@ impl Coordinator {
     async fn load_from_archive(&self, request: &Request) -> Result<serde_json::Value, Error> {
         match request {
             Request::Courses(_) => Ok(serde_json::to_value(self.archive.courses().await?)?),
-            Request::ListGoogleDriveFolder { url, .. } => Ok(serde_json::to_value(
-                self.archive.google_drive_folder(&url.folder_id()).await?,
-            )?),
+            Request::ListGoogleDriveFolder { link, .. } => {
+                let folder_id = link.id().to_owned().into();
+                Ok(serde_json::to_value(
+                    self.archive.google_drive_folder(&folder_id).await?,
+                )?)
+            }
+
             Request::Materials { course, .. } => Ok(serde_json::to_value(
                 self.archive.course_materials(course).await?,
             )?),
             Request::Detail { material, .. } => Ok(serde_json::to_value(
-                self.archive.material_detail(material).await?,
+                self.load_material_detail(material).await?,
             )?),
             Request::Assignments { courses, policy } => {
                 let courses = if courses.is_empty() {
@@ -985,6 +994,20 @@ impl Coordinator {
             }
             _ => Err(Error::Archive(crate::archive::Error::Missing)),
         }
+    }
+
+    async fn load_material_detail(
+        &self,
+        material: &crate::model::MaterialId,
+    ) -> Result<crate::model::Detail, crate::archive::Error> {
+        let mut detail = self.archive.material_detail(material).await?;
+        for resource in &mut detail.resources {
+            if let crate::model::ResourceContent::External { url } = &resource.content {
+                resource.google_drive =
+                    crate::drive::find_linked_resource(&self.archive, url.as_ref()).await?;
+            }
+        }
+        Ok(detail)
     }
 
     async fn synchronize_materials(
@@ -1144,7 +1167,7 @@ impl Coordinator {
                         .await?,
                     )
                     .await?;
-                serde_json::to_value(self.archive.material_detail(material).await?)?
+                serde_json::to_value(self.load_material_detail(material).await?)?
             }
             Request::Download { material, resource } => {
                 report_stage(sender, Stage::Downloading);
@@ -1179,34 +1202,32 @@ impl Coordinator {
                     publication: self.prepare_file_publication(source).await?,
                 });
             }
-            Request::ListGoogleDriveFolder { url, .. } => {
+            Request::ListGoogleDriveFolder { link, .. } => {
+                let folder_id = link.id().to_owned().into();
                 report_stage(sender, Stage::FetchingResources);
                 let client =
                     crate::drive::create_client(self.user_browser.google_cookies().await?)?;
                 let listing = client
-                    .list_folder(url.as_ref())
+                    .list_folder(link)
                     .await
                     .map_err(crate::drive::Error::Folder)?;
                 report_stage(sender, Stage::Saving);
                 self.archive
-                    .update_google_drive_folder(&url.folder_id(), listing)
+                    .update_google_drive_folder(&folder_id, listing)
                     .await?;
-                serde_json::to_value(self.archive.google_drive_folder(&url.folder_id()).await?)?
+                serde_json::to_value(self.archive.google_drive_folder(&folder_id).await?)?
             }
-            Request::DownloadGoogleDrive { url } => {
+            Request::DownloadGoogleDrive { link } => {
                 report_stage(sender, Stage::Downloading);
                 let client =
                     crate::drive::create_client(self.user_browser.google_cookies().await?)?;
-                let source = crate::drive::download_file(
-                    &client,
-                    url.as_ref(),
-                    &self.options.temporary_directory,
-                )
-                .await?;
+                let source =
+                    crate::drive::download_file(&client, link, &self.options.temporary_directory)
+                        .await?;
                 report_stage(sender, Stage::Saving);
                 return Ok(Execution::Publish {
                     target: FileTarget::GoogleDrive {
-                        file: url.file_id(),
+                        file: link.id().to_owned().into(),
                     },
                     publication: self.prepare_file_publication(source).await?,
                 });
@@ -1234,10 +1255,10 @@ async fn google_download_authentication_failure_does_not_invalidate_kogakuin_sso
     }
     let mut updates = operations
         .observe_or_start(Request::DownloadGoogleDrive {
-            url: "https://drive.google.com/file/d/example/view"
-                .to_owned()
-                .try_into()
-                .unwrap(),
+            link: google_drive::download::Link::parse(
+                &url::Url::parse("https://drive.google.com/file/d/example/view").unwrap(),
+            )
+            .unwrap(),
         })
         .await;
     updates

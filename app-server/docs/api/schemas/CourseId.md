@@ -1,5 +1,5 @@
 # CourseId
 
-**Type:** `string`, minLength: `1`, maxLength: `200`
+**Type:** `string`
 
 [API index](../README.md)

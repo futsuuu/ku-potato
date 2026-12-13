@@ -146,12 +146,15 @@ it("opens external links in a new browser tab outside desktop", async () => {
   expect(Browser.OpenURL).not.toHaveBeenCalled();
 });
 
-it.each(["file:///etc/passwd", "javascript:alert(1)", "data:text/html,hello"])(
-  "rejects non-HTTP links without opening %s",
-  async (url) => {
-    const open = vi.spyOn(window, "open");
-    await expect(openExternal(url)).rejects.toThrow("このリンクは開けません。");
-    expect(Browser.OpenURL).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
-  },
-);
+it.each([
+  "file:///etc/passwd",
+  "javascript:alert(1)",
+  "data:text/html,hello",
+  "https://user@example.com",
+  "https://user:secret@example.com",
+])("rejects unsafe external links without opening %s", async (url) => {
+  const open = vi.spyOn(window, "open");
+  await expect(openExternal(url)).rejects.toThrow("このリンクは開けません。");
+  expect(Browser.OpenURL).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+});
