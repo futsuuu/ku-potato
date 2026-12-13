@@ -4,7 +4,7 @@
 
 - [ResourceContent](ResourceContent.md)
 - `object`
-  - **`lmsResourceId` (required)**: `string`, maxLength: `200`, pattern: `^SRS[0-9]+$`
+  - **`lmsResourceId` (required)**: `string`
   - **`name` (required)**: `string`
   - **`status` (required)**: `string`, possible values: `"unviewed", "viewed", "unknown"`
   - **`archived`**: `boolean`

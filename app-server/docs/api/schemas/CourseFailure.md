@@ -5,7 +5,7 @@
 - **`error` (required)**: [OperationError](OperationError.md)
 
   A public operation outcome, carried by SSE or a partial-result entry.
-- **`lmsCourseId` (required)**: `string`, minLength: `1`, maxLength: `200`
+- **`lmsCourseId` (required)**: `string`
 
 **Example:**
 

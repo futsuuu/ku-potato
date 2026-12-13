@@ -1,10 +1,62 @@
 use futures_util::StreamExt as _;
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Link(crate::LinkFields);
+
+impl Link {
+    pub fn parse(url: &url::Url) -> Option<Self> {
+        if url.scheme() != "https"
+            || url.port().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return None;
+        }
+        let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
+        let id = match (url.host_str()?, parts.as_slice()) {
+            ("drive.google.com", ["file", "d", id, ..]) => (*id).to_owned(),
+            ("drive.google.com", ["open" | "uc" | "download"]) => url
+                .query_pairs()
+                .find(|(key, _)| key == "id")?
+                .1
+                .into_owned(),
+            ("docs.google.com", ["document" | "presentation" | "spreadsheets", "d", id, ..])
+                if *id != "e" =>
+            {
+                (*id).to_owned()
+            }
+            (
+                "docs.google.com",
+                [
+                    "document" | "presentation" | "spreadsheets",
+                    "u",
+                    _,
+                    "d",
+                    id,
+                    ..,
+                ],
+            ) => (*id).to_owned(),
+            ("colab.research.google.com", ["drive", id, ..]) => (*id).to_owned(),
+            _ => return None,
+        };
+        crate::LinkFields::new(url, id).map(Self)
+    }
+
+    pub fn id(&self) -> &str {
+        &self.0.id
+    }
+
+    pub(crate) fn request_url(&self) -> url::Url {
+        self.0.request_url(
+            "https://drive.google.com/uc",
+            &[("export", "download"), ("authuser", "0")],
+        )
+    }
+}
+
 /// Failures before a downloadable response has been obtained.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("The URL is not a supported Google Drive file link")]
-    UnsupportedUrl,
     #[error("Google Drive did not return a downloadable file")]
     NotDownloadable,
     #[error(transparent)]
@@ -38,7 +90,7 @@ impl Response {
     /// Checks the received length while streaming, including at end-of-stream.
     ///
     /// Once a response is returned, only transport or byte-count errors can occur;
-    /// unsupported URLs, login requirements and access checks belong to `Error`.
+    /// login requirements and access checks belong to `Error`.
     pub fn bytes_stream(
         self,
     ) -> impl futures_util::Stream<Item = Result<bytes::Bytes, StreamError>> + Send {

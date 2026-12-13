@@ -12,7 +12,7 @@ Valid requests return HTTP 200 with SSE status events followed by exactly one re
 
 ## Path parameters
 
-- **`courseId` (required)**: `string`, minLength: `1`, maxLength: `200`
+- **`courseId` (required)**: `string`
 
 ## Query parameters
 

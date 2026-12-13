@@ -12,7 +12,7 @@ Valid requests return HTTP 200 with SSE status events followed by exactly one re
 
 ## Query parameters
 
-- **`url` (required)**: `string`, format: `uri`
+- **`url` (required)**: `string`
 
   **Example:**
 

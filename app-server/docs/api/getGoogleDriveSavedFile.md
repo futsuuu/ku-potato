@@ -12,7 +12,7 @@ Serves verified Google Drive content without downloading missing files. The ETag
 
 ## Path parameters
 
-- **`fileId` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+- **`fileId` (required)**: `string`
 
 ## Header parameters
 

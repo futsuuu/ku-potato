@@ -10,7 +10,7 @@ Google Driveのファイルごとの現在の保存ファイル。LMSの取得�
 ```sql
 CREATE TABLE google_drive_saved_files (
     -- Google Driveのファイルごとの現在の保存ファイル。LMSの取得履歴とは独立して保持する
-    file_id TEXT PRIMARY KEY NOT NULL CHECK (length(file_id) BETWEEN 1 AND 256 AND file_id NOT GLOB '*[^A-Za-z0-9_-]*'), -- Google DriveのファイルID。同じファイルへの複数のリンクで保存情報を共有する
+    file_id TEXT PRIMARY KEY NOT NULL, -- Google DriveのファイルID。同じファイルへの複数のリンクで保存情報を共有する
     content_hash TEXT NOT NULL, -- 原本のSHA-256
     original_filename TEXT NOT NULL, -- 保存ファイルの元のファイル名
     original_size INTEGER NOT NULL CHECK (original_size >= 0), -- 保存時の圧縮を行う前の原本サイズ（バイト）
@@ -44,7 +44,6 @@ CREATE TABLE google_drive_saved_files (
 | ---- | ---- | ---------- |
 | file_id | PRIMARY KEY | PRIMARY KEY (file_id) |
 | sqlite_autoindex_google_drive_saved_files_1 | PRIMARY KEY | PRIMARY KEY (file_id) |
-| - | CHECK | CHECK (length(file_id) BETWEEN 1 AND 256 AND file_id NOT GLOB '*[^A-Za-z0-9_-]*') |
 | - | CHECK | CHECK (original_size >= 0) |
 | - | CHECK | CHECK (timestamp_millis >= 0) |
 | - | CHECK | CHECK (timestamp_counter >= 0) |

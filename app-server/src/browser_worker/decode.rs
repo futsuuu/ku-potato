@@ -127,7 +127,7 @@ fn course(
 ) -> Result<crate::model::Course, super::Error> {
     let access = match required(value.access, "course access")? {
         super::protocol::course::Access::Available(id) => crate::model::Access::Available {
-            id: id.value.try_into()?,
+            id: id.value.into(),
         },
         super::protocol::course::Access::Unavailable(()) => crate::model::Access::Unavailable,
     };
@@ -263,7 +263,7 @@ fn material(value: super::protocol::Material) -> Result<crate::model::Material, 
         },
     };
     Ok(crate::model::Material {
-        id: required(value.id, "material ID")?.value.try_into()?,
+        id: required(value.id, "material ID")?.value.into(),
         name: value.name,
         kind,
         deadline,
@@ -277,21 +277,12 @@ fn materials(
     value: super::protocol::CourseMaterials,
 ) -> Result<crate::model::CourseMaterials, super::Error> {
     let mut folders = Vec::new();
-    let mut seen = std::collections::HashSet::new();
     for folder in value.folders {
         let materials = folder
             .materials
             .into_iter()
             .map(material)
-            .collect::<Result<Vec<_>, _>>()?;
-        for material in &materials {
-            if !seen.insert(material.id.clone()) {
-                return Err(super::Error::invalid_response(
-                    "material ID",
-                    serde_json::json!({ "duplicate": material.id }),
-                ));
-            }
-        }
+            .collect::<Result<_, _>>()?;
         folders.push(crate::model::Folder {
             name: folder.name,
             class_date: date(folder.class_date)?,
@@ -300,7 +291,7 @@ fn materials(
         });
     }
     Ok(crate::model::CourseMaterials {
-        course_id: required(value.course_id, "course ID")?.value.try_into()?,
+        course_id: required(value.course_id, "course ID")?.value.into(),
         folders,
     })
 }
@@ -311,26 +302,24 @@ fn resource(value: super::protocol::Resource) -> Result<crate::model::Resource, 
             url: if file.url.is_empty() {
                 None
             } else {
-                Some(file.url.try_into()?)
+                Some(file.url.into())
             },
         },
         super::protocol::resource::Content::ExternalUrl(url) => {
-            crate::model::ResourceContent::External {
-                url: url.try_into()?,
-            }
+            crate::model::ResourceContent::External { url: url.into() }
         }
         super::protocol::resource::Content::Unknown(value) => {
             crate::model::ResourceContent::Unknown {
                 url: if value.url.is_empty() {
                     None
                 } else {
-                    Some(value.url.try_into()?)
+                    Some(value.url.into())
                 },
             }
         }
     };
     Ok(crate::model::Resource {
-        id: required(value.id, "resource ID")?.value.try_into()?,
+        id: required(value.id, "resource ID")?.value.into(),
         name: value.name,
         status: enumeration(
             value.status,
@@ -422,30 +411,11 @@ fn decode_correction(
     )
 }
 
-fn check_publication_window(
-    opens_at: Option<chrono::DateTime<chrono::Utc>>,
-    closes_at: Option<chrono::DateTime<chrono::Utc>>,
-) -> Result<(), super::Error> {
-    if opens_at
-        .zip(closes_at)
-        .is_some_and(|(opens, closes)| closes < opens)
-    {
-        return Err(super::Error::invalid_response(
-            "publication window",
-            serde_json::json!({ "opensAt": opens_at, "closesAt": closes_at }),
-        ));
-    }
-    Ok(())
-}
-
 fn decode_test_overview(
     value: super::protocol::TestOverview,
 ) -> Result<crate::model::TestOverview, super::Error> {
-    let opens_at = value.opens_at.map(timestamp).transpose()?;
-    let closes_at = value.closes_at.map(timestamp).transpose()?;
-    check_publication_window(opens_at, closes_at)?;
     if let Some(score) = value.maximum_score
-        && (!score.is_finite() || score < 0.0)
+        && !score.is_finite()
     {
         return Err(super::Error::invalid_response(
             "maximum score",
@@ -461,8 +431,8 @@ fn decode_test_overview(
         question_count: value.question_count,
         maximum_score: value.maximum_score,
         time_limit_minutes: value.time_limit_minutes,
-        opens_at,
-        closes_at,
+        opens_at: value.opens_at.map(timestamp).transpose()?,
+        closes_at: value.closes_at.map(timestamp).transpose()?,
         results_available_at: value.results_available_at.map(timestamp).transpose()?,
         submission_due_at: value.submission_due_at.map(timestamp).transpose()?,
         attempt_number: value.attempt_number,
@@ -475,17 +445,14 @@ fn decode_test_overview(
 fn decode_questionnaire(
     value: super::protocol::Questionnaire,
 ) -> Result<crate::model::Questionnaire, super::Error> {
-    let opens_at = value.opens_at.map(timestamp).transpose()?;
-    let closes_at = value.closes_at.map(timestamp).transpose()?;
-    check_publication_window(opens_at, closes_at)?;
     Ok(crate::model::Questionnaire {
         status: enumeration(
             value.status,
             "QUESTIONNAIRE_STATUS_",
             |value: super::protocol::QuestionnaireStatus| value.as_str_name(),
         )?,
-        opens_at,
-        closes_at,
+        opens_at: value.opens_at.map(timestamp).transpose()?,
+        closes_at: value.closes_at.map(timestamp).transpose()?,
         results_available_at: value.results_available_at.map(timestamp).transpose()?,
         anonymous: value.anonymous,
         correction: decode_correction(value.correction_policy)?,
@@ -510,32 +477,17 @@ fn decode_questionnaire(
     })
 }
 
-fn decode_resource_list(
-    list: super::protocol::ResourceList,
-) -> Result<Vec<crate::model::Resource>, super::Error> {
-    let resources = list
-        .resources
-        .into_iter()
-        .map(resource)
-        .collect::<Result<Vec<_>, _>>()?;
-    let mut seen = std::collections::HashSet::new();
-    for resource in &resources {
-        if !seen.insert(&resource.id) {
-            return Err(super::Error::invalid_response(
-                "resource ID",
-                serde_json::json!({ "duplicate": resource.id }),
-            ));
-        }
-    }
-    Ok(resources)
-}
-
 fn decode_material_content(
     detail: super::protocol::snapshot::Detail,
 ) -> Result<crate::model::MaterialContent, super::Error> {
     Ok(match detail {
         super::protocol::snapshot::Detail::ResourceList(list) => {
-            crate::model::MaterialContent::Resources(decode_resource_list(list)?)
+            crate::model::MaterialContent::Resources(
+                list.resources
+                    .into_iter()
+                    .map(resource)
+                    .collect::<Result<_, _>>()?,
+            )
         }
         super::protocol::snapshot::Detail::Report(value) => {
             crate::model::MaterialContent::Report(report(value)?)
@@ -560,7 +512,7 @@ pub fn snapshot(value: super::protocol::Snapshot) -> Result<crate::model::Snapsh
     };
     let contents = match value.material_id {
         Some(id) => Some(crate::model::MaterialContents {
-            material_id: id.value.try_into()?,
+            material_id: id.value.into(),
             detail: value.detail.map(decode_material_content).transpose()?,
         }),
         None if value.detail.is_some() => {
@@ -579,8 +531,8 @@ pub fn snapshot(value: super::protocol::Snapshot) -> Result<crate::model::Snapsh
 }
 
 #[test]
-fn test_overview_rejects_invalid_scores_and_publication_order() {
-    for score in [f64::NAN, f64::INFINITY, -1.0] {
+fn nonfinite_scores_cannot_be_archived() {
+    for score in [f64::NAN, f64::INFINITY] {
         assert!(matches!(
             decode_test_overview(super::protocol::TestOverview {
                 maximum_score: Some(score),
@@ -592,23 +544,6 @@ fn test_overview_rejects_invalid_scores_and_publication_order() {
             })
         ));
     }
-    assert!(matches!(
-        decode_test_overview(super::protocol::TestOverview {
-            opens_at: Some(prost_types::Timestamp {
-                seconds: 2,
-                nanos: 0
-            }),
-            closes_at: Some(prost_types::Timestamp {
-                seconds: 1,
-                nanos: 0
-            }),
-            ..Default::default()
-        }),
-        Err(super::Error::InvalidResponse {
-            field: "publication window",
-            ..
-        })
-    ));
 }
 
 #[cfg(test)]
@@ -619,26 +554,6 @@ fn snapshot_resources_mut(
         panic!("expected resource list in fixture");
     };
     &mut list.resources
-}
-
-#[test]
-fn duplicate_responses_preserve_the_conflicting_identifier() {
-    let mut value = crate::rpc::tests::snapshot();
-    let folder = &mut value.course_materials.as_mut().unwrap().folders[0];
-    folder.materials.push(folder.materials[0].clone());
-    assert!(matches!(
-        snapshot(value),
-        Err(super::Error::InvalidResponse { field: "material ID", details, .. })
-            if details == serde_json::json!({ "duplicate": "MAT1" })
-    ));
-    let mut value = crate::rpc::tests::snapshot();
-    let resources = snapshot_resources_mut(&mut value);
-    resources.push(resources[0].clone());
-    assert!(matches!(
-        snapshot(value),
-        Err(super::Error::InvalidResponse { field: "resource ID", details, .. })
-            if details == serde_json::json!({ "duplicate": "SRS1" })
-    ));
 }
 
 #[test]
@@ -698,30 +613,30 @@ pub fn failure(value: super::protocol::Failure) -> super::Error {
         }
         Ok(super::protocol::FailureReason::CourseNotFound) => {
             if let Some(super::protocol::failure::Target::CourseId(id)) = value.target {
-                return crate::model::CourseId::try_from(id.value)
-                    .map(|id| super::Error::CourseNotFound { id })
-                    .unwrap_or_else(super::Error::from);
+                return super::Error::CourseNotFound {
+                    id: id.value.into(),
+                };
             }
         }
         Ok(super::protocol::FailureReason::MaterialNotFound) => {
             if let Some(super::protocol::failure::Target::MaterialId(id)) = value.target {
-                return crate::model::MaterialId::try_from(id.value)
-                    .map(|id| super::Error::MaterialNotFound { id })
-                    .unwrap_or_else(super::Error::from);
+                return super::Error::MaterialNotFound {
+                    id: id.value.into(),
+                };
             }
         }
         Ok(super::protocol::FailureReason::ResourceNotFound) => {
             if let Some(super::protocol::failure::Target::ResourceId(id)) = value.target {
-                return crate::model::ResourceId::try_from(id.value)
-                    .map(|id| super::Error::ResourceNotFound { id })
-                    .unwrap_or_else(super::Error::from);
+                return super::Error::ResourceNotFound {
+                    id: id.value.into(),
+                };
             }
         }
         Ok(super::protocol::FailureReason::UnsupportedResource) => {
             if let Some(super::protocol::failure::Target::ResourceId(id)) = value.target {
-                return crate::model::ResourceId::try_from(id.value)
-                    .map(|id| super::Error::UnsupportedResource { id })
-                    .unwrap_or_else(super::Error::from);
+                return super::Error::UnsupportedResource {
+                    id: id.value.into(),
+                };
             }
         }
         Ok(super::protocol::FailureReason::Source) => {
@@ -813,43 +728,29 @@ fn browser_worker_failures_preserve_public_reasons_and_messages() {
 }
 
 #[test]
-fn browser_worker_failures_require_valid_matching_targets() {
-    for reason in [
-        super::protocol::FailureReason::CourseNotFound,
-        super::protocol::FailureReason::MaterialNotFound,
-        super::protocol::FailureReason::ResourceNotFound,
-        super::protocol::FailureReason::UnsupportedResource,
-    ] {
-        for target in [
-            None,
-            Some(super::protocol::failure::Target::CourseId(
-                super::protocol::CourseId {
-                    value: String::new(),
-                },
+fn browser_worker_failures_require_matching_targets_without_revalidating_ids() {
+    let value = "material/講義".to_owned();
+    assert!(matches!(
+        failure(super::protocol::Failure {
+            reason: super::protocol::FailureReason::MaterialNotFound.into(),
+            message: "Missing material".into(),
+            target: Some(super::protocol::failure::Target::MaterialId(
+                super::protocol::MaterialId { value: value.clone() },
             )),
-            Some(super::protocol::failure::Target::MaterialId(
-                super::protocol::MaterialId {
-                    value: "invalid".into(),
-                },
-            )),
-            Some(super::protocol::failure::Target::ResourceId(
-                super::protocol::ResourceId {
-                    value: "invalid".into(),
-                },
-            )),
-        ] {
-            let error = failure(super::protocol::Failure {
-                reason: reason.into(),
-                message: "Missing target".into(),
-                target,
-            });
-            assert!(matches!(error, super::Error::InvalidResponse { .. }));
-            assert_eq!(
-                crate::error::Public::from(&error).reason,
-                crate::error::Reason::Source
-            );
+        }),
+        super::Error::MaterialNotFound { id } if id.as_ref() == value
+    ));
+    assert!(matches!(
+        failure(super::protocol::Failure {
+            reason: super::protocol::FailureReason::MaterialNotFound.into(),
+            message: "Missing target".into(),
+            target: None,
+        }),
+        super::Error::InvalidResponse {
+            field: "failure",
+            ..
         }
-    }
+    ));
     assert!(matches!(
         failure(super::protocol::Failure {
             reason: super::protocol::FailureReason::CourseNotFound.into(),

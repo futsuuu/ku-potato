@@ -1,6 +1,6 @@
 # KU-POTATO HTTP API
 
-- **OpenAPI Version:** `3.2.0`
+- **OpenAPI Version:** `3.1.0`
 - **API Version:** `0.1.0`
 - **License:** 
 
@@ -69,7 +69,6 @@ Single-account loopback API. Feature endpoints stream typed results, operation s
 - [GoogleDrive](schemas/GoogleDrive.md)
 - [GoogleDriveDownload](schemas/GoogleDriveDownload.md)
 - [GoogleDriveDownloadInput](schemas/GoogleDriveDownloadInput.md)
-- [GoogleDriveFileUrl](schemas/GoogleDriveFileUrl.md)
 - [GoogleDriveFolderContents](schemas/GoogleDriveFolderContents.md)
 - [GoogleDriveFolderEntry](schemas/GoogleDriveFolderEntry.md)
 - [GoogleDriveId](schemas/GoogleDriveId.md)

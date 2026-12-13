@@ -6,7 +6,7 @@ Observed direct children, without recursive listing or file download. Completene
 
 - **`completeness` (required)**: `string`, possible values: `"unknown"`
 - **`entries` (required)**: array of [GoogleDriveFolderEntry](GoogleDriveFolderEntry.md)
-- **`folderId` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+- **`folderId` (required)**: `string`
 - **`retrievedAt` (required)**: `string`, format: `date-time`
 
 **Example:**

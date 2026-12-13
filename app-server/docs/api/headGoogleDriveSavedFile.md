@@ -12,7 +12,7 @@ Returns headers for the complete saved Google Drive file without a response body
 
 ## Path parameters
 
-- **`fileId` (required)**: `string`, minLength: `1`, maxLength: `256`, pattern: `^[A-Za-z0-9_-]+$`
+- **`fileId` (required)**: `string`
 
 ## Header parameters
 

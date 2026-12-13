@@ -18,7 +18,7 @@ Valid requests return HTTP 200 with SSE status events followed by exactly one re
 
 schema: [GoogleDriveDownloadInput](schemas/GoogleDriveDownloadInput.md), no additional properties
 
-- **`url` (required)**: `string`, format: `uri`
+- **`url` (required)**: `string`
 
 **Example:**
 

@@ -3,7 +3,7 @@
 **Type:** `object`
 
 - **`folderName` (required)**: `string`
-- **`lmsCourseId` (required)**: `string`, minLength: `1`, maxLength: `200`
+- **`lmsCourseId` (required)**: `string`
 - **`material` (required)**: [Material](Material.md)
 
 **Example:**

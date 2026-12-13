@@ -63,7 +63,11 @@ export async function openGoogleDriveFile(baseUrl: string, fileId: string) {
 
 export async function openExternal(url: string) {
   const parsed = new URL(url);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+  if (
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.username ||
+    parsed.password
+  )
     throw new Error("このリンクは開けません。");
   if (isDesktop()) {
     const { Browser } = await import("@wailsio/runtime");

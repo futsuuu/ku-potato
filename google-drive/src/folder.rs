@@ -6,8 +6,6 @@
 /// Failures while listing the direct children of a folder.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("The URL is not a supported Google Drive folder link")]
-    UnsupportedUrl,
     #[error(transparent)]
     Request(#[from] crate::RequestError),
 }
@@ -31,53 +29,58 @@ pub enum EntryKind {
     Folder,
 }
 
-/// Converts a folder link to the cookie-authenticated embedded view for account 0.
-/// Resource keys are preserved. Other account-specific links are not supported.
-///
-/// ```
-/// for link in [
-///     "https://drive.google.com/drive/folders/root?resourcekey=key#list",
-///     "https://drive.google.com/drive/u/0/folders/root?resourcekey=key",
-///     "https://drive.google.com/embeddedfolderview?id=root&resourcekey=key",
-///     "https://drive.google.com/u/0/embeddedfolderview?id=root&resourcekey=key",
-/// ] {
-///     let source = url::Url::parse(link).unwrap();
-///     let request_url = google_drive::folder::view_url(&source).unwrap();
-///     assert_eq!(request_url.as_str(),
-///         "https://drive.google.com/u/0/embeddedfolderview?id=root&resourcekey=key");
-/// }
-/// ```
-pub fn view_url(url: &url::Url) -> Option<url::Url> {
-    if url.scheme() != "https"
-        || url.host_str() != Some("drive.google.com")
-        || url.port().is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return None;
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Link(crate::LinkFields);
+
+impl Link {
+    pub fn parse(url: &url::Url) -> Option<Self> {
+        if url.scheme() != "https"
+            || url.host_str() != Some("drive.google.com")
+            || url.port().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return None;
+        }
+        let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
+        let id = match parts.as_slice() {
+            ["drive", "folders", id] | ["drive", "u", "0", "folders", id] => (*id).to_owned(),
+            ["embeddedfolderview"] | ["u", "0", "embeddedfolderview"] => url
+                .query_pairs()
+                .find(|(name, _)| name == "id")?
+                .1
+                .into_owned(),
+            _ => return None,
+        };
+        crate::LinkFields::new(url, id).map(Self)
     }
-    let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
-    let id = match parts.as_slice() {
-        ["drive", "folders", id] | ["drive", "u", "0", "folders", id] => (*id).to_owned(),
-        ["embeddedfolderview"] | ["u", "0", "embeddedfolderview"] => url
-            .query_pairs()
-            .find(|(name, _)| name == "id")?
-            .1
-            .into_owned(),
-        _ => return None,
-    };
-    if !is_valid_id(&id) {
-        return None;
+
+    pub fn id(&self) -> &str {
+        &self.0.id
     }
-    let mut request_url =
-        url::Url::parse("https://drive.google.com/u/0/embeddedfolderview").ok()?;
-    request_url.query_pairs_mut().append_pair("id", &id);
-    if let Some((_, key)) = url.query_pairs().find(|(name, _)| name == "resourcekey") {
-        request_url
-            .query_pairs_mut()
-            .append_pair("resourcekey", &key);
+
+    fn request_url(&self) -> url::Url {
+        self.0
+            .request_url("https://drive.google.com/u/0/embeddedfolderview", &[])
     }
-    Some(request_url)
+}
+
+#[test]
+fn embedded_folder_links_preserve_the_resource_key() {
+    let parse = |input| Link::parse(&url::Url::parse(input).unwrap()).unwrap();
+    let expected = parse("https://drive.google.com/drive/folders/root?resourcekey=key#list");
+    for input in [
+        "https://drive.google.com/drive/u/0/folders/root?resourcekey=key",
+        "https://drive.google.com/embeddedfolderview?id=root&resourcekey=key",
+        "https://drive.google.com/u/0/embeddedfolderview?id=root&resourcekey=key",
+    ] {
+        assert_eq!(parse(input), expected);
+    }
+    assert_eq!(expected.id(), "root");
+    assert_eq!(
+        expected.request_url().as_str(),
+        "https://drive.google.com/u/0/embeddedfolderview?id=root&resourcekey=key"
+    );
 }
 
 #[test]
@@ -94,22 +97,14 @@ fn unsupported_folder_links_are_rejected() {
         "https://drive.google.com/file/d/root/view",
     ] {
         assert!(
-            view_url(&url::Url::parse(input).unwrap()).is_none(),
+            Link::parse(&url::Url::parse(input).unwrap()).is_none(),
             "{input}"
         );
     }
 }
 
-fn is_valid_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 256
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
-}
-
-pub(crate) async fn list_folder(client: &crate::Client, url: &url::Url) -> Result<Listing, Error> {
-    let request_url = view_url(url).ok_or(Error::UnsupportedUrl)?;
+pub(crate) async fn list_folder(client: &crate::Client, link: &Link) -> Result<Listing, Error> {
+    let request_url = link.request_url();
     let mut requests = 0;
     let response = client
         .send_request(request_url.clone(), &mut requests)
@@ -125,7 +120,7 @@ async fn parse_response(
     if !matches!(
         response.url().path(),
         "/embeddedfolderview" | "/u/0/embeddedfolderview"
-    ) || view_url(response.url()).as_ref() != Some(request_url)
+    ) || Link::parse(response.url()).is_none_or(|link| link.request_url() != *request_url)
     {
         return Err(crate::RequestError::invalid_response(
             "expected an embedded folder listing",
@@ -234,7 +229,6 @@ fn parse_listing(body: &[u8], base: &url::Url) -> Result<Listing, crate::Request
             .value()
             .attr("id")
             .and_then(|id| id.strip_prefix("entry-"))
-            .filter(|id| is_valid_id(id))
             .ok_or_else(|| {
                 crate::RequestError::invalid_response("missing or invalid folder entry id")
             })?;
@@ -258,20 +252,16 @@ fn parse_listing(body: &[u8], base: &url::Url) -> Result<Listing, crate::Request
         let url = base.join(href).map_err(|source| {
             crate::RequestError::invalid_response_source("invalid folder entry URL", source)
         })?;
-        let (kind, canonical) = if let Some(folder) = view_url(&url) {
-            (EntryKind::Folder, folder)
-        } else if let Some(file) = crate::download_url(&url) {
-            (EntryKind::File, file)
+        let (kind, linked_id) = if let Some(folder) = Link::parse(&url) {
+            (EntryKind::Folder, folder.0.id)
+        } else if let Some(file) = crate::download::Link::parse(&url) {
+            (EntryKind::File, file.id().to_owned())
         } else {
             return Err(crate::RequestError::invalid_response(
                 "folder entry link URL is not allowed",
             ));
         };
-        let actual = canonical
-            .query_pairs()
-            .find(|(name, _)| name == "id")
-            .map(|(_, value)| value.into_owned());
-        if actual.as_deref() != Some(id) {
+        if linked_id != id {
             return Err(crate::RequestError::invalid_response(
                 "folder entry ID does not match link",
             ));

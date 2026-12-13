@@ -228,7 +228,7 @@ func resource(id, name, kind, rawURL string) (*protocol.Resource, error) {
 		result.Content = &protocol.Resource_File{File: &protocol.ResourceFile{Url: rawURL}}
 	case "外部資料":
 		parsed, err := url.Parse(rawURL)
-		if err != nil || parsed.Host == "" ||
+		if err != nil || parsed.Hostname() == "" || parsed.User != nil ||
 			(parsed.Scheme != "http" && parsed.Scheme != "https") {
 			return nil, Fail(
 				protocol.FailureReason_FAILURE_REASON_SOURCE,

@@ -4,225 +4,41 @@ pub struct InvalidValue {
     pub field: &'static str,
 }
 
-#[derive(
-    utoipa::ToSchema,
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
-)]
-#[serde(try_from = "String")]
-#[schema(min_length = 1, max_length = 200)]
-pub struct CourseId(String);
+macro_rules! opaque_id {
+    ($name:ident) => {
+        #[derive(
+            utoipa::ToSchema,
+            Clone,
+            Debug,
+            PartialEq,
+            Eq,
+            PartialOrd,
+            Ord,
+            Hash,
+            serde::Serialize,
+            serde::Deserialize,
+        )]
+        #[serde(transparent)]
+        pub struct $name(String);
 
-impl TryFrom<String> for CourseId {
-    type Error = InvalidValue;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        if value.is_empty() || value.len() > 200 || value.chars().any(char::is_control) {
-            return Err(InvalidValue { field: "course ID" });
+        impl From<String> for $name {
+            fn from(value: String) -> Self {
+                Self(value)
+            }
         }
-        Ok(Self(value))
-    }
-}
 
-impl AsRef<str> for CourseId {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
-}
-
-#[derive(
-    utoipa::ToSchema,
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
-)]
-#[serde(try_from = "String")]
-#[schema(max_length = 200, pattern = "^[A-Z]+[0-9]+$")]
-pub struct MaterialId(String);
-
-impl TryFrom<String> for MaterialId {
-    type Error = InvalidValue;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        let prefix = value.bytes().take_while(u8::is_ascii_uppercase).count();
-        if prefix == 0
-            || prefix == value.len()
-            || value.len() > 200
-            || !value.as_bytes()[prefix..].iter().all(u8::is_ascii_digit)
-        {
-            return Err(InvalidValue {
-                field: "material ID",
-            });
+        impl AsRef<str> for $name {
+            fn as_ref(&self) -> &str {
+                &self.0
+            }
         }
-        Ok(Self(value))
-    }
+    };
 }
 
-impl AsRef<str> for MaterialId {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
-}
-
-#[derive(
-    utoipa::ToSchema,
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
-)]
-#[serde(try_from = "String")]
-#[schema(max_length = 200, pattern = "^SRS[0-9]+$")]
-pub struct ResourceId(String);
-
-impl TryFrom<String> for ResourceId {
-    type Error = InvalidValue;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        if !value.strip_prefix("SRS").is_some_and(|suffix| {
-            !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
-        }) || value.len() > 200
-        {
-            return Err(InvalidValue {
-                field: "resource ID",
-            });
-        }
-        Ok(Self(value))
-    }
-}
-
-impl AsRef<str> for ResourceId {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
-}
-
-#[derive(
-    utoipa::ToSchema, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
-)]
-#[serde(try_from = "String")]
-#[schema(min_length = 1, max_length = 256, pattern = "^[A-Za-z0-9_-]+$")]
-pub struct GoogleDriveId(String);
-
-impl TryFrom<String> for GoogleDriveId {
-    type Error = InvalidValue;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        if value.is_empty()
-            || value.len() > 256
-            || !value
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
-        {
-            return Err(InvalidValue {
-                field: "Google Drive ID",
-            });
-        }
-        Ok(Self(value))
-    }
-}
-
-impl AsRef<str> for GoogleDriveId {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
-}
-
-#[derive(
-    utoipa::ToSchema, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
-)]
-#[serde(try_from = "String")]
-pub struct GoogleDriveFileUrl(url::Url);
-
-impl TryFrom<String> for GoogleDriveFileUrl {
-    type Error = InvalidValue;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        url::Url::parse(&value)
-            .ok()
-            .and_then(|url| google_drive::download_url(&url))
-            .map(Self)
-            .ok_or(InvalidValue {
-                field: "Google Drive file URL",
-            })
-    }
-}
-
-impl GoogleDriveFileUrl {
-    pub fn file_id(&self) -> GoogleDriveId {
-        GoogleDriveId(
-            self.0
-                .query_pairs()
-                .find(|(key, _)| key == "id")
-                .unwrap()
-                .1
-                .into_owned(),
-        )
-    }
-}
-
-impl AsRef<url::Url> for GoogleDriveFileUrl {
-    fn as_ref(&self) -> &url::Url {
-        &self.0
-    }
-}
-
-#[derive(
-    utoipa::ToSchema, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
-)]
-#[serde(try_from = "String")]
-pub struct GoogleDriveFolderUrl(url::Url);
-
-impl TryFrom<String> for GoogleDriveFolderUrl {
-    type Error = InvalidValue;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        url::Url::parse(&value)
-            .ok()
-            .and_then(|url| google_drive::folder::view_url(&url))
-            .map(Self)
-            .ok_or(InvalidValue {
-                field: "Google Drive folder URL",
-            })
-    }
-}
-
-impl GoogleDriveFolderUrl {
-    pub fn folder_id(&self) -> GoogleDriveId {
-        GoogleDriveId(
-            self.0
-                .query_pairs()
-                .find(|(key, _)| key == "id")
-                .unwrap()
-                .1
-                .into_owned(),
-        )
-    }
-}
-
-impl AsRef<url::Url> for GoogleDriveFolderUrl {
-    fn as_ref(&self) -> &url::Url {
-        &self.0
-    }
-}
+opaque_id!(CourseId);
+opaque_id!(MaterialId);
+opaque_id!(ResourceId);
+opaque_id!(GoogleDriveId);
 
 #[derive(utoipa::ToSchema, Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "String")]
@@ -279,27 +95,17 @@ impl From<AcademicYear> for i64 {
 }
 
 #[derive(utoipa::ToSchema, Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "String")]
-pub struct WebUrl(url::Url);
+#[serde(transparent)]
+pub struct WebUrl(String);
 
-impl TryFrom<String> for WebUrl {
-    type Error = InvalidValue;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        let url = url::Url::parse(&value).map_err(|_| InvalidValue { field: "URL" })?;
-        if !matches!(url.scheme(), "http" | "https")
-            || url.host_str().is_none()
-            || !url.username().is_empty()
-            || url.password().is_some()
-        {
-            return Err(InvalidValue { field: "HTTP URL" });
-        }
-        Ok(Self(url))
+impl From<String> for WebUrl {
+    fn from(value: String) -> Self {
+        Self(value)
     }
 }
 
-impl AsRef<url::Url> for WebUrl {
-    fn as_ref(&self) -> &url::Url {
+impl AsRef<str> for WebUrl {
+    fn as_ref(&self) -> &str {
         &self.0
     }
 }
@@ -702,11 +508,7 @@ impl SubmissionWindow {
         starts_at: Option<chrono::DateTime<chrono::Utc>>,
         due_at: Option<chrono::DateTime<chrono::Utc>>,
     ) -> Result<Self, InvalidValue> {
-        if starts_at.is_none() && due_at.is_none()
-            || starts_at
-                .zip(due_at)
-                .is_some_and(|(start, due)| due < start)
-        {
+        if starts_at.is_none() && due_at.is_none() {
             return Err(InvalidValue {
                 field: "submission window",
             });
@@ -918,25 +720,38 @@ pub struct Registration {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn identifiers_are_parsed_before_use() {
-        for value in ["", "\n", &"x".repeat(201)] {
-            assert!(super::CourseId::try_from(value.to_owned()).is_err());
-        }
-        assert!(super::CourseId::try_from("2026-course-1".to_owned()).is_ok());
-        for value in ["", "1", "MAT", "mat1", "MAT1/", "MAT1\n", "../MAT1"] {
-            assert!(
-                super::MaterialId::try_from(value.to_owned()).is_err(),
-                "{value:?}"
+    fn identifiers_round_trip_without_interpreting_their_contents() {
+        for value in ["", "講義/資料?% #", &"x".repeat(300)] {
+            let json = serde_json::json!(value);
+            assert_eq!(
+                serde_json::from_value::<super::CourseId>(json.clone())
+                    .unwrap()
+                    .as_ref(),
+                value
+            );
+            assert_eq!(
+                serde_json::from_value::<super::MaterialId>(json.clone())
+                    .unwrap()
+                    .as_ref(),
+                value
+            );
+            assert_eq!(
+                serde_json::from_value::<super::ResourceId>(json.clone())
+                    .unwrap()
+                    .as_ref(),
+                value
+            );
+            assert_eq!(
+                serde_json::from_value::<super::GoogleDriveId>(json)
+                    .unwrap()
+                    .as_ref(),
+                value
             );
         }
-        assert!(super::MaterialId::try_from("MAT123".to_owned()).is_ok());
-        for value in ["", "SRS", "srs1", "SRS-1", "SRS1/", "SRS1\n"] {
-            assert!(
-                super::ResourceId::try_from(value.to_owned()).is_err(),
-                "{value:?}"
-            );
-        }
-        assert!(super::ResourceId::try_from("SRS123".to_owned()).is_ok());
+    }
+
+    #[test]
+    fn content_hashes_and_academic_years_have_local_constraints() {
         assert!(super::ContentHash::try_from("a".repeat(64)).is_ok());
         for value in [
             "../hash".to_owned(),
@@ -955,61 +770,7 @@ mod tests {
     }
 
     #[test]
-    fn google_drive_identifiers_and_urls_are_validated_independently_of_lms_ids() {
-        for value in ["", "../file", "file/id", "id?key", &"a".repeat(257)] {
-            assert!(super::GoogleDriveId::try_from(value.to_owned()).is_err());
-        }
-        assert!(super::GoogleDriveId::try_from("drive_file-123".to_owned()).is_ok());
-        for value in [
-            "https://example.com/file/d/drive_file-123/view",
-            "https://drive.google.com/drive/folders/folder",
-            "http://drive.google.com/file/d/drive_file-123/view",
-        ] {
-            assert!(super::GoogleDriveFileUrl::try_from(value.to_owned()).is_err());
-        }
-        let url = super::GoogleDriveFileUrl::try_from(
-            "https://drive.google.com/file/d/drive_file-123/view?resourcekey=secret".to_owned(),
-        )
-        .unwrap();
-        assert_eq!(url.file_id().as_ref(), "drive_file-123");
-        assert!(
-            url.as_ref()
-                .query_pairs()
-                .any(|(key, value)| key == "resourcekey" && value == "secret")
-        );
-        let alternate = super::GoogleDriveFileUrl::try_from(
-            "https://docs.google.com/document/d/drive_file-123/edit?resourcekey=secret".to_owned(),
-        )
-        .unwrap();
-        assert_eq!(url, alternate);
-    }
-
-    #[test]
-    fn google_drive_folders_validate_urls_and_cannot_have_saved_files() {
-        for value in [
-            "https://example.com/drive/folders/root",
-            "https://drive.google.com/file/d/root/view",
-            "http://drive.google.com/drive/folders/root",
-            "https://drive.google.com/drive/u/1/folders/root",
-            "https://drive.google.com/embeddedfolderview?id=bad%2Fid",
-        ] {
-            assert!(super::GoogleDriveFolderUrl::try_from(value.to_owned()).is_err());
-        }
-        let url = super::GoogleDriveFolderUrl::try_from(
-            "https://drive.google.com/drive/folders/root?resourcekey=secret".to_owned(),
-        )
-        .unwrap();
-        let alternate = super::GoogleDriveFolderUrl::try_from(
-            "https://drive.google.com/embeddedfolderview?id=root&resourcekey=secret".to_owned(),
-        )
-        .unwrap();
-        assert_eq!(url, alternate);
-        assert_eq!(url.folder_id().as_ref(), "root");
-        assert!(
-            url.as_ref()
-                .query_pairs()
-                .any(|(key, value)| key == "resourcekey" && value == "secret")
-        );
+    fn google_drive_folders_cannot_have_saved_files() {
         assert!(
             serde_json::from_value::<super::GoogleDrive>(serde_json::json!({
                 "kind": "folder", "id": "root"
@@ -1083,11 +844,10 @@ mod tests {
     }
 
     #[test]
-    fn submission_windows_reject_missing_or_reversed_bounds() {
+    fn submission_windows_require_at_least_one_bound() {
         let start = chrono::DateTime::from_timestamp(100, 0).unwrap();
         let due = chrono::DateTime::from_timestamp(200, 0).unwrap();
         assert!(super::SubmissionWindow::new(None, None).is_err());
-        assert!(super::SubmissionWindow::new(Some(due), Some(start)).is_err());
         for (starts_at, due_at) in [
             (Some(start), None),
             (None, Some(due)),
@@ -1102,17 +862,10 @@ mod tests {
     }
 
     #[test]
-    fn only_http_destinations_are_accepted() {
-        for value in [
-            "file:///etc/passwd",
-            "javascript:alert(1)",
-            "https://",
-            "https://user:password@example.com/",
-        ] {
-            assert!(super::WebUrl::try_from(value.to_owned()).is_err());
-        }
-        for value in ["https://example.com/file", "http://example.com/"] {
-            assert!(super::WebUrl::try_from(value.to_owned()).is_ok());
-        }
+    fn source_urls_preserve_the_spelling_supplied_by_the_source() {
+        let value = "https://EXAMPLE.com:443/file?key=a%2fb";
+        let url = serde_json::from_value::<super::WebUrl>(serde_json::json!(value)).unwrap();
+        assert_eq!(url.as_ref(), value);
+        assert_eq!(serde_json::to_value(url).unwrap(), value);
     }
 }

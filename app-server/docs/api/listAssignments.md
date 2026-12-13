@@ -15,13 +15,9 @@ Valid requests return HTTP 200 with SSE status events followed by exactly one re
 - **`sync`**: `string`, possible values: `"auto", "true", "false"`
 
   auto reads saved data or starts synchronization; false reads only; true starts synchronization.
-- **`courseId`**: `array`, maxItems: `500`, style: `form`, explode: `true`
+- **`courseId`**: `array of string`, maxItems: `500`, style: `form`, explode: `true`
 
   Repeat to select courses; omission uses the courses selected by the synchronization policy.
-
-  **Array of:**
-
-  `string`, minLength: `1`, maxLength: `200`
 
 ## Responses
 

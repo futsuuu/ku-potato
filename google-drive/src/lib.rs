@@ -11,10 +11,12 @@
 //! let cookies = std::sync::Arc::new(reqwest::cookie::Jar::default());
 //! let client = google_drive::Client::new(cookies)?;
 //! let url = url::Url::parse("https://drive.google.com/drive/folders/folder_id").unwrap();
-//! let listing = client.list_folder(&url).await?;
+//! let folder = google_drive::folder::Link::parse(&url).unwrap();
+//! let listing = client.list_folder(&folder).await?;
 //! for entry in listing.entries {
 //!     if entry.kind == google_drive::folder::EntryKind::File {
-//!         let download = client.download_file(&entry.url).await?;
+//!         let link = google_drive::download::Link::parse(&entry.url).unwrap();
+//!         let download = client.download_file(&link).await?;
 //!         let stream = download.bytes_stream();
 //!         futures_util::pin_mut!(stream);
 //!         while let Some(chunk) = stream.next().await {
@@ -30,70 +32,39 @@ use futures_util::StreamExt as _;
 pub mod download;
 pub mod folder;
 
-/// Converts supported Drive, Docs and Colab file links to a download URL.
-///
-/// ```
-/// let source = url::Url::parse("https://docs.google.com/document/d/abc_123/edit").unwrap();
-/// let request_url = google_drive::download_url(&source).unwrap();
-/// assert_eq!(request_url.as_str(), "https://drive.google.com/uc?id=abc_123&export=download&authuser=0");
-/// let other = url::Url::parse("https://example.com/file").unwrap();
-/// assert!(google_drive::download_url(&other).is_none());
-/// ```
-pub fn download_url(url: &url::Url) -> Option<url::Url> {
-    if url.scheme() != "https"
-        || url.port().is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return None;
-    }
-    let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
-    let id = match (url.host_str()?, parts.as_slice()) {
-        ("drive.google.com", ["file", "d", id, ..]) => (*id).to_owned(),
-        ("drive.google.com", ["open" | "uc" | "download"]) => url
-            .query_pairs()
-            .find(|(key, _)| key == "id")?
-            .1
-            .into_owned(),
-        ("docs.google.com", ["document" | "presentation" | "spreadsheets", "d", id, ..])
-            if *id != "e" =>
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct LinkFields {
+    id: String,
+    resource_key: Option<String>,
+}
+
+impl LinkFields {
+    fn new(url: &url::Url, id: String) -> Option<Self> {
+        if id.is_empty()
+            || id.len() > 256
+            || !id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
         {
-            (*id).to_owned()
+            return None;
         }
-        (
-            "docs.google.com",
-            [
-                "document" | "presentation" | "spreadsheets",
-                "u",
-                _,
-                "d",
-                id,
-                ..,
-            ],
-        ) => (*id).to_owned(),
-        ("colab.research.google.com", ["drive", id, ..]) => (*id).to_owned(),
-        _ => return None,
-    };
-    if id.is_empty()
-        || id.len() > 256
-        || !id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
-    {
-        return None;
+        Some(Self {
+            id,
+            resource_key: url
+                .query_pairs()
+                .find(|(name, _)| name == "resourcekey")
+                .map(|(_, value)| value.into_owned()),
+        })
     }
-    let mut request_url = url::Url::parse("https://drive.google.com/uc").ok()?;
-    request_url
-        .query_pairs_mut()
-        .append_pair("id", &id)
-        .append_pair("export", "download")
-        .append_pair("authuser", "0");
-    if let Some((_, key)) = url.query_pairs().find(|(name, _)| name == "resourcekey") {
-        request_url
-            .query_pairs_mut()
-            .append_pair("resourcekey", &key);
+
+    fn request_url(&self, endpoint: &str, parameters: &[(&str, &str)]) -> url::Url {
+        let mut url = url::Url::parse(endpoint).unwrap();
+        url.query_pairs_mut()
+            .append_pair("id", &self.id)
+            .extend_pairs(parameters)
+            .extend_pairs(self.resource_key.as_deref().map(|key| ("resourcekey", key)));
+        url
     }
-    Some(request_url)
 }
 
 #[test]
@@ -107,7 +78,9 @@ fn supported_links_become_canonical_download_destinations() {
         "https://docs.google.com/spreadsheets/d/abc_123/edit",
         "https://colab.research.google.com/drive/abc_123",
     ] {
-        let url = crate::download_url(&url::Url::parse(input).unwrap()).unwrap();
+        let link = download::Link::parse(&url::Url::parse(input).unwrap()).unwrap();
+        assert_eq!(link.id(), "abc_123");
+        let url = link.request_url();
         assert_eq!(url.host_str(), Some("drive.google.com"));
         assert_eq!(url.path(), "/uc");
         assert!(
@@ -115,13 +88,25 @@ fn supported_links_become_canonical_download_destinations() {
                 .any(|(key, value)| key == "id" && value == "abc_123")
         );
     }
-    let url = crate::download_url(
-        &url::Url::parse("https://drive.google.com/file/d/abc/view?resourcekey=secret").unwrap(),
+    let link = download::Link::parse(
+        &url::Url::parse("https://drive.google.com/file/d/abc/view?resourcekey=secret%26key")
+            .unwrap(),
     )
     .unwrap();
+    assert_eq!(
+        link,
+        download::Link::parse(
+            &url::Url::parse(
+                "https://docs.google.com/document/d/abc/edit?resourcekey=secret%26key"
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    );
+    let url = link.request_url();
     assert!(
         url.query_pairs()
-            .any(|(key, value)| key == "resourcekey" && value == "secret")
+            .any(|(key, value)| key == "resourcekey" && value == "secret&key")
     );
 }
 
@@ -136,7 +121,7 @@ fn other_links_are_not_fetched() {
         "https://example.com/file",
     ] {
         assert!(
-            crate::download_url(&url::Url::parse(input).unwrap()).is_none(),
+            download::Link::parse(&url::Url::parse(input).unwrap()).is_none(),
             "{input}"
         );
     }
@@ -245,10 +230,9 @@ impl Client {
     /// Returns metadata and a streaming body, without creating a local file.
     pub async fn download_file(
         &self,
-        url: &url::Url,
+        link: &download::Link,
     ) -> Result<download::Response, download::Error> {
-        let request_url = download_url(url).ok_or(download::Error::UnsupportedUrl)?;
-        download::download_file(self, request_url).await
+        download::download_file(self, link.request_url()).await
     }
 
     /// Lists the direct children visible in the embedded view for account 0.
@@ -256,8 +240,8 @@ impl Client {
     /// No API key, OAuth token or JavaScript execution is required.
     /// Pagination and completeness are not guaranteed by this endpoint. Do not infer
     /// deletion from missing entries. Shortcuts are not resolved and folders are not traversed.
-    pub async fn list_folder(&self, url: &url::Url) -> Result<folder::Listing, folder::Error> {
-        folder::list_folder(self, url).await
+    pub async fn list_folder(&self, link: &folder::Link) -> Result<folder::Listing, folder::Error> {
+        folder::list_folder(self, link).await
     }
 
     async fn send_request(
@@ -316,15 +300,6 @@ impl Client {
 async fn empty_store_defers_authentication_until_required() {
     let cookies = std::sync::Arc::new(reqwest::cookie::Jar::default());
     let client = Client::new(cookies).unwrap();
-    let url = url::Url::parse("https://example.com/file").unwrap();
-    assert!(matches!(
-        client.download_file(&url).await,
-        Err(download::Error::UnsupportedUrl)
-    ));
-    assert!(matches!(
-        client.list_folder(&url).await,
-        Err(folder::Error::UnsupportedUrl)
-    ));
     let login = url::Url::parse("https://accounts.google.com/ServiceLogin").unwrap();
     let mut requests = 0;
     assert!(matches!(

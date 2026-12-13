@@ -119,9 +119,16 @@ impl Store {
         &self,
         file: &crate::model::GoogleDriveId,
     ) -> Result<crate::model::SavedFile, Error> {
-        google_drive::find_saved_file(&self.connection, file)
+        self.find_google_drive_saved_file(file)
             .await?
             .ok_or(Error::Missing)
+    }
+
+    pub async fn find_google_drive_saved_file(
+        &self,
+        file: &crate::model::GoogleDriveId,
+    ) -> Result<Option<crate::model::SavedFile>, Error> {
+        google_drive::find_saved_file(&self.connection, file).await
     }
 
     pub async fn replace_google_drive_saved_file(
@@ -216,7 +223,7 @@ mod tests {
             name: id.into(),
             academic_year: 2026.try_into().unwrap(),
             access: crate::model::Access::Available {
-                id: id.to_owned().try_into().unwrap(),
+                id: id.to_owned().into(),
             },
             schedule: crate::model::Schedule::Scheduled {
                 weekday: 1.try_into().unwrap(),
@@ -228,7 +235,7 @@ mod tests {
 
     fn material(id: &str, name: &str) -> crate::model::Material {
         crate::model::Material {
-            id: id.to_owned().try_into().unwrap(),
+            id: id.to_owned().into(),
             name: name.into(),
             kind: crate::model::MaterialKind::Material {
                 status: crate::model::DocumentStatus::Unviewed,
@@ -243,7 +250,7 @@ mod tests {
 
     fn listing(materials: Vec<crate::model::Material>) -> crate::model::CourseMaterials {
         crate::model::CourseMaterials {
-            course_id: "course1".to_owned().try_into().unwrap(),
+            course_id: "course1".to_owned().into(),
             folders: vec![crate::model::Folder {
                 name: "week 1".into(),
                 class_date: None,
@@ -255,16 +262,11 @@ mod tests {
 
     fn resource(id: &str) -> crate::model::Resource {
         crate::model::Resource {
-            id: id.to_owned().try_into().unwrap(),
+            id: id.to_owned().into(),
             name: id.into(),
             status: crate::model::ResourceStatus::Viewed,
             content: crate::model::ResourceContent::File {
-                url: Some(
-                    "https://example.com/download"
-                        .to_owned()
-                        .try_into()
-                        .unwrap(),
-                ),
+                url: Some("https://example.com/download".to_owned().into()),
             },
             registered_on: Some(chrono::NaiveDate::from_ymd_opt(2026, 11, 12).unwrap()),
             first_viewed_on: None,
@@ -286,7 +288,7 @@ mod tests {
             }),
             materials: Some(listing(materials)),
             contents: resources.map(|resources| crate::model::MaterialContents {
-                material_id: "MAT1".to_owned().try_into().unwrap(),
+                material_id: "MAT1".to_owned().into(),
                 detail: Some(crate::model::MaterialContent::Resources(resources)),
             }),
         }
@@ -311,13 +313,13 @@ mod tests {
             .await
             .unwrap();
         let detail = store
-            .material_detail(&"MAT1".to_owned().try_into().unwrap())
+            .material_detail(&"MAT1".to_owned().into())
             .await
             .unwrap();
         assert_eq!(detail.material.name, "updated");
         assert!(!detail.resources[0].archived);
         assert!(detail.resources[1].archived);
-        let course_id = "course1".to_owned().try_into().unwrap();
+        let course_id = "course1".to_owned().into();
         let materials = store.course_materials(&course_id).await.unwrap();
         assert!(materials.folders[0].materials[1].archived);
         store
@@ -325,7 +327,7 @@ mod tests {
             .await
             .unwrap();
         let detail = store
-            .material_detail(&"MAT1".to_owned().try_into().unwrap())
+            .material_detail(&"MAT1".to_owned().into())
             .await
             .unwrap();
         assert!(detail.material.archived);
@@ -396,8 +398,8 @@ mod tests {
             ))
             .await
             .unwrap();
-        let material = "MAT1".to_owned().try_into().unwrap();
-        let course = "course1".to_owned().try_into().unwrap();
+        let material = "MAT1".to_owned().into();
+        let course = "course1".to_owned().into();
         assert_eq!(
             store.find_course_for_material(&material).await.unwrap(),
             Some(course)
@@ -428,7 +430,7 @@ mod tests {
             .unwrap();
 
         let detail = store
-            .material_detail(&"MAT1".to_owned().try_into().unwrap())
+            .material_detail(&"MAT1".to_owned().into())
             .await
             .unwrap();
         assert_eq!(detail.material.name, "current");
@@ -451,7 +453,7 @@ mod tests {
         closed.material_link_available = false;
         store.append(snapshot(vec![closed], None)).await.unwrap();
         let detail = store
-            .material_detail(&"MAT1".to_owned().try_into().unwrap())
+            .material_detail(&"MAT1".to_owned().into())
             .await
             .unwrap();
         assert_eq!(detail.material.name, "original");
@@ -489,7 +491,7 @@ mod tests {
         );
         assert_eq!(
             store
-                .material_detail(&"MAT1".to_owned().try_into().unwrap())
+                .material_detail(&"MAT1".to_owned().into())
                 .await
                 .unwrap()
                 .material
@@ -514,9 +516,9 @@ mod tests {
                 .replace_saved_file(
                     super::ResourceRetrieval {
                         id: "missing".into(),
-                        material_id: "MAT1".to_owned().try_into().unwrap(),
+                        material_id: "MAT1".to_owned().into(),
                     },
-                    &"SRS1".to_owned().try_into().unwrap(),
+                    &"SRS1".to_owned().into(),
                     &metadata
                 )
                 .await
@@ -524,10 +526,7 @@ mod tests {
         );
         assert!(
             store
-                .saved_file(
-                    &"MAT1".to_owned().try_into().unwrap(),
-                    &"SRS1".to_owned().try_into().unwrap()
-                )
+                .saved_file(&"MAT1".to_owned().into(), &"SRS1".to_owned().into())
                 .await
                 .is_err()
         );
@@ -544,8 +543,8 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        let material_id = "MAT1".to_owned().try_into().unwrap();
-        let resource_id = "SRS1".to_owned().try_into().unwrap();
+        let material_id = "MAT1".to_owned().into();
+        let resource_id = "SRS1".to_owned().into();
         let file = crate::model::SavedFile {
             content_hash: "0".repeat(64).try_into().unwrap(),
             original_filename: "report.pdf".into(),
@@ -555,7 +554,7 @@ mod tests {
             store
                 .replace_saved_file(
                     super::ResourceRetrieval {
-                        material_id: "MAT2".to_owned().try_into().unwrap(),
+                        material_id: "MAT2".to_owned().into(),
                         ..retrieval.clone()
                     },
                     &resource_id,
@@ -617,7 +616,7 @@ mod tests {
     #[tokio::test]
     async fn google_drive_files_are_independent_and_shared_by_file_id() {
         let store = super::Store::open("sqlite::memory:").await.unwrap();
-        let id: crate::model::GoogleDriveId = "drive_file-1".to_owned().try_into().unwrap();
+        let id: crate::model::GoogleDriveId = "drive_file-1".to_owned().into();
         let file = crate::model::SavedFile {
             content_hash: "a".repeat(64).try_into().unwrap(),
             original_filename: "drive.pdf".into(),
@@ -651,7 +650,7 @@ mod tests {
         ] {
             let mut resource = resource(resource_id);
             resource.content = crate::model::ResourceContent::External {
-                url: url.to_owned().try_into().unwrap(),
+                url: url.to_owned().into(),
             };
             resources.push(resource);
         }
@@ -664,13 +663,13 @@ mod tests {
             .unwrap()
             .unwrap();
         let material_id = retrieval.material_id.clone();
-        let lms_id = "SRS1".to_owned().try_into().unwrap();
+        let lms_id = "SRS1".to_owned().into();
         store
             .replace_saved_file(retrieval.clone(), &lms_id, &file)
             .await
             .unwrap();
         for resource_id in ["SRS2", "SRS4", "SRS5"] {
-            let resource_id = resource_id.to_owned().try_into().unwrap();
+            let resource_id = resource_id.to_owned().into();
             assert!(matches!(
                 store.saved_file(&material_id, &resource_id).await,
                 Err(super::Error::Missing)
@@ -679,30 +678,11 @@ mod tests {
         let detail = store.material_detail(&material_id).await.unwrap();
         assert!(detail.resources[0].saved_file.is_some());
         assert!(detail.resources[0].google_drive.is_none());
-        for resource in &detail.resources[1..3] {
-            assert!(resource.saved_file.is_none());
-            let crate::model::GoogleDrive::File {
-                id: drive_id,
-                saved_file,
-            } = resource.google_drive.as_ref().unwrap()
-            else {
-                panic!("expected a Google Drive file");
-            };
-            assert_eq!(drive_id, &id);
-            assert_eq!(saved_file.as_ref().unwrap().content_hash, file.content_hash);
-        }
-        assert!(matches!(
-            detail.resources[3].google_drive,
-            Some(crate::model::GoogleDrive::File {
-                saved_file: None,
-                ..
+        assert!(
+            detail.resources[1..].iter().all(|resource| {
+                resource.saved_file.is_none() && resource.google_drive.is_none()
             })
-        ));
-        assert!(detail.resources[4].google_drive.is_none());
-        assert!(matches!(
-            &detail.resources[5].google_drive,
-            Some(crate::model::GoogleDrive::Folder { id }) if id.as_ref() == "child"
-        ));
+        );
         let mut updated = file.clone();
         updated.content_hash = "b".repeat(64).try_into().unwrap();
         let previous = store
@@ -732,14 +712,6 @@ mod tests {
             .unwrap();
         let detail = store.material_detail(&material_id).await.unwrap();
         assert!(detail.resources[1].archived);
-        let crate::model::GoogleDrive::File {
-            saved_file: Some(saved_file),
-            ..
-        } = detail.resources[1].google_drive.as_ref().unwrap()
-        else {
-            panic!("expected a saved Google Drive file");
-        };
-        assert_eq!(saved_file.content_hash, updated.content_hash);
     }
 
     #[tokio::test]
@@ -762,7 +734,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             store
-                .material_detail(&"MAT1".to_owned().try_into().unwrap())
+                .material_detail(&"MAT1".to_owned().into())
                 .await
                 .unwrap()
                 .material
@@ -887,14 +859,14 @@ mod tests {
                     }),
                     materials: Some(listing(vec![material])),
                     contents: Some(crate::model::MaterialContents {
-                        material_id: "REP1".to_owned().try_into().unwrap(),
+                        material_id: "REP1".to_owned().into(),
                         detail: Some(crate::model::MaterialContent::Report(report)),
                     }),
                 })
                 .await
                 .unwrap();
             let detail = store
-                .material_detail(&"REP1".to_owned().try_into().unwrap())
+                .material_detail(&"REP1".to_owned().into())
                 .await
                 .unwrap();
             let report = detail.report.unwrap();
@@ -971,7 +943,7 @@ mod tests {
             .await
             .unwrap();
         let result = store
-            .course_materials(&"course1".to_owned().try_into().unwrap())
+            .course_materials(&"course1".to_owned().into())
             .await
             .unwrap();
         assert_eq!(result.folders.len(), 2);

@@ -12,8 +12,8 @@ Valid requests return HTTP 200 with SSE status events followed by exactly one re
 
 ## Path parameters
 
-- **`materialId` (required)**: `string`, maxLength: `200`, pattern: `^[A-Z]+[0-9]+$`
-- **`resourceId` (required)**: `string`, maxLength: `200`, pattern: `^SRS[0-9]+$`
+- **`materialId` (required)**: `string`
+- **`resourceId` (required)**: `string`
 
 ## Responses
 

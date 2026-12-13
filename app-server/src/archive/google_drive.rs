@@ -15,31 +15,13 @@ pub async fn update_folder(
     listing: ::google_drive::folder::Listing,
 ) -> Result<(), super::Error> {
     let retrieval_id = uuid::Uuid::new_v4().to_string();
-    let mut seen = std::collections::HashSet::new();
     let entries = listing
         .entries
         .into_iter()
-        .map(|entry| {
-            let entry_id: crate::model::GoogleDriveId = entry.id.try_into()?;
-            if !seen.insert(entry_id.clone()) {
-                return Err(super::Error::InvalidData(
-                    "duplicate Google Drive folder entry",
-                ));
-            }
-            let linked_id = match entry.kind {
-                ::google_drive::folder::EntryKind::File => {
-                    crate::model::GoogleDriveFileUrl::try_from(entry.url.to_string())?.file_id()
-                }
-                ::google_drive::folder::EntryKind::Folder => {
-                    crate::model::GoogleDriveFolderUrl::try_from(entry.url.to_string())?.folder_id()
-                }
-            };
-            if entry_id != linked_id {
-                return Err(super::Error::InvalidData("Google Drive folder entry URL"));
-            }
-            Ok(super::entity::google_drive_folder_entries::ActiveModel {
+        .map(
+            |entry| super::entity::google_drive_folder_entries::ActiveModel {
                 folder_id: sea_orm::ActiveValue::Set(folder_id.as_ref().to_owned()),
-                entry_id: sea_orm::ActiveValue::Set(entry_id.as_ref().to_owned()),
+                entry_id: sea_orm::ActiveValue::Set(entry.id),
                 retrieval_id: sea_orm::ActiveValue::Set(retrieval_id.clone()),
                 kind: sea_orm::ActiveValue::Set(
                     match entry.kind {
@@ -50,9 +32,9 @@ pub async fn update_folder(
                 ),
                 name: sea_orm::ActiveValue::Set(entry.name),
                 url: sea_orm::ActiveValue::Set(entry.url.to_string()),
-            })
-        })
-        .collect::<Result<Vec<_>, super::Error>>()?;
+            },
+        )
+        .collect::<Vec<_>>();
     super::entity::google_drive_folders::Entity::insert(
         super::entity::google_drive_folders::ActiveModel {
             folder_id: sea_orm::ActiveValue::Set(folder_id.as_ref().to_owned()),
@@ -94,74 +76,31 @@ pub async fn update_folder(
 }
 
 #[tokio::test]
-async fn invalid_listings_preserve_new_and_existing_observations() {
-    for existing in [false, true] {
-        let connection = open_connection().await;
-        let transaction = connection.begin().await.unwrap();
-        let folder = folder_id();
-        let file = entry("file1", ::google_drive::folder::EntryKind::File);
-        if existing {
-            update_folder(
-                &transaction,
-                &folder,
-                ::google_drive::folder::Listing {
-                    entries: vec![file.clone()],
-                },
-            )
-            .await
-            .unwrap();
-        }
-        let folders_before = super::entity::google_drive_folders::Entity::find()
-            .all(&transaction)
-            .await
-            .unwrap();
-        let entries_before = super::entity::google_drive_folder_entries::Entity::find()
-            .all(&transaction)
-            .await
-            .unwrap();
-        let mut changed = file.clone();
-        changed.name = "Changed".into();
-        let mut mismatched = file.clone();
-        mismatched.id = "other".into();
-        let mut invalid = file;
-        invalid.id = "invalid/id".into();
-        let mut wrong_kind = entry("child", ::google_drive::folder::EntryKind::Folder);
-        wrong_kind.kind = ::google_drive::folder::EntryKind::File;
-        for entries in [
-            vec![changed.clone(), changed.clone()],
-            vec![changed.clone(), mismatched],
-            vec![
-                changed.clone(),
-                entry("new", ::google_drive::folder::EntryKind::File),
-                invalid,
-            ],
-            vec![changed, wrong_kind],
-        ] {
-            assert!(
-                update_folder(
-                    &transaction,
-                    &folder,
-                    ::google_drive::folder::Listing { entries }
-                )
-                .await
-                .is_err()
-            );
-            assert_eq!(
-                super::entity::google_drive_folders::Entity::find()
-                    .all(&transaction)
-                    .await
-                    .unwrap(),
-                folders_before
-            );
-            assert_eq!(
-                super::entity::google_drive_folder_entries::Entity::find()
-                    .all(&transaction)
-                    .await
-                    .unwrap(),
-                entries_before
-            );
-        }
-    }
+async fn archive_preserves_drive_ids_and_links_without_reclassifying_them() {
+    let connection = open_connection().await;
+    let transaction = connection.begin().await.unwrap();
+    let folder = "root/講義".to_owned().into();
+    let id = "entry/講義".to_owned();
+    let url = url::Url::parse("https://example.com/entry?token=a%2Bb").unwrap();
+    update_folder(
+        &transaction,
+        &folder,
+        ::google_drive::folder::Listing {
+            entries: vec![::google_drive::folder::Entry {
+                id: id.clone(),
+                name: "File".into(),
+                url: url.clone(),
+                kind: ::google_drive::folder::EntryKind::File,
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    let contents =
+        serde_json::to_value(folder_contents(&transaction, &folder).await.unwrap()).unwrap();
+    assert_eq!(contents["folderId"], "root/講義");
+    assert_eq!(contents["entries"][0]["id"], id);
+    assert_eq!(contents["entries"][0]["url"], url.as_str());
 }
 
 #[tokio::test]
@@ -268,9 +207,9 @@ pub async fn folder_contents(
         entries: entries
             .into_iter()
             .map(|(entry, saved_file)| {
-                let id = entry.entry_id.try_into()?;
+                let id = entry.entry_id.into();
                 let observed_in_latest_retrieval = entry.retrieval_id == latest.retrieval_id;
-                let url = entry.url.try_into()?;
+                let url = entry.url.into();
                 let name = entry.name;
                 match entry.kind.as_str() {
                     "file" => Ok(crate::model::GoogleDriveFolderEntry::File {
@@ -354,7 +293,7 @@ async fn listings_keep_only_latest_observations_and_preserve_saved_files() {
         original_filename: "file.pdf".into(),
         original_size: 10,
     };
-    let file_id = "file1".to_owned().try_into().unwrap();
+    let file_id = "file1".to_owned().into();
     replace_saved_file(
         &transaction,
         super::Timestamp {
@@ -376,7 +315,7 @@ async fn listings_keep_only_latest_observations_and_preserve_saved_files() {
             logical_millis: 1,
             logical_counter: 0,
         },
-        &child.id.clone().try_into().unwrap(),
+        &child.id.clone().into(),
         &file,
     )
     .await
@@ -486,7 +425,7 @@ async fn listings_keep_only_latest_observations_and_preserve_saved_files() {
         .unwrap(),
         serde_json::to_value(&file).unwrap()
     );
-    let empty: crate::model::GoogleDriveId = "empty".to_owned().try_into().unwrap();
+    let empty: crate::model::GoogleDriveId = "empty".to_owned().into();
     update_folder(
         &transaction,
         &empty,
@@ -539,7 +478,7 @@ async fn entries_are_scoped_to_each_parent_and_sorted_by_name_then_id() {
     )
     .await
     .unwrap();
-    let other: crate::model::GoogleDriveId = "other".to_owned().try_into().unwrap();
+    let other: crate::model::GoogleDriveId = "other".to_owned().into();
     let mut elsewhere = first.clone();
     elsewhere.name = "Other name".into();
     elsewhere.url.set_query(Some("resourcekey=other-key"));
@@ -636,23 +575,6 @@ pub async fn references_content(
         .is_some())
 }
 
-pub async fn find_resource(
-    connection: &impl sea_orm::ConnectionTrait,
-    url: &crate::model::WebUrl,
-) -> Result<Option<crate::model::GoogleDrive>, super::Error> {
-    if let Ok(url) = crate::model::GoogleDriveFileUrl::try_from(url.as_ref().to_string()) {
-        let id = url.file_id();
-        let saved_file = find_saved_file(connection, &id).await?;
-        Ok(Some(crate::model::GoogleDrive::File { id, saved_file }))
-    } else if let Ok(url) = crate::model::GoogleDriveFolderUrl::try_from(url.as_ref().to_string()) {
-        Ok(Some(crate::model::GoogleDrive::Folder {
-            id: url.folder_id(),
-        }))
-    } else {
-        Ok(None)
-    }
-}
-
 impl TryFrom<super::entity::google_drive_saved_files::Model> for crate::model::SavedFile {
     type Error = super::Error;
 
@@ -683,7 +605,7 @@ async fn open_connection() -> sea_orm::DatabaseConnection {
 
 #[cfg(test)]
 fn folder_id() -> crate::model::GoogleDriveId {
-    "root".to_owned().try_into().unwrap()
+    "root".to_owned().into()
 }
 
 #[cfg(test)]
@@ -701,19 +623,15 @@ fn entry(id: &str, kind: ::google_drive::folder::EntryKind) -> ::google_drive::f
 }
 
 #[tokio::test]
-async fn schema_rejects_invalid_ids_kinds_timestamps_duplicates_and_missing_parents() {
+async fn schema_rejects_invalid_kinds_timestamps_duplicates_and_missing_parents() {
     let connection = open_connection().await;
     connection
         .execute_unprepared("INSERT INTO google_drive_folders VALUES ('root', 'r', 1)")
         .await
         .unwrap();
     for statement in [
-        "INSERT INTO google_drive_folders VALUES ('invalid/id', 'r', 1)",
-        "INSERT INTO google_drive_folders VALUES ('', 'r', 1)",
         "INSERT INTO google_drive_folders VALUES ('other', 'r', -1)",
         "INSERT INTO google_drive_folders VALUES ('root', 'r2', 2)",
-        "INSERT INTO google_drive_folder_entries VALUES ('root', 'invalid/id', 'r', 'file', 'Name', 'url')",
-        "INSERT INTO google_drive_folder_entries VALUES ('root', '', 'r', 'file', 'Name', 'url')",
         "INSERT INTO google_drive_folder_entries VALUES ('root', 'file1', 'r', 'unknown', 'Name', 'url')",
         "INSERT INTO google_drive_folder_entries VALUES ('missing', 'file1', 'r', 'file', 'Name', 'url')",
     ] {

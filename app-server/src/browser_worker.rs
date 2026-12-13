@@ -33,6 +33,11 @@ pub enum Error {
         #[source]
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
     },
+    #[error("The browser worker rejected the lookup")]
+    InvalidLookup {
+        #[source]
+        source: Box<tonic::Status>,
+    },
     #[error("Browser worker RPC failed: {source}")]
     Rpc {
         #[source]
@@ -164,7 +169,7 @@ impl Client {
                 }),
             })
             .await
-            .map_err(map_status)?
+            .map_err(map_lookup_status)?
             .into_inner();
         let snapshot = decode::snapshot(snapshot.snapshot.ok_or_else(|| {
             Error::invalid_response("materials snapshot", serde_json::Value::Null)
@@ -204,7 +209,7 @@ impl Client {
                 }),
             })
             .await
-            .map_err(map_status)?
+            .map_err(map_lookup_status)?
             .into_inner();
         let snapshot = decode::snapshot(snapshot.snapshot.ok_or_else(|| {
             Error::invalid_response("material contents snapshot", serde_json::Value::Null)
@@ -233,7 +238,7 @@ async fn missing_snapshots_are_rejected() {
     assert!(matches!(
         fixture
             .browser_worker
-            .fetch_course_materials(&"missing-snapshot".to_owned().try_into().unwrap())
+            .fetch_course_materials(&"missing-snapshot".to_owned().into())
             .await,
         Err(Error::InvalidResponse {
             field: "materials snapshot",
@@ -243,7 +248,7 @@ async fn missing_snapshots_are_rejected() {
     assert!(matches!(
         fixture
             .browser_worker
-            .fetch_material_contents(&"MAT0".to_owned().try_into().unwrap(), None)
+            .fetch_material_contents(&"MAT0".to_owned().into(), None)
             .await,
         Err(Error::InvalidResponse {
             field: "material contents snapshot",
@@ -258,7 +263,7 @@ async fn mismatched_responses_preserve_requested_and_received_identifiers() {
     assert!(matches!(
         fixture
             .browser_worker
-            .fetch_course_materials(&"other".to_owned().try_into().unwrap())
+            .fetch_course_materials(&"other".to_owned().into())
             .await,
         Err(Error::InvalidResponse { field: "course ID", details, .. })
             if details == serde_json::json!({ "expected": "other", "actual": "course1" })
@@ -266,7 +271,7 @@ async fn mismatched_responses_preserve_requested_and_received_identifiers() {
     assert!(matches!(
         fixture
             .browser_worker
-            .fetch_material_contents(&"MAT2".to_owned().try_into().unwrap(), None)
+            .fetch_material_contents(&"MAT2".to_owned().into(), None)
             .await,
         Err(Error::InvalidResponse { field: "material ID", details, .. })
             if details == serde_json::json!({ "expected": "MAT2", "actual": "MAT1" })
@@ -297,12 +302,12 @@ impl Client {
                 }),
             })
             .await
-            .map_err(map_status)?
+            .map_err(map_lookup_status)?
             .into_inner();
         let header = match stream
             .message()
             .await
-            .map_err(map_status)?
+            .map_err(map_lookup_status)?
             .and_then(|part| part.part)
         {
             Some(protocol::download_response::Part::Header(header)) => header,
@@ -348,7 +353,7 @@ impl Client {
                 Err(error)
             }
             Some(protocol::download_header::Outcome::ExternalUrl(url)) => {
-                Ok(DownloadOutcome::ExternalUrl(url.try_into()?))
+                Ok(DownloadOutcome::ExternalUrl(url.into()))
             }
             Some(protocol::download_header::Outcome::File(metadata)) => {
                 Self::receive_file(stream, metadata, temporary)
@@ -376,12 +381,6 @@ impl Client {
                 serde_json::json!({ "value": metadata.byte_size }),
             )
         })?;
-        if metadata.filename.is_empty() {
-            return Err(Error::invalid_response(
-                "download filename",
-                serde_json::json!(""),
-            ));
-        }
         let file = tempfile::NamedTempFile::new_in(temporary).map_err(Error::DownloadStorage)?;
         let mut output = tokio::fs::File::from_std(file.reopen().map_err(Error::DownloadStorage)?);
         let mut received = 0_u64;
@@ -443,8 +442,8 @@ async fn downloads_require_exact_declared_length_and_clean_temporary_files() {
         fixture
             .browser_worker
             .download_resource(
-                &"MAT1".to_owned().try_into().unwrap(),
-                &"SRS1".to_owned().try_into().unwrap(),
+                &"MAT1".to_owned().into(),
+                &"SRS1".to_owned().into(),
                 None,
                 fixture.temporary.path(),
             )
@@ -465,8 +464,8 @@ async fn downloads_require_exact_declared_length_and_clean_temporary_files() {
     let download = fixture
         .browser_worker
         .download_resource(
-            &"MAT1".to_owned().try_into().unwrap(),
-            &"SRS1".to_owned().try_into().unwrap(),
+            &"MAT1".to_owned().into(),
+            &"SRS1".to_owned().into(),
             None,
             fixture.temporary.path(),
         )
@@ -488,8 +487,8 @@ async fn download_storage_failures_preserve_the_io_error() {
     let result = fixture
         .browser_worker
         .download_resource(
-            &"MAT1".to_owned().try_into().unwrap(),
-            &"SRS1".to_owned().try_into().unwrap(),
+            &"MAT1".to_owned().into(),
+            &"SRS1".to_owned().into(),
             None,
             &temporary,
         )
@@ -499,6 +498,25 @@ async fn download_storage_failures_preserve_the_io_error() {
         result.outcome,
         Err(Error::DownloadStorage(source)) if source.kind() == std::io::ErrorKind::NotFound
     ));
+}
+
+fn map_lookup_status(status: tonic::Status) -> Error {
+    if status.code() == tonic::Code::InvalidArgument {
+        return Error::InvalidLookup {
+            source: status.into(),
+        };
+    }
+    map_status(status)
+}
+
+#[test]
+fn only_lookup_rejections_are_reported_as_invalid_lookups() {
+    let status = || tonic::Status::invalid_argument("provider-specific diagnostics");
+    assert_eq!(
+        crate::error::Public::from(&map_lookup_status(status())).reason,
+        crate::error::Reason::InvalidLookup
+    );
+    assert!(matches!(map_status(status()), Error::Rpc { .. }));
 }
 
 fn map_status(status: tonic::Status) -> Error {

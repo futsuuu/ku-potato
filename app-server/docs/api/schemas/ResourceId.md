@@ -1,5 +1,5 @@
 # ResourceId
 
-**Type:** `string`, maxLength: `200`, pattern: `^SRS[0-9]+$`
+**Type:** `string`
 
 [API index](../README.md)

@@ -11,7 +11,7 @@
     - **`type` (required)**: `string`, possible values: `"file"`
   - `object`
     - **`type` (required)**: `string`, possible values: `"external"`
-    - **`url` (required)**: `string`, format: `uri`
+    - **`url` (required)**: `string`
 
 **Example:**
 

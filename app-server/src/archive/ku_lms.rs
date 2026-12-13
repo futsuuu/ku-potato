@@ -388,9 +388,7 @@ pub async fn find_course_for_material(
         )
         .one(connection)
         .await?;
-    Ok(retrieval
-        .map(|row| row.lms_course_id.try_into())
-        .transpose()?)
+    Ok(retrieval.map(|row| row.lms_course_id.into()))
 }
 
 async fn latest_resources(
@@ -537,15 +535,8 @@ pub async fn material_detail(
             }
             let mut resource: crate::model::Resource = row.try_into()?;
             resource.archived = material.archived || index != 0;
-            match &resource.content {
-                crate::model::ResourceContent::File { .. } => {
-                    resource.saved_file = saved.get(resource.id.as_ref()).cloned();
-                }
-                crate::model::ResourceContent::External { url } => {
-                    resource.google_drive =
-                        super::google_drive::find_resource(connection, url).await?;
-                }
-                crate::model::ResourceContent::Unknown { .. } => (),
+            if matches!(resource.content, crate::model::ResourceContent::File { .. }) {
+                resource.saved_file = saved.get(resource.id.as_ref()).cloned();
             }
             resources.push(resource);
         }
@@ -629,7 +620,7 @@ async fn questionnaire_batches_preserve_question_and_choice_order() {
     use sea_orm::TransactionTrait as _;
 
     let store = super::Store::open("sqlite::memory:").await.unwrap();
-    let material = "QUE1".to_owned().try_into().unwrap();
+    let material = "QUE1".to_owned().into();
     let questions: Vec<_> = (0..170)
         .map(|position| crate::model::QuestionnaireQuestion {
             prompt: format!("Question {position}"),
