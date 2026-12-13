@@ -1253,13 +1253,13 @@ async fn google_download_authentication_failure_does_not_invalidate_kogakuin_sso
             .set_authentication(provider, crate::model::Authentication::Authenticated)
             .await;
     }
+    let Some(google_drive::Link::File(link)) =
+        google_drive::Link::parse("https://drive.google.com/file/d/example/view")
+    else {
+        panic!("expected a file link");
+    };
     let mut updates = operations
-        .observe_or_start(Request::DownloadGoogleDrive {
-            link: google_drive::download::Link::parse(
-                &url::Url::parse("https://drive.google.com/file/d/example/view").unwrap(),
-            )
-            .unwrap(),
-        })
+        .observe_or_start(Request::DownloadGoogleDrive { link })
         .await;
     updates
         .wait_for(|update| matches!(update, Update::Finished(_)))
