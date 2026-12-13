@@ -28,25 +28,6 @@ pub fn create_client(
     google_drive::Client::new(std::sync::Arc::new(store)).map_err(Error::Client)
 }
 
-pub async fn find_linked_resource(
-    archive: &crate::archive::Store,
-    url: &str,
-) -> Result<Option<crate::model::GoogleDrive>, crate::archive::Error> {
-    match google_drive::link::Link::parse(url) {
-        Some(google_drive::link::Link::File(link)) => {
-            let id = link.id().to_owned().into();
-            let saved_file = archive.find_google_drive_saved_file(&id).await?;
-            Ok(Some(crate::model::GoogleDrive::File { id, saved_file }))
-        }
-        Some(google_drive::link::Link::Folder(link)) => {
-            Ok(Some(crate::model::GoogleDrive::Folder {
-                id: link.id().to_owned().into(),
-            }))
-        }
-        None => Ok(None),
-    }
-}
-
 pub async fn download_file(
     client: &google_drive::Client,
     link: &google_drive::link::File,

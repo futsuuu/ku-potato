@@ -1004,10 +1004,22 @@ impl Coordinator {
     ) -> Result<crate::model::Detail, crate::archive::Error> {
         let mut detail = self.archive.material_detail(material).await?;
         for resource in &mut detail.resources {
-            if let crate::model::ResourceContent::External { url } = &resource.content {
-                resource.google_drive =
-                    crate::drive::find_linked_resource(&self.archive, url.as_ref()).await?;
-            }
+            let crate::model::ResourceContent::External { url } = &resource.content else {
+                continue;
+            };
+            resource.google_drive = match google_drive::link::Link::parse(url.as_ref()) {
+                Some(google_drive::link::Link::File(link)) => {
+                    let id = link.id().to_owned().into();
+                    let saved_file = self.archive.find_google_drive_saved_file(&id).await?;
+                    Some(crate::model::GoogleDrive::File { id, saved_file })
+                }
+                Some(google_drive::link::Link::Folder(link)) => {
+                    Some(crate::model::GoogleDrive::Folder {
+                        id: link.id().to_owned().into(),
+                    })
+                }
+                None => None,
+            };
         }
         Ok(detail)
     }

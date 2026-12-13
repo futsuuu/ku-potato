@@ -2655,6 +2655,12 @@ mod tests {
         let file = response(&router, "GET", &file_url, &[], "").await;
         assert_eq!(file.status(), 200);
         assert_eq!(bytes(file).await, b"hello");
+        let metadata = serde_json::from_value(body["data"]["file"].clone()).unwrap();
+        operations
+            .archive
+            .replace_google_drive_saved_file(&"example".to_owned().into(), &metadata)
+            .await
+            .unwrap();
 
         let detail = stream(&router, "GET", &format!("{material_path}?sync=false"), "").await;
         let (event, body) = detail.last().unwrap();
@@ -2664,6 +2670,10 @@ mod tests {
         assert_eq!(resources[0]["lmsResourceId"], resource);
         assert_eq!(resources[1]["url"], source_url);
         assert_eq!(resources[1]["googleDrive"]["id"], "example");
+        assert_eq!(
+            resources[1]["googleDrive"]["savedFile"],
+            serde_json::to_value(metadata).unwrap()
+        );
         assert!(matches!(
             operations
                 .cached_authentication(crate::user_browser::Provider::KogakuinSso)
