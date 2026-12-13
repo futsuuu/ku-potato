@@ -26,13 +26,19 @@ it.each(["folder", "report"] as const)(
       () => (
         <LmsHtmlContent
           kind={kind}
-          html='<a href="https://example.com/">資料</a><a href="javascript:alert(1)">危険</a><a>リンクなし</a>'
+          html='<a href="https://example.com/@guide">資料</a><a href="javascript:alert(1)">危険</a><a href="https://user:secret@example.com/">認証情報付き</a><a href="https://[">不正な URL</a><a>リンクなし</a>'
         />
       ),
       document.body,
     );
     await vi.waitFor(() => expect(document.querySelectorAll("svg.lms-link-icon")).toHaveLength(1));
     expect(document.querySelector("a[href] svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(
+      [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href")),
+    ).toEqual(["https://example.com/@guide"]);
+    expect([...document.querySelectorAll("a:not([href])")].map((link) => link.textContent)).toEqual(
+      ["危険", "認証情報付き", "不正な URL", "リンクなし"],
+    );
     expect(document.querySelectorAll("a:not([href]) svg")).toHaveLength(0);
   },
 );

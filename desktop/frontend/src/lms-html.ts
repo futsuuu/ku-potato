@@ -1,8 +1,16 @@
-import DOMPurify from "dompurify";
+import createDOMPurify from "dompurify";
+import { parseExternalUrl } from "./external-url";
 import { openExternal } from "./native";
 
+const purifier = createDOMPurify();
+purifier.addHook("uponSanitizeAttribute", (_, attribute) => {
+  if (attribute.attrName === "href" && !parseExternalUrl(attribute.attrValue)) {
+    attribute.keepAttr = false;
+  }
+});
+
 export function sanitizeLmsHtml(html: string) {
-  return DOMPurify.sanitize(html, {
+  return purifier.sanitize(html, {
     ALLOWED_TAGS: [
       "p",
       "br",
