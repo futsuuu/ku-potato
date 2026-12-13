@@ -1,3 +1,5 @@
+import { parseExternalUrl } from "./external-url";
+
 declare global {
   interface Window {
     _wails?: { environment?: unknown; setResizable?: (resizable: boolean) => void };
@@ -62,13 +64,8 @@ export async function openGoogleDriveFile(baseUrl: string, fileId: string) {
 }
 
 export async function openExternal(url: string) {
-  const parsed = new URL(url);
-  if (
-    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-    parsed.username ||
-    parsed.password
-  )
-    throw new Error("このリンクは開けません。");
+  const parsed = parseExternalUrl(url);
+  if (!parsed) throw new Error("このリンクは開けません。");
   if (isDesktop()) {
     const { Browser } = await import("@wailsio/runtime");
     await Browser.OpenURL(parsed.href);
