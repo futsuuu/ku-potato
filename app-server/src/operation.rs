@@ -27,80 +27,6 @@ pub enum Error {
     Task(#[from] tokio::task::JoinError),
 }
 
-impl Error {
-    pub fn authentication_provider(&self) -> Option<crate::user_browser::Provider> {
-        match self {
-            Self::UserBrowser(crate::user_browser::Error::AuthenticationRequired(provider)) => {
-                Some(*provider)
-            }
-            Self::BrowserWorker(crate::browser_worker::Error::AuthenticationRequired) => {
-                Some(crate::user_browser::Provider::KogakuinSso)
-            }
-            Self::Drive(crate::drive::Error::Download(google_drive::download::Error::Request(
-                google_drive::RequestError::AuthenticationRequired,
-            )))
-            | Self::Drive(crate::drive::Error::Folder(google_drive::folder::Error::Request(
-                google_drive::RequestError::AuthenticationRequired,
-            ))) => Some(crate::user_browser::Provider::Google),
-            _ => None,
-        }
-    }
-}
-
-#[test]
-fn only_authentication_failures_select_a_provider() {
-    for provider in [
-        crate::user_browser::Provider::KogakuinSso,
-        crate::user_browser::Provider::Google,
-    ] {
-        let error = Error::from(crate::user_browser::Error::AuthenticationRequired(provider));
-        assert_eq!(error.authentication_provider(), Some(provider));
-        let error = match provider {
-            crate::user_browser::Provider::KogakuinSso => {
-                Error::from(crate::browser_worker::Error::AuthenticationRequired)
-            }
-            crate::user_browser::Provider::Google => Error::from(crate::drive::Error::from(
-                google_drive::download::Error::Request(
-                    google_drive::RequestError::AuthenticationRequired,
-                ),
-            )),
-        };
-        assert_eq!(error.authentication_provider(), Some(provider));
-        assert_eq!(
-            crate::error::Public::from(&error).reason,
-            crate::error::Reason::AuthenticationRequired
-        );
-    }
-    let folder_authentication = Error::from(crate::drive::Error::Folder(
-        google_drive::folder::Error::Request(google_drive::RequestError::AuthenticationRequired),
-    ));
-    assert_eq!(
-        folder_authentication.authentication_provider(),
-        Some(crate::user_browser::Provider::Google)
-    );
-    assert_eq!(
-        crate::error::Public::from(&folder_authentication).reason,
-        crate::error::Reason::AuthenticationRequired
-    );
-    for error in [
-        Error::from(crate::drive::Error::Folder(
-            google_drive::folder::Error::Request(google_drive::RequestError::AccessDenied),
-        )),
-        Error::from(crate::drive::Error::from(
-            google_drive::download::Error::Request(google_drive::RequestError::AccessDenied),
-        )),
-        Error::from(crate::archive::Error::Missing),
-        Error::from(crate::files::Error::Missing),
-        Error::Cancelled,
-        Error::Timeout,
-        Error::from(crate::user_browser::Error::AuthenticationStorage {
-            message: "Credential storage failed".into(),
-        }),
-    ] {
-        assert_eq!(error.authentication_provider(), None);
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Request {
     Login {
@@ -433,10 +359,13 @@ impl Coordinator {
                         tracing::Span::current().record("otel.status_code", "ERROR");
                         tracing::warn!(error = %error, "operation failed");
                     }
-                    if let Some(provider) = error.authentication_provider() {
+                    if let Error::UserBrowser(crate::user_browser::Error::AuthenticationRequired(
+                        provider,
+                    )) = error
+                    {
                         operations
                             .set_authentication(
-                                provider,
+                                *provider,
                                 crate::model::Authentication::Unauthenticated,
                             )
                             .await;
@@ -1058,28 +987,16 @@ impl Coordinator {
         }
     }
 
-    async fn archive_snapshot(
-        &self,
-        snapshot: crate::model::Snapshot,
-    ) -> Result<Option<crate::archive::ResourceRetrieval>, crate::archive::Error> {
-        let retrieval = self.archive.append(snapshot).await?;
-        self.set_authentication(
-            crate::user_browser::Provider::KogakuinSso,
-            crate::model::Authentication::Authenticated,
-        )
-        .await;
-        Ok(retrieval)
-    }
-
     async fn synchronize_materials(
         &self,
         course: &crate::model::CourseId,
     ) -> Result<crate::model::CourseMaterials, Error> {
-        self.archive_snapshot(
-            self.with_lms_session(|| self.browser_worker.fetch_course_materials(course))
-                .await?,
-        )
-        .await?;
+        self.archive
+            .append(
+                self.with_lms_session(|| self.browser_worker.fetch_course_materials(course))
+                    .await?,
+            )
+            .await?;
         Ok(self.archive.course_materials(course).await?)
     }
 
@@ -1110,11 +1027,6 @@ impl Coordinator {
                 self.user_browser
                     .register_web_authn_credential(*interactive)
                     .await?;
-                self.set_authentication(
-                    crate::user_browser::Provider::KogakuinSso,
-                    crate::model::Authentication::Authenticated,
-                )
-                .await;
                 serde_json::to_value(crate::model::Registration { registered: true })?
             }
             Request::DeleteWebAuthnCredential => {
@@ -1123,11 +1035,12 @@ impl Coordinator {
             }
             Request::Courses(_) => {
                 report_stage(sender, Stage::FetchingCourses);
-                self.archive_snapshot(
-                    self.with_lms_session(|| self.browser_worker.fetch_courses())
-                        .await?,
-                )
-                .await?;
+                self.archive
+                    .append(
+                        self.with_lms_session(|| self.browser_worker.fetch_courses())
+                            .await?,
+                    )
+                    .await?;
                 serde_json::to_value(self.archive.courses().await?)?
             }
             Request::Materials { course, .. } => {
@@ -1148,7 +1061,7 @@ impl Coordinator {
                         .iter()
                         .filter_map(|course| course.id().cloned())
                         .collect();
-                    self.archive_snapshot(snapshot).await?;
+                    self.archive.append(snapshot).await?;
                     courses
                 } else {
                     courses.clone()
@@ -1178,7 +1091,10 @@ impl Coordinator {
                 }) = pending.next().await
                 {
                     let result = match result {
-                        Err(error) if error.authentication_provider().is_some() => {
+                        Err(error)
+                            if crate::error::Public::from(&error).reason
+                                == crate::error::Reason::AuthenticationRequired =>
+                        {
                             return Err(error);
                         }
                         result => result,
@@ -1219,14 +1135,15 @@ impl Coordinator {
             Request::Detail { material, .. } => {
                 report_stage(sender, Stage::FetchingMaterialDetail);
                 let preferred = self.archive.find_course_for_material(material).await?;
-                self.archive_snapshot(
-                    self.with_lms_session(|| {
-                        self.browser_worker
-                            .fetch_material_contents(material, preferred.as_ref())
-                    })
-                    .await?,
-                )
-                .await?;
+                self.archive
+                    .append(
+                        self.with_lms_session(|| {
+                            self.browser_worker
+                                .fetch_material_contents(material, preferred.as_ref())
+                        })
+                        .await?,
+                    )
+                    .await?;
                 serde_json::to_value(self.archive.material_detail(material).await?)?
             }
             Request::Download { material, resource } => {
@@ -1242,7 +1159,7 @@ impl Coordinator {
                         )
                     })
                     .await?;
-                let retrieval = self.archive_snapshot(snapshot).await?;
+                let retrieval = self.archive.append(snapshot).await?;
                 let source = match outcome? {
                     crate::browser_worker::DownloadOutcome::File(source) => source,
                     crate::browser_worker::DownloadOutcome::ExternalUrl(url) => {
@@ -1264,9 +1181,8 @@ impl Coordinator {
             }
             Request::ListGoogleDriveFolder { url, .. } => {
                 report_stage(sender, Stage::FetchingResources);
-                let cookies = self.user_browser.google_cookies().await?;
-                let client = google_drive::Client::new(std::sync::Arc::new(cookies))
-                    .map_err(crate::drive::Error::Client)?;
+                let client =
+                    crate::drive::create_client(self.user_browser.google_cookies().await?)?;
                 let listing = client
                     .list_folder(url.as_ref())
                     .await
@@ -1279,9 +1195,8 @@ impl Coordinator {
             }
             Request::DownloadGoogleDrive { url } => {
                 report_stage(sender, Stage::Downloading);
-                let cookies = self.user_browser.google_cookies().await?;
-                let client = google_drive::Client::new(std::sync::Arc::new(cookies))
-                    .map_err(crate::drive::Error::Client)?;
+                let client =
+                    crate::drive::create_client(self.user_browser.google_cookies().await?)?;
                 let source = crate::drive::download_file(
                     &client,
                     url.as_ref(),

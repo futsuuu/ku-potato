@@ -4,6 +4,7 @@ package kupotato.browserworker.v1;
 
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
+import "kupotato/browser/v1/cookie.proto";
 
 // Each RPC requires exactly one x-ku-potato-worker-token metadata value
 // matching the service token. Otherwise it returns UNAUTHENTICATED.
@@ -95,48 +96,10 @@ message DownloadRequest {
   CourseId preferred_course_id = 3;
 }
 
-message PartitionKey {
-  string top_level_site = 1;
-  bool has_cross_site_ancestor = 2;
-}
-enum CookieSameSite {
-  COOKIE_SAME_SITE_UNSPECIFIED = 0;
-  COOKIE_SAME_SITE_STRICT = 1;
-  COOKIE_SAME_SITE_LAX = 2;
-  COOKIE_SAME_SITE_NONE = 3;
-}
-enum CookiePriority {
-  COOKIE_PRIORITY_UNSPECIFIED = 0;
-  COOKIE_PRIORITY_LOW = 1;
-  COOKIE_PRIORITY_MEDIUM = 2;
-  COOKIE_PRIORITY_HIGH = 3;
-}
-enum CookieSourceScheme {
-  COOKIE_SOURCE_SCHEME_UNSPECIFIED = 0;
-  COOKIE_SOURCE_SCHEME_UNSET = 1;
-  COOKIE_SOURCE_SCHEME_NON_SECURE = 2;
-  COOKIE_SOURCE_SCHEME_SECURE = 3;
-}
-message Cookie {
-  // Must be nonempty.
-  string name = 1;
-  string value = 2;
-  // Must cover the configured SSO host: use the host or a parent domain.
-  string domain = 3;
-  string path = 4;
-  bool secure = 5;
-  bool http_only = 6;
-  CookieSameSite same_site = 7;
-  // Omit for a session cookie.
-  google.protobuf.Timestamp expires = 8;
-  CookiePriority priority = 9;
-  CookieSourceScheme source_scheme = 10;
-  int64 source_port = 11;
-  PartitionKey partition_key = 12;
-}
 message SetSSOCookiesRequest {
-  // Cookie attributes must use recognized enum values.
-  repeated Cookie cookies = 1;
+  // Cookie names must be nonempty and domains must cover the configured SSO
+  // host. Cookie attributes must use recognized enum values.
+  repeated kupotato.browser.v1.Cookie cookies = 1;
 }
 
 enum FailureReason {

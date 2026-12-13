@@ -65,8 +65,8 @@ pub(crate) mod tests {
         pub courses_calls: std::sync::atomic::AtomicUsize,
         pub cookie_calls: std::sync::atomic::AtomicUsize,
         pub snapshot_override: std::sync::Mutex<Option<crate::browser_worker::protocol::Snapshot>>,
-        pub require_renewal: std::sync::atomic::AtomicBool,
-        pub renewed: std::sync::atomic::AtomicBool,
+        pub require_sso_cookies: std::sync::atomic::AtomicBool,
+        pub received_sso_cookies: std::sync::atomic::AtomicBool,
         pub truncated: std::sync::atomic::AtomicBool,
         pub google_authentication_required: std::sync::atomic::AtomicBool,
         pub authentication_error: std::sync::Mutex<Option<tonic::Status>>,
@@ -245,6 +245,29 @@ pub(crate) mod tests {
         Ok(())
     }
 
+    fn sso_cookie() -> crate::browser::v1::Cookie {
+        crate::browser::v1::Cookie {
+            name: "session".into(),
+            value: "new value".into(),
+            domain: ".example.com".into(),
+            path: "/session".into(),
+            secure: true,
+            http_only: true,
+            same_site: crate::browser::v1::CookieSameSite::Lax.into(),
+            expires: Some(prost_types::Timestamp {
+                seconds: 2_000_000_000,
+                nanos: 123_000_000,
+            }),
+            priority: crate::browser::v1::CookiePriority::High.into(),
+            source_scheme: crate::browser::v1::CookieSourceScheme::Secure.into(),
+            source_port: 443,
+            partition_key: Some(crate::browser::v1::PartitionKey {
+                top_level_site: "https://example.com".into(),
+                has_cross_site_ancestor: true,
+            }),
+        }
+    }
+
     fn authentication_required() -> tonic::Status {
         let failure = crate::browser_worker::protocol::Failure {
             reason: crate::browser_worker::protocol::FailureReason::AuthenticationRequired.into(),
@@ -280,9 +303,11 @@ pub(crate) mod tests {
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
             if self
-                .require_renewal
+                .require_sso_cookies
                 .load(std::sync::atomic::Ordering::SeqCst)
-                && !self.renewed.load(std::sync::atomic::Ordering::SeqCst)
+                && !self
+                    .received_sso_cookies
+                    .load(std::sync::atomic::Ordering::SeqCst)
             {
                 return Err(authentication_required());
             }
@@ -404,34 +429,9 @@ pub(crate) mod tests {
             tonic::Status,
         > {
             check(&request, "x-ku-potato-worker-token", "worker-secret")?;
-            let cookies = request.into_inner().cookies;
-            let renewed = cookies.iter().any(|cookie| cookie.value == "renewed");
-            assert_eq!(
-                cookies,
-                vec![crate::browser_worker::protocol::Cookie {
-                    name: "session".into(),
-                    value: if renewed { "renewed" } else { "stale" }.into(),
-                    domain: ".example.com".into(),
-                    path: "/session".into(),
-                    secure: true,
-                    http_only: true,
-                    same_site: crate::browser_worker::protocol::CookieSameSite::Lax.into(),
-                    expires: Some(prost_types::Timestamp {
-                        seconds: 2_000_000_000,
-                        nanos: 123_000_000
-                    }),
-                    priority: crate::browser_worker::protocol::CookiePriority::High.into(),
-                    source_scheme: crate::browser_worker::protocol::CookieSourceScheme::Secure
-                        .into(),
-                    source_port: 443,
-                    partition_key: Some(crate::browser_worker::protocol::PartitionKey {
-                        top_level_site: "https://example.com".into(),
-                        has_cross_site_ancestor: true,
-                    }),
-                }]
-            );
-            self.renewed
-                .store(renewed, std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(request.into_inner().cookies, vec![sso_cookie()]);
+            self.received_sso_cookies
+                .store(true, std::sync::atomic::Ordering::SeqCst);
             Ok(tonic::Response::new(
                 crate::browser_worker::protocol::SetSsoCookiesResponse {},
             ))
@@ -517,32 +517,7 @@ pub(crate) mod tests {
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(tonic::Response::new(
                 crate::user_browser::protocol::SsoCookiesResponse {
-                    cookies: vec![crate::user_browser::protocol::Cookie {
-                        name: "session".into(),
-                        value: if request.into_inner().renew {
-                            "renewed"
-                        } else {
-                            "stale"
-                        }
-                        .into(),
-                        domain: ".example.com".into(),
-                        path: "/session".into(),
-                        secure: true,
-                        http_only: true,
-                        same_site: crate::user_browser::protocol::CookieSameSite::Lax.into(),
-                        expires: Some(prost_types::Timestamp {
-                            seconds: 2_000_000_000,
-                            nanos: 123_000_000,
-                        }),
-                        priority: crate::user_browser::protocol::CookiePriority::High.into(),
-                        source_scheme: crate::user_browser::protocol::CookieSourceScheme::Secure
-                            .into(),
-                        source_port: 443,
-                        partition_key: Some(crate::user_browser::protocol::PartitionKey {
-                            top_level_site: "https://example.com".into(),
-                            has_cross_site_ancestor: true,
-                        }),
-                    }],
+                    cookies: vec![sso_cookie()],
                 },
             ))
         }

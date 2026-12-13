@@ -1,5 +1,6 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let files = [
+        "../spec/proto/kupotato/browser/v1/cookie.proto",
         "../spec/proto/kupotato/browserworker/v1/browser_worker.proto",
         "../spec/proto/kupotato/userbrowser/v1/user_browser.proto",
     ];

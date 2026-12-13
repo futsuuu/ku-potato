@@ -4,6 +4,7 @@ plugins:
     out: .
     opt: &go_options
       - module=github.com/futsuuu/ku-potato
+      - Mkupotato/browser/v1/cookie.proto=github.com/futsuuu/ku-potato/internal/browsercookie
       - Mkupotato/browserworker/v1/browser_worker.proto=github.com/futsuuu/ku-potato/browser-worker/protocol
       - Mkupotato/userbrowser/v1/user_browser.proto=github.com/futsuuu/ku-potato/user-browser/protocol
   - local: [go, tool, protoc-gen-go-grpc]

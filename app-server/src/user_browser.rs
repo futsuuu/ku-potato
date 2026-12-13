@@ -1,7 +1,6 @@
 pub mod protocol {
     tonic::include_proto!("kupotato.userbrowser.v1");
 }
-mod cookies;
 
 use prost::Message as _;
 
@@ -91,19 +90,15 @@ impl Client {
     }
 
     #[tracing::instrument(skip_all)]
-    pub async fn sso_cookies(&self, renew: bool) -> Result<Vec<protocol::Cookie>, Error> {
-        let cookies = self
+    pub async fn sso_cookies(&self) -> Result<Vec<crate::browser::v1::Cookie>, Error> {
+        Ok(self
             .inner
             .clone()
-            .sso_cookies(protocol::SsoCookiesRequest { renew })
+            .sso_cookies(protocol::SsoCookiesRequest {})
             .await
             .map_err(|status| map_status(status, Provider::KogakuinSso))?
             .into_inner()
-            .cookies;
-        for cookie in &cookies {
-            cookies::validate_cookie(cookie)?;
-        }
-        Ok(cookies)
+            .cookies)
     }
 
     #[tracing::instrument(skip_all)]
@@ -173,28 +168,28 @@ impl Client {
     }
 
     #[tracing::instrument(skip_all)]
-    pub async fn google_cookies(&self) -> Result<reqwest_cookie_store::CookieStoreMutex, Error> {
-        cookies::create_cookie_store(
-            self.inner
-                .clone()
-                .google_cookies(protocol::GoogleCookiesRequest {})
-                .await
-                .map_err(|status| map_status(status, Provider::Google))?
-                .into_inner()
-                .cookies,
-        )
+    pub async fn google_cookies(&self) -> Result<Vec<crate::browser::v1::Cookie>, Error> {
+        Ok(self
+            .inner
+            .clone()
+            .google_cookies(protocol::GoogleCookiesRequest {})
+            .await
+            .map_err(|status| map_status(status, Provider::Google))?
+            .into_inner()
+            .cookies)
     }
 }
 
 #[tokio::test]
 async fn google_cookie_failures_preserve_the_authentication_provider() {
     let fixture = crate::rpc::tests::Fixture::new().await;
-    use reqwest::cookie::CookieStore as _;
-    let cookies = fixture.user_browser.google_cookies().await.unwrap();
     assert!(
-        cookies
-            .cookies(&url::Url::parse("https://drive.google.com/").unwrap())
-            .is_none()
+        fixture
+            .user_browser
+            .google_cookies()
+            .await
+            .unwrap()
+            .is_empty()
     );
     fixture
         .service
