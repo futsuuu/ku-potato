@@ -7,7 +7,7 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
-    Request(#[from] crate::RequestError),
+    Request(#[from] crate::request::Error),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,78 +29,27 @@ pub enum EntryKind {
     Folder,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Link(pub(super) crate::LinkFields);
-
-impl Link {
-    pub fn id(&self) -> &str {
-        &self.0.id
-    }
-
-    fn request_url(&self) -> url::Url {
-        self.0
-            .request_url("https://drive.google.com/u/0/embeddedfolderview", &[])
-    }
-}
-
-#[test]
-fn embedded_folder_links_preserve_the_resource_key() {
-    let parse = |input| {
-        let Some(crate::Link::Folder(folder)) = crate::Link::parse(input) else {
-            panic!("expected a folder link for {input}");
-        };
-        folder
-    };
-    let expected = parse("https://drive.google.com/drive/folders/root?resourcekey=key#list");
-    for input in [
-        "https://drive.google.com/drive/u/0/folders/root?resourcekey=key",
-        "https://drive.google.com/embeddedfolderview?id=root&resourcekey=key",
-        "https://drive.google.com/u/0/embeddedfolderview?id=root&resourcekey=key",
-    ] {
-        assert_eq!(parse(input), expected);
-    }
-    assert_eq!(expected.id(), "root");
-    assert_eq!(
-        expected.request_url().as_str(),
-        "https://drive.google.com/u/0/embeddedfolderview?id=root&resourcekey=key"
-    );
-}
-
-#[test]
-fn unsupported_folder_links_are_rejected() {
-    for input in [
-        "http://drive.google.com/drive/folders/root",
-        "https://drive.google.com.evil.example/drive/folders/root",
-        "https://user@drive.google.com/drive/folders/root",
-        "https://drive.google.com:444/drive/folders/root",
-        "https://drive.google.com/drive/folders/root/other",
-        "https://drive.google.com/drive/u/1/folders/root",
-        "https://drive.google.com/embeddedfolderview?id=bad%2Fid",
-        "https://drive.google.com/embeddedfolderview",
-    ] {
-        assert!(crate::Link::parse(input).is_none(), "{input}");
-    }
-}
-
-pub(crate) async fn list_folder(client: &crate::Client, link: &Link) -> Result<Listing, Error> {
+pub(crate) async fn list_folder(
+    http: &reqwest::Client,
+    link: &crate::link::Folder,
+) -> Result<Listing, Error> {
     let mut requests = 0;
-    let response = client
-        .send_request(link.request_url(), &mut requests)
-        .await?;
+    let response =
+        crate::request::send_request(http, link.embedded_view_url(), &mut requests).await?;
     Ok(parse_response(response, link).await?)
 }
 
 async fn parse_response(
     response: reqwest::Response,
-    link: &Link,
-) -> Result<Listing, crate::RequestError> {
+    link: &crate::link::Folder,
+) -> Result<Listing, crate::request::Error> {
     // Do not accept another folder, a regular Drive page, or a usercontent URL.
     if !matches!(
         response.url().path(),
         "/embeddedfolderview" | "/u/0/embeddedfolderview"
-    ) || !matches!(crate::Link::from_url(response.url()), Some(crate::Link::Folder(actual)) if &actual == link)
+    ) || !matches!(crate::link::Link::from_url(response.url()), Some(crate::link::Link::Folder(actual)) if &actual == link)
     {
-        return Err(crate::RequestError::invalid_response(
+        return Err(crate::request::Error::invalid_response(
             "expected an embedded folder listing",
         ));
     }
@@ -116,12 +65,107 @@ async fn parse_response(
         .trim()
         .eq_ignore_ascii_case("text/html")
     {
-        return Err(crate::RequestError::invalid_response(
+        return Err(crate::request::Error::invalid_response(
             "expected an embedded folder listing",
         ));
     }
-    let body = crate::read_body(response, 4 << 20).await?;
-    parse_listing(&body, &link.request_url())
+    let body = crate::request::read_body(response, 4 << 20).await?;
+    parse_listing(&body, &link.embedded_view_url())
+}
+
+fn parse_listing(body: &[u8], base: &url::Url) -> Result<Listing, crate::request::Error> {
+    let html = std::str::from_utf8(body).map_err(|source| {
+        crate::request::Error::invalid_response_source("invalid HTML encoding", source)
+    })?;
+    let document = scraper::Html::parse_document(html);
+    let containers = parse_selector(".flip-entries");
+    let entries = parse_selector(".flip-entry");
+    let links = parse_selector("a[href]");
+    let titles = parse_selector(".flip-entry-title");
+    let mut containers = document.select(&containers);
+    let container = containers
+        .next()
+        .ok_or(crate::request::Error::invalid_response(
+            "expected an embedded folder listing",
+        ))?;
+    if containers.next().is_some() {
+        return Err(crate::request::Error::invalid_response(
+            "expected an embedded folder listing",
+        ));
+    }
+    let mut result = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for entry in container.select(&entries) {
+        let id = entry
+            .value()
+            .attr("id")
+            .and_then(|id| id.strip_prefix("entry-"))
+            .ok_or_else(|| {
+                crate::request::Error::invalid_response("missing or invalid folder entry id")
+            })?;
+        if !seen.insert(id.to_owned()) {
+            return Err(crate::request::Error::invalid_response(
+                "duplicate folder entry ID",
+            ));
+        }
+        let mut anchors = entry.select(&links);
+        let link = anchors.next().ok_or_else(|| {
+            crate::request::Error::invalid_response("missing or invalid folder entry link")
+        })?;
+        if anchors.next().is_some() {
+            return Err(crate::request::Error::invalid_response(
+                "ambiguous folder entry link",
+            ));
+        }
+        let href = link.value().attr("href").ok_or_else(|| {
+            crate::request::Error::invalid_response("missing or invalid folder entry link")
+        })?;
+        let url = base.join(href).map_err(|source| {
+            crate::request::Error::invalid_response_source("invalid folder entry URL", source)
+        })?;
+        let link = crate::link::Link::from_url(&url).ok_or_else(|| {
+            crate::request::Error::invalid_response("folder entry link URL is not allowed")
+        })?;
+        let (kind, linked_id) = match &link {
+            crate::link::Link::File(file) => (EntryKind::File, file.id()),
+            crate::link::Link::Folder(folder) => (EntryKind::Folder, folder.id()),
+        };
+        if linked_id != id {
+            return Err(crate::request::Error::invalid_response(
+                "folder entry ID does not match link",
+            ));
+        }
+        let mut names = entry.select(&titles);
+        let name = names
+            .next()
+            .ok_or_else(|| {
+                crate::request::Error::invalid_response("missing or invalid folder entry name")
+            })?
+            .text()
+            .collect::<String>();
+        if name.is_empty() || names.next().is_some() {
+            return Err(crate::request::Error::invalid_response(
+                "missing or ambiguous folder entry name",
+            ));
+        }
+        result.push(Entry {
+            id: id.into(),
+            name,
+            url,
+            kind,
+        });
+    }
+    // A changed DOM must not silently hide entries outside the expected container.
+    if document.select(&entries).count() != result.len() {
+        return Err(crate::request::Error::invalid_response(
+            "expected an embedded folder listing",
+        ));
+    }
+    Ok(Listing { entries: result })
+}
+
+fn parse_selector(selector: &'static str) -> scraper::Selector {
+    scraper::Selector::parse(selector).expect("valid static selector")
 }
 
 #[cfg(test)]
@@ -150,7 +194,7 @@ fn create_response(
 #[tokio::test]
 async fn folder_responses_require_the_expected_destination_type_and_bounded_html() {
     let base = base_url();
-    let Some(crate::Link::Folder(link)) = crate::Link::from_url(&base) else {
+    let Some(crate::link::Link::Folder(link)) = crate::link::Link::from_url(&base) else {
         panic!("expected a folder link");
     };
     let response = create_response(base.as_str(), "text/html; charset=utf-8", HTML);
@@ -174,108 +218,17 @@ async fn folder_responses_require_the_expected_destination_type_and_bounded_html
         let response = create_response(url, content_type, HTML);
         assert!(matches!(
             parse_response(response, &link).await,
-            Err(crate::RequestError::InvalidResponse { .. })
+            Err(crate::request::Error::InvalidResponse { .. })
         ));
     }
     let response = create_response(base.as_str(), "text/html", "x".repeat((4 << 20) + 1));
     assert!(matches!(
         parse_response(response, &link).await,
-        Err(crate::RequestError::InvalidResponse {
+        Err(crate::request::Error::InvalidResponse {
             reason: "HTML body exceeds size limit",
             ..
         })
     ));
-}
-
-fn parse_listing(body: &[u8], base: &url::Url) -> Result<Listing, crate::RequestError> {
-    let html = std::str::from_utf8(body).map_err(|source| {
-        crate::RequestError::invalid_response_source("invalid HTML encoding", source)
-    })?;
-    let document = scraper::Html::parse_document(html);
-    let containers = parse_selector(".flip-entries");
-    let entries = parse_selector(".flip-entry");
-    let links = parse_selector("a[href]");
-    let titles = parse_selector(".flip-entry-title");
-    let mut containers = document.select(&containers);
-    let container = containers
-        .next()
-        .ok_or(crate::RequestError::invalid_response(
-            "expected an embedded folder listing",
-        ))?;
-    if containers.next().is_some() {
-        return Err(crate::RequestError::invalid_response(
-            "expected an embedded folder listing",
-        ));
-    }
-    let mut result = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    for entry in container.select(&entries) {
-        let id = entry
-            .value()
-            .attr("id")
-            .and_then(|id| id.strip_prefix("entry-"))
-            .ok_or_else(|| {
-                crate::RequestError::invalid_response("missing or invalid folder entry id")
-            })?;
-        if !seen.insert(id.to_owned()) {
-            return Err(crate::RequestError::invalid_response(
-                "duplicate folder entry ID",
-            ));
-        }
-        let mut anchors = entry.select(&links);
-        let link = anchors.next().ok_or_else(|| {
-            crate::RequestError::invalid_response("missing or invalid folder entry link")
-        })?;
-        if anchors.next().is_some() {
-            return Err(crate::RequestError::invalid_response(
-                "ambiguous folder entry link",
-            ));
-        }
-        let href = link.value().attr("href").ok_or_else(|| {
-            crate::RequestError::invalid_response("missing or invalid folder entry link")
-        })?;
-        let url = base.join(href).map_err(|source| {
-            crate::RequestError::invalid_response_source("invalid folder entry URL", source)
-        })?;
-        let link = crate::Link::from_url(&url).ok_or_else(|| {
-            crate::RequestError::invalid_response("folder entry link URL is not allowed")
-        })?;
-        let (kind, linked_id) = match &link {
-            crate::Link::File(file) => (EntryKind::File, file.id()),
-            crate::Link::Folder(folder) => (EntryKind::Folder, folder.id()),
-        };
-        if linked_id != id {
-            return Err(crate::RequestError::invalid_response(
-                "folder entry ID does not match link",
-            ));
-        }
-        let mut names = entry.select(&titles);
-        let name = names
-            .next()
-            .ok_or_else(|| {
-                crate::RequestError::invalid_response("missing or invalid folder entry name")
-            })?
-            .text()
-            .collect::<String>();
-        if name.is_empty() || names.next().is_some() {
-            return Err(crate::RequestError::invalid_response(
-                "missing or ambiguous folder entry name",
-            ));
-        }
-        result.push(Entry {
-            id: id.into(),
-            name,
-            url,
-            kind,
-        });
-    }
-    // A changed DOM must not silently hide entries outside the expected container.
-    if document.select(&entries).count() != result.len() {
-        return Err(crate::RequestError::invalid_response(
-            "expected an embedded folder listing",
-        ));
-    }
-    Ok(Listing { entries: result })
 }
 
 #[cfg(test)]
@@ -316,7 +269,7 @@ fn login_redirect_and_unexpected_pages_are_not_empty_listings() {
     ] {
         assert!(matches!(
             parse_listing(html.as_bytes(), &base_url()),
-            Err(crate::RequestError::InvalidResponse { .. })
+            Err(crate::request::Error::InvalidResponse { .. })
         ));
     }
     assert!(
@@ -327,7 +280,7 @@ fn login_redirect_and_unexpected_pages_are_not_empty_listings() {
     );
     assert!(matches!(
         parse_listing(&[0xff], &base_url()),
-        Err(crate::RequestError::InvalidResponse {
+        Err(crate::request::Error::InvalidResponse {
             reason: "invalid HTML encoding",
             ..
         })
@@ -355,7 +308,7 @@ fn malformed_duplicate_and_mismatched_entries_fail_the_entire_listing() {
             HTML.replace("entry-file_3", "entry-file_1").as_bytes(),
             &base_url()
         ),
-        Err(crate::RequestError::InvalidResponse {
+        Err(crate::request::Error::InvalidResponse {
             reason: "duplicate folder entry ID",
             ..
         })
@@ -365,13 +318,9 @@ fn malformed_duplicate_and_mismatched_entries_fail_the_entire_listing() {
             HTML.replace("/file/d/file_1/", "/file/d/other/").as_bytes(),
             &base_url()
         ),
-        Err(crate::RequestError::InvalidResponse {
+        Err(crate::request::Error::InvalidResponse {
             reason: "folder entry ID does not match link",
             ..
         })
     ));
-}
-
-fn parse_selector(selector: &'static str) -> scraper::Selector {
-    scraper::Selector::parse(selector).expect("valid static selector")
 }

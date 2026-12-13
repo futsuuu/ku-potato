@@ -1,20 +1,6 @@
 use futures_util::StreamExt as _;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Link(pub(super) crate::LinkFields);
-
-impl Link {
-    pub fn id(&self) -> &str {
-        &self.0.id
-    }
-
-    pub(super) fn request_url(&self) -> url::Url {
-        self.0.request_url(
-            "https://drive.google.com/uc",
-            &[("export", "download"), ("authuser", "0")],
-        )
-    }
-}
+mod confirmation;
 
 /// Failures before a downloadable response has been obtained.
 #[derive(Debug, thiserror::Error)]
@@ -22,7 +8,7 @@ pub enum Error {
     #[error("Google Drive did not return a downloadable file")]
     NotDownloadable,
     #[error(transparent)]
-    Request(#[from] crate::RequestError),
+    Request(#[from] crate::request::Error),
 }
 
 /// Failures while consuming an already accepted download body.
@@ -78,6 +64,55 @@ impl Response {
             }
         }
     }
+}
+
+pub(crate) async fn download_file(
+    http: &reqwest::Client,
+    link: &crate::link::File,
+) -> Result<Response, Error> {
+    let mut request_url = link.download_url();
+    let mut requests = 0;
+    for confirmations in 0..=3 {
+        let response =
+            crate::request::send_request(http, request_url.clone(), &mut requests).await?;
+        if let Some(filename) = parse_attachment_filename(response.headers()) {
+            return Ok(Response {
+                filename,
+                content_length: response.content_length(),
+                content_type: response
+                    .headers()
+                    .get("Content-Type")
+                    .and_then(|value| value.to_str().ok())
+                    .map(str::to_owned),
+                response,
+            });
+        }
+        if confirmations == 3 {
+            return Err(
+                crate::request::Error::invalid_response("confirmation limit exceeded").into(),
+            );
+        }
+        let base = response.url().clone();
+        let body = crate::request::read_body(response, 1 << 20).await?;
+        request_url =
+            confirmation::parse_confirmation_url(&body, &base, link.id(), link.resource_key())?;
+    }
+    Err(crate::request::Error::invalid_response("confirmation limit exceeded").into())
+}
+
+fn parse_attachment_filename(headers: &reqwest::header::HeaderMap) -> Option<String> {
+    // Drive also sends raw UTF-8, not just ASCII or RFC 2231 filename parameters.
+    let value = std::str::from_utf8(
+        headers
+            .get(reqwest::header::CONTENT_DISPOSITION)?
+            .as_bytes(),
+    )
+    .ok()?;
+    let disposition = mailparse::parse_content_disposition(value);
+    if disposition.disposition != mailparse::DispositionType::Attachment {
+        return None;
+    }
+    disposition.params.get("filename").cloned()
 }
 
 #[cfg(test)]
@@ -142,52 +177,6 @@ async fn streaming_transport_errors_remain_body_errors() {
     );
 }
 
-pub(crate) async fn download_file(client: &crate::Client, link: &Link) -> Result<Response, Error> {
-    let mut request_url = link.request_url();
-    let mut requests = 0;
-    for confirmations in 0..=3 {
-        let response = client
-            .send_request(request_url.clone(), &mut requests)
-            .await?;
-        if let Some(filename) = parse_attachment_filename(response.headers()) {
-            return Ok(Response {
-                filename,
-                content_length: response.content_length(),
-                content_type: response
-                    .headers()
-                    .get("Content-Type")
-                    .and_then(|value| value.to_str().ok())
-                    .map(str::to_owned),
-                response,
-            });
-        }
-        if confirmations == 3 {
-            return Err(
-                crate::RequestError::invalid_response("confirmation limit exceeded").into(),
-            );
-        }
-        let base = response.url().clone();
-        let body = crate::read_body(response, 1 << 20).await?;
-        request_url = confirmation_url(&body, &base, link.id(), link.0.resource_key.as_deref())?;
-    }
-    Err(crate::RequestError::invalid_response("confirmation limit exceeded").into())
-}
-
-fn parse_attachment_filename(headers: &reqwest::header::HeaderMap) -> Option<String> {
-    // Drive also sends raw UTF-8, not just ASCII or RFC 2231 filename parameters.
-    let value = std::str::from_utf8(
-        headers
-            .get(reqwest::header::CONTENT_DISPOSITION)?
-            .as_bytes(),
-    )
-    .ok()?;
-    let disposition = mailparse::parse_content_disposition(value);
-    if disposition.disposition != mailparse::DispositionType::Attachment {
-        return None;
-    }
-    disposition.params.get("filename").cloned()
-}
-
 #[test]
 fn attachment_filename_decodes_utf8_without_relaxing_response_detection() {
     let mut headers = reqwest::header::HeaderMap::new();
@@ -215,126 +204,4 @@ fn attachment_filename_decodes_utf8_without_relaxing_response_detection() {
         );
         assert_eq!(parse_attachment_filename(&headers).as_deref(), expected);
     }
-}
-
-fn confirmation_url(
-    body: &[u8],
-    base: &url::Url,
-    id: &str,
-    resource_key: Option<&str>,
-) -> Result<url::Url, Error> {
-    let html = std::str::from_utf8(body).map_err(|source| {
-        crate::RequestError::invalid_response_source("invalid HTML encoding", source)
-    })?;
-    let document = scraper::Html::parse_document(html);
-    let selector = scraper::Selector::parse("form#download-form").expect("valid static selector");
-    let form = document
-        .select(&selector)
-        .next()
-        .ok_or(Error::NotDownloadable)?;
-    let action = form
-        .value()
-        .attr("action")
-        .ok_or_else(|| crate::RequestError::invalid_response("missing confirmation action"))?;
-    let mut request_url = base.join(action).map_err(|source| {
-        crate::RequestError::invalid_response_source("invalid confirmation URL", source)
-    })?;
-    if !crate::is_allowed_download_url(&request_url)
-        || request_url.host_str() != Some("drive.usercontent.google.com")
-        || request_url.path() != "/download"
-    {
-        return Err(
-            crate::RequestError::invalid_response("confirmation URL is not allowed").into(),
-        );
-    }
-    let method = form.value().attr("method").unwrap_or("get");
-    if !method.eq_ignore_ascii_case("get") {
-        return Err(
-            crate::RequestError::invalid_response("confirmation method must be GET").into(),
-        );
-    }
-    let selector = scraper::Selector::parse("input[type=hidden]").expect("valid static selector");
-    let mut parameters: std::collections::BTreeMap<String, String> = request_url
-        .query_pairs()
-        .map(|(key, value)| (key.into_owned(), value.into_owned()))
-        .collect();
-    for input in form.select(&selector) {
-        if let Some(name) = input.value().attr("name") {
-            parameters.insert(
-                name.into(),
-                input.value().attr("value").unwrap_or("").into(),
-            );
-        }
-    }
-    if parameters.get("id").map(String::as_str) != Some(id) {
-        return Err(
-            crate::RequestError::invalid_response("confirmation file ID does not match").into(),
-        );
-    }
-    if parameters.get("export").map(String::as_str) != Some("download") {
-        return Err(
-            crate::RequestError::invalid_response("confirmation export must be download").into(),
-        );
-    }
-    if parameters.get("confirm").is_none_or(String::is_empty) {
-        return Err(crate::RequestError::invalid_response("missing confirmation token").into());
-    }
-    if let Some(key) = resource_key {
-        parameters.insert("resourcekey".into(), key.into());
-    }
-    request_url
-        .query_pairs_mut()
-        .clear()
-        .extend_pairs(parameters);
-    Ok(request_url)
-}
-
-#[test]
-fn confirmation_forms_cannot_change_file_identity_or_destination() {
-    let base = url::Url::parse("https://drive.google.com/uc?id=abc").unwrap();
-    let form = r#"<form id="download-form" action="https://drive.usercontent.google.com/download" method="get"><input type="hidden" name="id" value="abc"><input type="hidden" name="export" value="download"><input type="hidden" name="confirm" value="token"></form>"#;
-    let request_url = confirmation_url(form.as_bytes(), &base, "abc", Some("resource")).unwrap();
-    assert!(
-        request_url
-            .query_pairs()
-            .any(|(key, value)| key == "resourcekey" && value == "resource")
-    );
-    for invalid in [
-        form.replace("drive.usercontent.google.com", "evil.example"),
-        form.replace("https://", "http://"),
-        form.replace("value=\"abc\"", "value=\"other\""),
-        form.replace("method=\"get\"", "method=\"post\""),
-        form.replace("value=\"download\"", "value=\"preview\""),
-        form.replace("value=\"token\"", "value=\"\""),
-        form.replace("name=\"confirm\"", "name=\"other\""),
-        form.replace("action=", "data-action="),
-    ] {
-        assert!(matches!(
-            confirmation_url(invalid.as_bytes(), &base, "abc", None),
-            Err(Error::Request(crate::RequestError::InvalidResponse { .. }))
-        ));
-    }
-    assert!(matches!(
-        confirmation_url(b"<html>Not a download</html>", &base, "abc", None),
-        Err(Error::NotDownloadable)
-    ));
-    let encoding = confirmation_url(&[0xff], &base, "abc", None).unwrap_err();
-    assert!(
-        std::error::Error::source(&encoding)
-            .unwrap()
-            .is::<std::str::Utf8Error>()
-    );
-    let url = confirmation_url(
-        form.replace("https://drive.usercontent.google.com/download", "http://[")
-            .as_bytes(),
-        &base,
-        "abc",
-        None,
-    )
-    .unwrap_err();
-    assert!(
-        std::error::Error::source(&url)
-            .unwrap()
-            .is::<url::ParseError>()
-    );
 }
