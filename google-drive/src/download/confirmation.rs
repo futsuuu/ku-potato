@@ -1,8 +1,7 @@
 pub(super) fn parse_confirmation_url(
     body: &[u8],
     base: &url::Url,
-    id: &str,
-    resource_key: Option<&str>,
+    link: &crate::link::File,
 ) -> Result<url::Url, super::Error> {
     let html = std::str::from_utf8(body).map_err(|source| {
         crate::request::Error::invalid_response_source("invalid HTML encoding", source)
@@ -47,7 +46,7 @@ pub(super) fn parse_confirmation_url(
             );
         }
     }
-    if parameters.get("id").map(String::as_str) != Some(id) {
+    if parameters.get("id").map(String::as_str) != Some(link.id()) {
         return Err(
             crate::request::Error::invalid_response("confirmation file ID does not match").into(),
         );
@@ -61,7 +60,7 @@ pub(super) fn parse_confirmation_url(
     if parameters.get("confirm").is_none_or(String::is_empty) {
         return Err(crate::request::Error::invalid_response("missing confirmation token").into());
     }
-    if let Some(key) = resource_key {
+    if let Some(key) = link.resource_key() {
         parameters.insert("resourcekey".into(), key.into());
     }
     request_url
@@ -73,10 +72,14 @@ pub(super) fn parse_confirmation_url(
 
 #[test]
 fn confirmation_forms_cannot_change_file_identity_or_destination() {
-    let base = url::Url::parse("https://drive.google.com/uc?id=abc").unwrap();
+    let Some(crate::link::Link::File(link)) =
+        crate::link::Link::parse("https://drive.google.com/file/d/abc/view?resourcekey=resource")
+    else {
+        panic!("expected a file link");
+    };
+    let base = link.download_url();
     let form = r#"<form id="download-form" action="https://drive.usercontent.google.com/download" method="get"><input type="hidden" name="id" value="abc"><input type="hidden" name="export" value="download"><input type="hidden" name="confirm" value="token"></form>"#;
-    let request_url =
-        parse_confirmation_url(form.as_bytes(), &base, "abc", Some("resource")).unwrap();
+    let request_url = parse_confirmation_url(form.as_bytes(), &base, &link).unwrap();
     assert!(
         request_url
             .query_pairs()
@@ -93,17 +96,17 @@ fn confirmation_forms_cannot_change_file_identity_or_destination() {
         form.replace("action=", "data-action="),
     ] {
         assert!(matches!(
-            parse_confirmation_url(invalid.as_bytes(), &base, "abc", None),
+            parse_confirmation_url(invalid.as_bytes(), &base, &link),
             Err(super::Error::Request(
                 crate::request::Error::InvalidResponse { .. }
             ))
         ));
     }
     assert!(matches!(
-        parse_confirmation_url(b"<html>Not a download</html>", &base, "abc", None),
+        parse_confirmation_url(b"<html>Not a download</html>", &base, &link),
         Err(super::Error::NotDownloadable)
     ));
-    let encoding = parse_confirmation_url(&[0xff], &base, "abc", None).unwrap_err();
+    let encoding = parse_confirmation_url(&[0xff], &base, &link).unwrap_err();
     assert!(
         std::error::Error::source(&encoding)
             .unwrap()
@@ -113,8 +116,7 @@ fn confirmation_forms_cannot_change_file_identity_or_destination() {
         form.replace("https://drive.usercontent.google.com/download", "http://[")
             .as_bytes(),
         &base,
-        "abc",
-        None,
+        &link,
     )
     .unwrap_err();
     assert!(

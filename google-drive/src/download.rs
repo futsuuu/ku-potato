@@ -94,8 +94,7 @@ pub(crate) async fn download_file(
         }
         let base = response.url().clone();
         let body = crate::request::read_body(response, 1 << 20).await?;
-        request_url =
-            confirmation::parse_confirmation_url(&body, &base, link.id(), link.resource_key())?;
+        request_url = confirmation::parse_confirmation_url(&body, &base, link)?;
     }
     Err(crate::request::Error::invalid_response("confirmation limit exceeded").into())
 }
