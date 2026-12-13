@@ -394,7 +394,7 @@ export function createStoryAPI(overrides: Partial<API> = {}): API {
           .flatMap((folder) => folder.materials)
           .find((item) => item.lmsMaterialId === id);
         if (!selected) continue;
-        const detail = { course: owner, material: selected, resources: [] };
+        const detail = { course: owner, material: selected, resources: [], contentArchived: false };
         switch (selected.type) {
           case "report":
             return { ...detail, report };

@@ -2780,6 +2780,7 @@ mod tests {
                 let data = &events.last().unwrap().1["data"];
                 assert_eq!(data["material"]["lmsMaterialId"], id);
                 assert!(data.get(field).is_none());
+                assert_eq!(data["contentArchived"], false);
             }
 
             wire.material_id = Some(protocol::MaterialId { value: id.into() });
@@ -2833,6 +2834,7 @@ mod tests {
             assert_eq!(event, "result", "{result}");
             let detail = &result["data"][field];
             assert!(detail["retrievedAt"].is_string());
+            assert_eq!(result["data"]["contentArchived"], false);
             if id == "TST1" {
                 assert_eq!(detail["status"], "completed");
                 assert_eq!(detail["maximumScore"], 12.5);
@@ -2861,17 +2863,20 @@ mod tests {
                 assert_eq!(events.last().unwrap().1, *result);
             }
 
-            let mut listing_only = wire.clone();
-            listing_only.detail = None;
-            let material = &mut listing_only.course_materials.as_mut().unwrap().folders[0]
-                .materials[usize::from(id == "QUE1")];
-            material.material_link_available = false;
-            *fixture.service.snapshot_override.lock().unwrap() = Some(listing_only);
-            let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
-            let data = &events.last().unwrap().1["data"];
-            assert_eq!(data["material"]["archived"], false);
-            assert_eq!(data["material"]["materialLinkAvailable"], false);
-            assert_eq!(&data[field], detail);
+            for link_available in [true, false] {
+                let mut listing_only = wire.clone();
+                listing_only.detail = None;
+                let material = &mut listing_only.course_materials.as_mut().unwrap().folders[0]
+                    .materials[usize::from(id == "QUE1")];
+                material.material_link_available = link_available;
+                *fixture.service.snapshot_override.lock().unwrap() = Some(listing_only);
+                let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
+                let data = &events.last().unwrap().1["data"];
+                assert_eq!(data["material"]["archived"], false);
+                assert_eq!(data["material"]["materialLinkAvailable"], link_available);
+                assert_eq!(data["contentArchived"], !link_available);
+                assert_eq!(&data[field], detail);
+            }
         }
 
         wire.detail = Some(protocol::snapshot::Detail::Questionnaire(

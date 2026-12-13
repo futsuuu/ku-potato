@@ -304,19 +304,6 @@ pub struct Material {
     pub archived: bool,
 }
 
-impl Material {
-    pub fn inaccessible(&self) -> bool {
-        matches!(self.deadline, Deadline::Closed)
-            || matches!(
-                self.kind,
-                MaterialKind::Material {
-                    resource_availability: Availability::Unavailable,
-                    ..
-                }
-            )
-    }
-}
-
 #[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Folder {
@@ -617,6 +604,9 @@ pub struct Questionnaire {
 
 #[derive(utoipa::ToSchema, Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[schema(
+    description = "contentArchived is true when the included report, test overview, or questionnaire is saved history because the material is archived or its detail link is unavailable. It is false if none is included. Individual resources carry their own archived flags."
+)]
 pub struct Detail {
     pub course: Course,
     pub material: Material,
@@ -627,6 +617,7 @@ pub struct Detail {
     pub test_overview: Option<TestOverview>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub questionnaire: Option<Questionnaire>,
+    pub content_archived: bool,
 }
 
 pub struct CourseListing {

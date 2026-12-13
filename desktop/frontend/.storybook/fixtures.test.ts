@@ -39,12 +39,18 @@ it("preserves the original course material and report fixtures", async () => {
     lmsCourseId: course.lmsCourseId,
     folders,
   });
-  expect(await api.detail(material.lmsMaterialId, "auto")).toEqual({ course, material, resources });
+  expect(await api.detail(material.lmsMaterialId, "auto")).toEqual({
+    course,
+    material,
+    resources,
+    contentArchived: false,
+  });
   expect(await api.detail(reportMaterial.lmsMaterialId, "auto")).toEqual({
     course,
     material: reportMaterial,
     report,
     resources: [],
+    contentArchived: false,
   });
 });
 
@@ -55,12 +61,14 @@ it("returns read-only test and questionnaire details without resources", async (
     material: testMaterial,
     testOverview,
     resources: [],
+    contentArchived: false,
   });
   expect(await api.detail(questionnaireMaterial.lmsMaterialId, "auto")).toEqual({
     course,
     material: questionnaireMaterial,
     questionnaire,
     resources: [],
+    contentArchived: false,
   });
 });
 

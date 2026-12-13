@@ -439,7 +439,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn closed_materials_preserve_accessible_metadata() {
+    async fn listing_and_detail_restore_metadata_from_the_latest_accessible_observation() {
         let store = super::Store::open("sqlite::memory:").await.unwrap();
         store
             .append(snapshot(
@@ -448,18 +448,52 @@ mod tests {
             ))
             .await
             .unwrap();
-        let mut closed = material("MAT1", "private placeholder");
+        let deadline = "2026-11-12T00:00:00Z".parse().unwrap();
+        let mut accessible = material("MAT1", "last accessible name");
+        accessible.deadline = crate::model::Deadline::At { at: deadline };
+        store
+            .append(snapshot(vec![accessible], None))
+            .await
+            .unwrap();
+        let mut unavailable = material("MAT1", "unavailable placeholder");
+        unavailable.kind = crate::model::MaterialKind::Material {
+            status: crate::model::DocumentStatus::Viewed,
+            resource_availability: crate::model::Availability::Unavailable,
+        };
+        store
+            .append(snapshot(vec![unavailable.clone()], None))
+            .await
+            .unwrap();
+
+        let mut closed = unavailable;
+        closed.name = "closed placeholder".into();
         closed.deadline = crate::model::Deadline::Closed;
         closed.material_link_available = false;
         store.append(snapshot(vec![closed], None)).await.unwrap();
+
         let detail = store
             .material_detail(&"MAT1".to_owned().into())
             .await
             .unwrap();
-        assert_eq!(detail.material.name, "original");
+        let listing = store
+            .course_materials(&"course1".to_owned().into())
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(&listing.folders[0].materials[0]).unwrap(),
+            serde_json::to_value(&detail.material).unwrap()
+        );
+        assert_eq!(detail.material.name, "last accessible name");
         assert!(matches!(
             detail.material.deadline,
-            crate::model::Deadline::Unlisted
+            crate::model::Deadline::At { at } if at == deadline
+        ));
+        assert!(matches!(
+            detail.material.kind,
+            crate::model::MaterialKind::Material {
+                status: crate::model::DocumentStatus::Viewed,
+                resource_availability: crate::model::Availability::Unavailable,
+            }
         ));
         assert!(detail.material.archived);
         assert!(!detail.material.material_link_available);
@@ -869,6 +903,7 @@ mod tests {
                 .material_detail(&"REP1".to_owned().into())
                 .await
                 .unwrap();
+            assert!(!detail.content_archived);
             let report = detail.report.unwrap();
             assert_eq!(report.status, status);
             assert!(matches!(
@@ -884,6 +919,19 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(history.len(), statuses.len());
+
+        store.append(snapshot(Vec::new(), None)).await.unwrap();
+        let detail = store
+            .material_detail(&"REP1".to_owned().into())
+            .await
+            .unwrap();
+        assert!(detail.material.archived);
+        assert!(detail.material.material_link_available);
+        assert!(detail.content_archived);
+        assert_eq!(
+            detail.report.unwrap().status,
+            crate::model::ReportStatus::Unknown
+        );
     }
 
     #[tokio::test]

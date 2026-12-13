@@ -26,7 +26,11 @@ type Story = StoryObj<typeof meta>;
 
 export const Resources: Story = {};
 export const Empty: Story = {
-  args: { api: createStoryAPI({ detail: async () => ({ course, material, resources: [] }) }) },
+  args: {
+    api: createStoryAPI({
+      detail: async () => ({ course, material, resources: [], contentArchived: false }),
+    }),
+  },
 };
 export const Loading: Story = {
   args: {
@@ -50,6 +54,7 @@ export const Archived: Story = {
           retrievedAt: "2026-10-01T01:00:00Z",
         },
         resources: resources.map((resource) => ({ ...resource, archived: true })),
+        contentArchived: false,
       }),
     }),
   },
@@ -57,7 +62,12 @@ export const Archived: Story = {
 export const ArchivedWithoutResources: Story = {
   args: {
     api: createStoryAPI({
-      detail: async () => ({ course, material: { ...material, archived: true }, resources: [] }),
+      detail: async () => ({
+        course,
+        material: { ...material, archived: true },
+        resources: [],
+        contentArchived: false,
+      }),
     }),
   },
 };
@@ -68,7 +78,12 @@ export const ReportNotRetrieved: Story = {
   args: {
     path: "/courses/course-1/materials/report-1",
     api: createStoryAPI({
-      detail: async () => ({ course, material: reportMaterial, resources: [] }),
+      detail: async () => ({
+        course,
+        material: reportMaterial,
+        resources: [],
+        contentArchived: false,
+      }),
     }),
   },
 };
@@ -81,6 +96,7 @@ export const ArchivedReport: Story = {
         material: { ...reportMaterial, archived: true },
         report: { ...report, status: "evaluated", retrievedAt: "2026-10-01T01:00:00Z" },
         resources: [],
+        contentArchived: true,
       }),
     }),
   },
@@ -93,6 +109,7 @@ export const ArchivedReportNotRetrieved: Story = {
         course,
         material: { ...reportMaterial, archived: true },
         resources: [],
+        contentArchived: false,
       }),
     }),
   },
@@ -108,6 +125,7 @@ export const TestOverviewNotRetrieved: Story = {
         course,
         material: { ...testMaterial, materialLinkAvailable: false },
         resources: [],
+        contentArchived: false,
       }),
     }),
   },
@@ -128,6 +146,7 @@ export const ArchivedQuestionnaireNotRetrieved: Story = {
           materialLinkAvailable: false,
         },
         resources: [],
+        contentArchived: false,
       }),
     }),
   },
