@@ -265,17 +265,17 @@ impl From<&crate::drive::Error> for Public {
             crate::drive::Error::Download(error) => error.into(),
             crate::drive::Error::Folder(error) => match error {
                 google_drive::folder::Error::Request(
-                    google_drive::RequestError::AuthenticationRequired,
+                    google_drive::request::Error::AuthenticationRequired,
                 ) => Self {
                     reason: Reason::AuthenticationRequired,
                     message: "Google authentication is required".into(),
                 },
-                google_drive::folder::Error::Request(google_drive::RequestError::AccessDenied) => {
-                    Self {
-                        reason: Reason::Forbidden,
-                        message: "Access to the Google Drive folder is denied".into(),
-                    }
-                }
+                google_drive::folder::Error::Request(
+                    google_drive::request::Error::AccessDenied,
+                ) => Self {
+                    reason: Reason::Forbidden,
+                    message: "Access to the Google Drive folder is denied".into(),
+                },
                 _ => Self {
                     reason: Reason::Source,
                     message: "Could not list the Google Drive folder".into(),
@@ -362,12 +362,12 @@ impl From<&google_drive::download::Error> for Public {
     fn from(error: &google_drive::download::Error) -> Self {
         match error {
             google_drive::download::Error::Request(
-                google_drive::RequestError::AuthenticationRequired,
+                google_drive::request::Error::AuthenticationRequired,
             ) => Self {
                 reason: Reason::AuthenticationRequired,
                 message: "Google authentication is required".into(),
             },
-            google_drive::download::Error::Request(google_drive::RequestError::AccessDenied) => {
+            google_drive::download::Error::Request(google_drive::request::Error::AccessDenied) => {
                 Self {
                     reason: Reason::Forbidden,
                     message: error.to_string(),
@@ -390,16 +390,16 @@ fn folder_errors_keep_public_classifications_without_exposing_details() {
     for (error, reason) in [
         (
             google_drive::folder::Error::Request(
-                google_drive::RequestError::AuthenticationRequired,
+                google_drive::request::Error::AuthenticationRequired,
             ),
             Reason::AuthenticationRequired,
         ),
         (
-            google_drive::folder::Error::Request(google_drive::RequestError::AccessDenied),
+            google_drive::folder::Error::Request(google_drive::request::Error::AccessDenied),
             Reason::Forbidden,
         ),
         (
-            google_drive::folder::Error::Request(google_drive::RequestError::InvalidResponse {
+            google_drive::folder::Error::Request(google_drive::request::Error::InvalidResponse {
                 reason: "private folder metadata",
                 source: None,
             }),
@@ -415,11 +415,11 @@ fn folder_errors_keep_public_classifications_without_exposing_details() {
 #[test]
 fn drive_errors_keep_public_classifications_without_exposing_details() {
     let denied = crate::drive::Error::from(google_drive::download::Error::Request(
-        google_drive::RequestError::AccessDenied,
+        google_drive::request::Error::AccessDenied,
     ));
     let unsupported = crate::drive::Error::from(google_drive::download::Error::NotDownloadable);
     let invalid = crate::drive::Error::from(google_drive::download::Error::Request(
-        google_drive::RequestError::InvalidResponse {
+        google_drive::request::Error::InvalidResponse {
             reason: "private response details",
             source: Some(Box::new(std::io::Error::other("private source"))),
         },

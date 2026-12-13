@@ -58,10 +58,10 @@ pub enum Request {
         resource: crate::model::ResourceId,
     },
     DownloadGoogleDrive {
-        link: google_drive::download::Link,
+        link: google_drive::link::File,
     },
     ListGoogleDriveFolder {
-        link: google_drive::folder::Link,
+        link: google_drive::link::Folder,
         policy: crate::model::SyncPolicy,
     },
 }
@@ -1255,8 +1255,8 @@ async fn google_download_authentication_failure_does_not_invalidate_kogakuin_sso
             .set_authentication(provider, crate::model::Authentication::Authenticated)
             .await;
     }
-    let Some(google_drive::Link::File(link)) =
-        google_drive::Link::parse("https://drive.google.com/file/d/example/view")
+    let Some(google_drive::link::Link::File(link)) =
+        google_drive::link::Link::parse("https://drive.google.com/file/d/example/view")
     else {
         panic!("expected a file link");
     };
