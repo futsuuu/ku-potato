@@ -9,6 +9,8 @@ pub enum Error {
     Archive(#[from] crate::archive::Error),
     #[error(transparent)]
     BrowserWorker(#[from] crate::browser_worker::Error),
+    #[error("The browser worker could not establish a KU-LMS session after SSO cookie refresh")]
+    LmsSessionUnavailable,
     #[error(transparent)]
     UserBrowser(#[from] crate::user_browser::Error),
     #[error(transparent)]

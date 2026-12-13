@@ -449,6 +449,10 @@ impl From<&crate::operation::Error> for Public {
         match error {
             crate::operation::Error::Archive(error) => error.into(),
             crate::operation::Error::BrowserWorker(error) => error.into(),
+            crate::operation::Error::LmsSessionUnavailable => Self {
+                reason: Reason::Source,
+                message: error.to_string(),
+            },
             crate::operation::Error::UserBrowser(error) => error.into(),
             crate::operation::Error::Drive(error) => error.into(),
             crate::operation::Error::Files(error) => error.into(),

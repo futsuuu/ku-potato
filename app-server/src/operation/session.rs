@@ -4,21 +4,28 @@ impl super::Coordinator {
         F: FnMut() -> Fut,
         Fut: std::future::Future<Output = Result<T, crate::browser_worker::Error>>,
     {
+        let result = run().await;
+        if !matches!(
+            result,
+            Err(crate::browser_worker::Error::AuthenticationRequired)
+        ) {
+            return result.map_err(super::Error::from);
+        }
+        {
+            let _guard = self.session_refresh.lock().await;
+            let cookies = self.user_browser.sso_cookies().await?;
+            self.set_authentication(
+                crate::user_browser::Provider::KogakuinSso,
+                crate::model::Authentication::Authenticated,
+            )
+            .await;
+            self.browser_worker.set_sso_cookies(cookies).await?;
+        }
         match run().await {
             Err(crate::browser_worker::Error::AuthenticationRequired) => {
-                {
-                    let _guard = self.session_refresh.lock().await;
-                    let cookies = self.user_browser.sso_cookies().await?;
-                    self.set_authentication(
-                        crate::user_browser::Provider::KogakuinSso,
-                        crate::model::Authentication::Authenticated,
-                    )
-                    .await;
-                    self.browser_worker.set_sso_cookies(cookies).await?;
-                }
-                Ok(run().await?)
+                Err(super::Error::LmsSessionUnavailable)
             }
-            result => Ok(result?),
+            result => result.map_err(super::Error::from),
         }
     }
 }
@@ -52,7 +59,7 @@ async fn authentication_retries_forward_cookies_once() {
 }
 
 #[tokio::test]
-async fn authentication_retries_stop_after_one_refresh() {
+async fn authentication_rejection_after_refresh_is_a_source_failure() {
     let fixture = crate::rpc::tests::Fixture::new().await;
     let operations = fixture.operations().await;
     let mut attempts = 0;
@@ -64,11 +71,17 @@ async fn authentication_retries_stop_after_one_refresh() {
             ))
         })
         .await;
+    let error = result.unwrap_err();
+    assert!(matches!(error, super::Error::LmsSessionUnavailable));
+    assert_eq!(
+        crate::error::Public::from(&error).reason,
+        crate::error::Reason::Source
+    );
     assert!(matches!(
-        result,
-        Err(crate::operation::Error::BrowserWorker(
-            crate::browser_worker::Error::AuthenticationRequired
-        ))
+        operations
+            .cached_authentication(crate::user_browser::Provider::KogakuinSso)
+            .await,
+        crate::model::Authentication::Authenticated,
     ));
     assert_eq!(attempts, 2);
     assert_eq!(
