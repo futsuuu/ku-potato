@@ -20,6 +20,8 @@ schema: [GoogleDriveDownloadInput](schemas/GoogleDriveDownloadInput.md), no addi
 
 - **`url` (required)**: `string`
 
+  Must be a supported Google Drive file link.
+
 **Example:**
 
 ```json

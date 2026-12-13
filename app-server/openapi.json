@@ -873,6 +873,7 @@
           {
             "name": "url",
             "in": "query",
+            "description": "Must be a supported Google Drive folder link.",
             "required": true,
             "schema": {
               "type": "string"
@@ -2326,7 +2327,8 @@
         ],
         "properties": {
           "url": {
-            "type": "string"
+            "type": "string",
+            "description": "Must be a supported Google Drive file link."
           }
         },
         "additionalProperties": false,
