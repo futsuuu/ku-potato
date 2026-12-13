@@ -122,16 +122,16 @@ const api = {
     ],
   })),
   detail: vi.fn<API["detail"]>(async (id) => {
-    const resources: Schema["Resource"][] = [];
+    const detail = { course, resources: [], contentArchived: false };
     switch (id) {
       case reportMaterial.lmsMaterialId:
-        return { course, material: reportMaterial, report, resources };
+        return { ...detail, material: reportMaterial, report };
       case testMaterial.lmsMaterialId:
-        return { course, material: testMaterial, testOverview, resources };
+        return { ...detail, material: testMaterial, testOverview };
       case questionnaireMaterial.lmsMaterialId:
-        return { course, material: questionnaireMaterial, questionnaire, resources };
+        return { ...detail, material: questionnaireMaterial, questionnaire };
       default:
-        return { course, material, resources };
+        return { ...detail, material };
     }
   }),
 };
@@ -363,10 +363,16 @@ it("preserves an expanded Drive folder and its pending child listing after a sib
   const file = { contentHash: "a".repeat(64), originalFilename: sibling.name, originalSize: 3 };
   const listing = { completeness: "unknown", retrievedAt: "2026-04-01T00:00:00Z" } as const;
   const updatedName = "Drive folder (updated)";
-  api.detail.mockResolvedValueOnce({ course, material, resources: [folder, sibling] });
   api.detail.mockResolvedValueOnce({
     course,
     material,
+    resources: [folder, sibling],
+    contentArchived: false,
+  });
+  api.detail.mockResolvedValueOnce({
+    course,
+    material,
+    contentArchived: false,
     resources: [
       { ...sibling, status: "viewed", savedFile: file },
       { ...folder, name: updatedName },
@@ -486,7 +492,7 @@ it.each([testMaterial, questionnaireMaterial])(
       failSync = reject;
     });
     api.detail
-      .mockResolvedValueOnce({ course, material, resources: [] })
+      .mockResolvedValueOnce({ course, material, resources: [], contentArchived: false })
       .mockReturnValueOnce(syncResult);
     mount(`/courses/C%201/materials/${material.lmsMaterialId}`);
 
@@ -511,8 +517,9 @@ it("distinguishes the updated listing from a test overview retained after synchr
   const retrievedAt = "2026-10-01T01:00:00Z";
   const oldDetail = {
     course,
-    material: { ...testMaterial, status: "not-started" as const, retrievedAt },
+    material: { ...testMaterial, status: "not-started" as const },
     resources: [],
+    contentArchived: false,
     testOverview: {
       ...testOverview,
       status: "not-started" as const,
@@ -522,12 +529,8 @@ it("distinguishes the updated listing from a test overview retained after synchr
   };
   api.detail.mockResolvedValueOnce(oldDetail).mockResolvedValueOnce({
     ...oldDetail,
-    material: {
-      ...testMaterial,
-      archived: false,
-      materialLinkAvailable: false,
-      retrievedAt: "2026-10-02T01:00:00Z",
-    },
+    material: { ...testMaterial, materialLinkAvailable: false },
+    contentArchived: true,
   });
   mount("/courses/C%201/materials/TST1");
   await title(testMaterial.name);
@@ -592,6 +595,7 @@ it.each([false, true])(
       material: { ...questionnaireMaterial, archived: true },
       resources: [],
       questionnaire: retrieved ? { ...questionnaire, questions: [] } : undefined,
+      contentArchived: retrieved,
     });
     mount("/courses/C%201/materials/QUE1");
     await title(questionnaireMaterial.name);
@@ -682,7 +686,8 @@ it.each([
   },
   {
     path: "/courses/C%201/materials/M%201",
-    prepare: () => api.detail.mockResolvedValueOnce({ course, material, resources: [] }),
+    prepare: () =>
+      api.detail.mockResolvedValueOnce({ course, material, resources: [], contentArchived: false }),
     expected: "資料がありません。",
   },
 ])("displays empty state at $path", async ({ path, prepare, expected }) => {
@@ -712,6 +717,7 @@ it("distinguishes unfetched archived resources from empty published materials", 
     course,
     material: { ...material, archived: true },
     resources: [],
+    contentArchived: false,
   });
   mount("/courses/C%201/materials/M%201");
   await vi.waitFor(() =>
@@ -726,6 +732,7 @@ it.each([false, true])("explains missing report content with archived=%s", async
     course,
     material: { ...reportMaterial, archived },
     resources: [],
+    contentArchived: false,
   });
   mount("/courses/C%201/materials/R%201");
   await title(reportMaterial.name);

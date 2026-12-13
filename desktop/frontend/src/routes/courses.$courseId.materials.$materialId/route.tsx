@@ -41,17 +41,7 @@ export default function MaterialDetail() {
         return questionnaireStatuses[item.status];
     }
   };
-  const isHistoricalDetail = (retrievedAt?: string | null) => {
-    const item = material();
-    return (
-      !!item &&
-      (archived() ||
-        !item.materialLinkAvailable ||
-        (!!item.retrievedAt &&
-          !!retrievedAt &&
-          Date.parse(retrievedAt) < Date.parse(item.retrievedAt)))
-    );
-  };
+  const contentArchived = () => detail.data()?.contentArchived ?? false;
   const detailName = () => {
     const kind = type();
     if (kind === "report" || kind === "test" || kind === "questionnaire") return detailNames[kind];
@@ -148,27 +138,16 @@ export default function MaterialDetail() {
           }
         >
           <Match when={detail.data()?.report}>
-            {(report) => (
-              <ReportContent
-                report={report()}
-                archived={isHistoricalDetail(report().retrievedAt)}
-              />
-            )}
+            {(report) => <ReportContent report={report()} archived={contentArchived()} />}
           </Match>
           <Match when={detail.data()?.testOverview}>
             {(overview) => (
-              <TestOverviewContent
-                overview={overview()}
-                archived={isHistoricalDetail(overview().retrievedAt)}
-              />
+              <TestOverviewContent overview={overview()} archived={contentArchived()} />
             )}
           </Match>
           <Match when={detail.data()?.questionnaire}>
             {(questionnaire) => (
-              <QuestionnaireContent
-                questionnaire={questionnaire()}
-                archived={isHistoricalDetail(questionnaire().retrievedAt)}
-              />
+              <QuestionnaireContent questionnaire={questionnaire()} archived={contentArchived()} />
             )}
           </Match>
           <Match when={detailName()}>

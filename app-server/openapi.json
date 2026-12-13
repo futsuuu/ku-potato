@@ -1776,12 +1776,17 @@
         "properties": {
           "data": {
             "type": "object",
+            "description": "contentArchived is true when the included report, test overview, or questionnaire is saved history because the material is archived or its detail link is unavailable. It is false if none is included. Individual resources carry their own archived flags.",
             "required": [
               "course",
               "material",
-              "resources"
+              "resources",
+              "contentArchived"
             ],
             "properties": {
+              "contentArchived": {
+                "type": "boolean"
+              },
               "course": {
                 "$ref": "#/components/schemas/Course"
               },
@@ -2097,12 +2102,17 @@
       },
       "Detail": {
         "type": "object",
+        "description": "contentArchived is true when the included report, test overview, or questionnaire is saved history because the material is archived or its detail link is unavailable. It is false if none is included. Individual resources carry their own archived flags.",
         "required": [
           "course",
           "material",
-          "resources"
+          "resources",
+          "contentArchived"
         ],
         "properties": {
+          "contentArchived": {
+            "type": "boolean"
+          },
           "course": {
             "$ref": "#/components/schemas/Course"
           },
