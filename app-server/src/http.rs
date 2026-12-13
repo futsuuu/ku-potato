@@ -142,6 +142,7 @@ struct ResourceIdentifiers {
 #[serde(deny_unknown_fields)]
 #[schema(example = json!({ "url": "https://drive.google.com/file/d/drive_file-123/view" }))]
 struct GoogleDriveDownloadInput {
+    /// Must be a supported Google Drive file link.
     url: String,
 }
 
@@ -149,6 +150,7 @@ struct GoogleDriveDownloadInput {
 #[serde(deny_unknown_fields)]
 #[into_params(parameter_in = Query)]
 struct GoogleDriveFolderInput {
+    /// Must be a supported Google Drive folder link.
     #[param(
         inline,
         example = "https://drive.google.com/drive/folders/folder_123?resourcekey=key"

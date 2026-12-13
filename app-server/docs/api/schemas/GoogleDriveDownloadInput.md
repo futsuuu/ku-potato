@@ -4,6 +4,8 @@
 
 - **`url` (required)**: `string`
 
+  Must be a supported Google Drive file link.
+
 **Example:**
 
 ```json

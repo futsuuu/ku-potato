@@ -14,6 +14,8 @@ Valid requests return HTTP 200 with SSE status events followed by exactly one re
 
 - **`url` (required)**: `string`
 
+  Must be a supported Google Drive folder link.
+
   **Example:**
 
   ```json
