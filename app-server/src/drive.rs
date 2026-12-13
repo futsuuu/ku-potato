@@ -32,19 +32,16 @@ pub async fn find_linked_resource(
     archive: &crate::archive::Store,
     url: &str,
 ) -> Result<Option<crate::model::GoogleDrive>, crate::archive::Error> {
-    let Ok(url) = url::Url::parse(url) else {
-        return Ok(None);
-    };
-    if let Some(link) = google_drive::download::Link::parse(&url) {
-        let id = link.id().to_owned().into();
-        let saved_file = archive.find_google_drive_saved_file(&id).await?;
-        Ok(Some(crate::model::GoogleDrive::File { id, saved_file }))
-    } else {
-        Ok(
-            google_drive::folder::Link::parse(&url).map(|link| crate::model::GoogleDrive::Folder {
-                id: link.id().to_owned().into(),
-            }),
-        )
+    match google_drive::Link::parse(url) {
+        Some(google_drive::Link::File(link)) => {
+            let id = link.id().to_owned().into();
+            let saved_file = archive.find_google_drive_saved_file(&id).await?;
+            Ok(Some(crate::model::GoogleDrive::File { id, saved_file }))
+        }
+        Some(google_drive::Link::Folder(link)) => Ok(Some(crate::model::GoogleDrive::Folder {
+            id: link.id().to_owned().into(),
+        })),
+        None => Ok(None),
     }
 }
 

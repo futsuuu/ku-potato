@@ -10,12 +10,14 @@
 //!
 //! let cookies = std::sync::Arc::new(reqwest::cookie::Jar::default());
 //! let client = google_drive::Client::new(cookies)?;
-//! let url = url::Url::parse("https://drive.google.com/drive/folders/folder_id").unwrap();
-//! let folder = google_drive::folder::Link::parse(&url).unwrap();
+//! let Some(google_drive::Link::Folder(folder)) =
+//!     google_drive::Link::parse("https://drive.google.com/drive/folders/folder_id")
+//! else {
+//!     panic!("expected a Google Drive folder link");
+//! };
 //! let listing = client.list_folder(&folder).await?;
 //! for entry in listing.entries {
-//!     if entry.kind == google_drive::folder::EntryKind::File {
-//!         let link = google_drive::download::Link::parse(&entry.url).unwrap();
+//!     if let Some(google_drive::Link::File(link)) = google_drive::Link::from_url(&entry.url) {
 //!         let download = client.download_file(&link).await?;
 //!         let stream = download.bytes_stream();
 //!         futures_util::pin_mut!(stream);
@@ -33,13 +35,80 @@ pub mod download;
 pub mod folder;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Link {
+    File(download::Link),
+    Folder(folder::Link),
+}
+
+impl Link {
+    pub fn parse(input: &str) -> Option<Self> {
+        Self::from_url(&url::Url::parse(input).ok()?)
+    }
+
+    pub fn from_url(url: &url::Url) -> Option<Self> {
+        if url.scheme() != "https"
+            || url.port().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return None;
+        }
+        let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
+        let file = |id| LinkFields::parse(url, id).map(|fields| Self::File(download::Link(fields)));
+        let folder =
+            |id| LinkFields::parse(url, id).map(|fields| Self::Folder(folder::Link(fields)));
+        match (url.host_str()?, parts.as_slice()) {
+            ("drive.google.com", ["file", "d", id, ..])
+            | ("colab.research.google.com", ["drive", id, ..]) => file(Some(*id)),
+            ("drive.google.com", ["open" | "uc" | "download"]) => file(None),
+            ("docs.google.com", ["document" | "presentation" | "spreadsheets", "d", id, ..])
+                if *id != "e" =>
+            {
+                file(Some(*id))
+            }
+            (
+                "docs.google.com",
+                [
+                    "document" | "presentation" | "spreadsheets",
+                    "u",
+                    _,
+                    "d",
+                    id,
+                    ..,
+                ],
+            ) => file(Some(*id)),
+            ("drive.google.com", ["drive", "folders", id] | ["drive", "u", "0", "folders", id]) => {
+                folder(Some(*id))
+            }
+            ("drive.google.com", ["embeddedfolderview"] | ["u", "0", "embeddedfolderview"]) => {
+                folder(None)
+            }
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct LinkFields {
     id: String,
     resource_key: Option<String>,
 }
 
 impl LinkFields {
-    fn new(url: &url::Url, id: String) -> Option<Self> {
+    fn parse(url: &url::Url, id: Option<&str>) -> Option<Self> {
+        let mut id = id.map(std::borrow::Cow::Borrowed);
+        let mut resource_key = None;
+        for (name, value) in url.query_pairs() {
+            match name.as_ref() {
+                "id" if id.is_none() => id = Some(value),
+                "resourcekey" if resource_key.is_none() => resource_key = Some(value.into_owned()),
+                _ => (),
+            }
+            if id.is_some() && resource_key.is_some() {
+                break;
+            }
+        }
+        let id = id?;
         if id.is_empty()
             || id.len() > 256
             || !id
@@ -49,11 +118,8 @@ impl LinkFields {
             return None;
         }
         Some(Self {
-            id,
-            resource_key: url
-                .query_pairs()
-                .find(|(name, _)| name == "resourcekey")
-                .map(|(_, value)| value.into_owned()),
+            id: id.into_owned(),
+            resource_key,
         })
     }
 
@@ -78,7 +144,9 @@ fn supported_links_become_canonical_download_destinations() {
         "https://docs.google.com/spreadsheets/d/abc_123/edit",
         "https://colab.research.google.com/drive/abc_123",
     ] {
-        let link = download::Link::parse(&url::Url::parse(input).unwrap()).unwrap();
+        let Some(Link::File(link)) = Link::parse(input) else {
+            panic!("expected a file link for {input}");
+        };
         assert_eq!(link.id(), "abc_123");
         let url = link.request_url();
         assert_eq!(url.host_str(), Some("drive.google.com"));
@@ -88,20 +156,20 @@ fn supported_links_become_canonical_download_destinations() {
                 .any(|(key, value)| key == "id" && value == "abc_123")
         );
     }
-    let link = download::Link::parse(
-        &url::Url::parse("https://drive.google.com/file/d/abc/view?resourcekey=secret%26key")
-            .unwrap(),
-    )
-    .unwrap();
+    let Some(Link::File(link)) =
+        Link::parse("https://drive.google.com/file/d/abc/view?id=other&resourcekey=secret%26key")
+    else {
+        panic!("expected a file link");
+    };
     assert_eq!(
-        link,
-        download::Link::parse(
-            &url::Url::parse(
-                "https://docs.google.com/document/d/abc/edit?resourcekey=secret%26key"
-            )
-            .unwrap(),
-        )
-        .unwrap()
+        Link::parse("https://docs.google.com/document/d/abc/edit?resourcekey=secret%26key"),
+        Some(Link::File(link.clone())),
+    );
+    assert_eq!(
+        Link::parse(
+            "https://drive.google.com/open?resourcekey=secret%26key&id=abc&id=other&resourcekey=other"
+        ),
+        Some(Link::File(link.clone())),
     );
     let url = link.request_url();
     assert!(
@@ -113,6 +181,7 @@ fn supported_links_become_canonical_download_destinations() {
 #[test]
 fn other_links_are_not_fetched() {
     for input in [
+        "not a URL",
         "http://drive.google.com/file/d/id/view",
         "https://drive.google.com.evil.example/file/d/id/view",
         "https://drive.google.com:444/file/d/id/view",
@@ -120,10 +189,7 @@ fn other_links_are_not_fetched() {
         "https://docs.google.com/document/d/e/published/view",
         "https://example.com/file",
     ] {
-        assert!(
-            download::Link::parse(&url::Url::parse(input).unwrap()).is_none(),
-            "{input}"
-        );
+        assert!(Link::parse(input).is_none(), "{input}");
     }
 }
 
@@ -232,7 +298,7 @@ impl Client {
         &self,
         link: &download::Link,
     ) -> Result<download::Response, download::Error> {
-        download::download_file(self, link.request_url()).await
+        download::download_file(self, link).await
     }
 
     /// Lists the direct children visible in the embedded view for account 0.

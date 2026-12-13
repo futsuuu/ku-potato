@@ -1061,13 +1061,11 @@ async fn google_drive_list_folder(
 ) -> Result<axum::response::Response, Error> {
     let axum::extract::Query(input) =
         input.map_err(|error| Error::InvalidInput(error.body_text()))?;
-    let link = url::Url::parse(&input.url)
-        .ok()
-        .as_ref()
-        .and_then(google_drive::folder::Link::parse)
-        .ok_or_else(|| {
-            Error::InvalidInput("The URL is not a supported Google Drive folder link".into())
-        })?;
+    let Some(google_drive::Link::Folder(link)) = google_drive::Link::parse(&input.url) else {
+        return Err(Error::InvalidInput(
+            "The URL is not a supported Google Drive folder link".into(),
+        ));
+    };
     Ok(stream_operation(
         state.operations,
         crate::operation::Request::ListGoogleDriveFolder {
@@ -1102,13 +1100,11 @@ async fn google_drive_download(
     input: Result<axum::Json<GoogleDriveDownloadInput>, axum::extract::rejection::JsonRejection>,
 ) -> Result<axum::response::Response, Error> {
     let axum::Json(input) = input?;
-    let link = url::Url::parse(&input.url)
-        .ok()
-        .as_ref()
-        .and_then(google_drive::download::Link::parse)
-        .ok_or_else(|| {
-            Error::InvalidInput("The URL is not a supported Google Drive file link".into())
-        })?;
+    let Some(google_drive::Link::File(link)) = google_drive::Link::parse(&input.url) else {
+        return Err(Error::InvalidInput(
+            "The URL is not a supported Google Drive file link".into(),
+        ));
+    };
     Ok(stream_operation(
         state.operations,
         crate::operation::Request::DownloadGoogleDrive { link },

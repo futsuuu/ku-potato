@@ -30,31 +30,9 @@ pub enum EntryKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Link(crate::LinkFields);
+pub struct Link(pub(super) crate::LinkFields);
 
 impl Link {
-    pub fn parse(url: &url::Url) -> Option<Self> {
-        if url.scheme() != "https"
-            || url.host_str() != Some("drive.google.com")
-            || url.port().is_some()
-            || !url.username().is_empty()
-            || url.password().is_some()
-        {
-            return None;
-        }
-        let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
-        let id = match parts.as_slice() {
-            ["drive", "folders", id] | ["drive", "u", "0", "folders", id] => (*id).to_owned(),
-            ["embeddedfolderview"] | ["u", "0", "embeddedfolderview"] => url
-                .query_pairs()
-                .find(|(name, _)| name == "id")?
-                .1
-                .into_owned(),
-            _ => return None,
-        };
-        crate::LinkFields::new(url, id).map(Self)
-    }
-
     pub fn id(&self) -> &str {
         &self.0.id
     }
@@ -67,7 +45,12 @@ impl Link {
 
 #[test]
 fn embedded_folder_links_preserve_the_resource_key() {
-    let parse = |input| Link::parse(&url::Url::parse(input).unwrap()).unwrap();
+    let parse = |input| {
+        let Some(crate::Link::Folder(folder)) = crate::Link::parse(input) else {
+            panic!("expected a folder link for {input}");
+        };
+        folder
+    };
     let expected = parse("https://drive.google.com/drive/folders/root?resourcekey=key#list");
     for input in [
         "https://drive.google.com/drive/u/0/folders/root?resourcekey=key",
@@ -94,33 +77,28 @@ fn unsupported_folder_links_are_rejected() {
         "https://drive.google.com/drive/u/1/folders/root",
         "https://drive.google.com/embeddedfolderview?id=bad%2Fid",
         "https://drive.google.com/embeddedfolderview",
-        "https://drive.google.com/file/d/root/view",
     ] {
-        assert!(
-            Link::parse(&url::Url::parse(input).unwrap()).is_none(),
-            "{input}"
-        );
+        assert!(crate::Link::parse(input).is_none(), "{input}");
     }
 }
 
 pub(crate) async fn list_folder(client: &crate::Client, link: &Link) -> Result<Listing, Error> {
-    let request_url = link.request_url();
     let mut requests = 0;
     let response = client
-        .send_request(request_url.clone(), &mut requests)
+        .send_request(link.request_url(), &mut requests)
         .await?;
-    Ok(parse_response(response, &request_url).await?)
+    Ok(parse_response(response, link).await?)
 }
 
 async fn parse_response(
     response: reqwest::Response,
-    request_url: &url::Url,
+    link: &Link,
 ) -> Result<Listing, crate::RequestError> {
     // Do not accept another folder, a regular Drive page, or a usercontent URL.
     if !matches!(
         response.url().path(),
         "/embeddedfolderview" | "/u/0/embeddedfolderview"
-    ) || Link::parse(response.url()).is_none_or(|link| link.request_url() != *request_url)
+    ) || !matches!(crate::Link::from_url(response.url()), Some(crate::Link::Folder(actual)) if &actual == link)
     {
         return Err(crate::RequestError::invalid_response(
             "expected an embedded folder listing",
@@ -143,7 +121,7 @@ async fn parse_response(
         ));
     }
     let body = crate::read_body(response, 4 << 20).await?;
-    parse_listing(&body, request_url)
+    parse_listing(&body, &link.request_url())
 }
 
 #[cfg(test)]
@@ -172,14 +150,21 @@ fn create_response(
 #[tokio::test]
 async fn folder_responses_require_the_expected_destination_type_and_bounded_html() {
     let base = base_url();
+    let Some(crate::Link::Folder(link)) = crate::Link::from_url(&base) else {
+        panic!("expected a folder link");
+    };
     let response = create_response(base.as_str(), "text/html; charset=utf-8", HTML);
     assert_eq!(
-        parse_response(response, &base).await.unwrap().entries.len(),
+        parse_response(response, &link).await.unwrap().entries.len(),
         3
     );
     for (url, content_type) in [
         (
             "https://drive.google.com/u/0/embeddedfolderview?id=other",
+            "text/html",
+        ),
+        (
+            "https://drive.google.com/u/0/embeddedfolderview?id=root&resourcekey=other",
             "text/html",
         ),
         ("https://drive.google.com/drive/folders/root", "text/html"),
@@ -188,13 +173,13 @@ async fn folder_responses_require_the_expected_destination_type_and_bounded_html
     ] {
         let response = create_response(url, content_type, HTML);
         assert!(matches!(
-            parse_response(response, &base).await,
+            parse_response(response, &link).await,
             Err(crate::RequestError::InvalidResponse { .. })
         ));
     }
     let response = create_response(base.as_str(), "text/html", "x".repeat((4 << 20) + 1));
     assert!(matches!(
-        parse_response(response, &base).await,
+        parse_response(response, &link).await,
         Err(crate::RequestError::InvalidResponse {
             reason: "HTML body exceeds size limit",
             ..
@@ -252,14 +237,12 @@ fn parse_listing(body: &[u8], base: &url::Url) -> Result<Listing, crate::Request
         let url = base.join(href).map_err(|source| {
             crate::RequestError::invalid_response_source("invalid folder entry URL", source)
         })?;
-        let (kind, linked_id) = if let Some(folder) = Link::parse(&url) {
-            (EntryKind::Folder, folder.0.id)
-        } else if let Some(file) = crate::download::Link::parse(&url) {
-            (EntryKind::File, file.id().to_owned())
-        } else {
-            return Err(crate::RequestError::invalid_response(
-                "folder entry link URL is not allowed",
-            ));
+        let link = crate::Link::from_url(&url).ok_or_else(|| {
+            crate::RequestError::invalid_response("folder entry link URL is not allowed")
+        })?;
+        let (kind, linked_id) = match &link {
+            crate::Link::File(file) => (EntryKind::File, file.id()),
+            crate::Link::Folder(folder) => (EntryKind::Folder, folder.id()),
         };
         if linked_id != id {
             return Err(crate::RequestError::invalid_response(

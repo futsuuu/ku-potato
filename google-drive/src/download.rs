@@ -1,52 +1,14 @@
 use futures_util::StreamExt as _;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Link(crate::LinkFields);
+pub struct Link(pub(super) crate::LinkFields);
 
 impl Link {
-    pub fn parse(url: &url::Url) -> Option<Self> {
-        if url.scheme() != "https"
-            || url.port().is_some()
-            || !url.username().is_empty()
-            || url.password().is_some()
-        {
-            return None;
-        }
-        let parts: Vec<_> = url.path().trim_matches('/').split('/').collect();
-        let id = match (url.host_str()?, parts.as_slice()) {
-            ("drive.google.com", ["file", "d", id, ..]) => (*id).to_owned(),
-            ("drive.google.com", ["open" | "uc" | "download"]) => url
-                .query_pairs()
-                .find(|(key, _)| key == "id")?
-                .1
-                .into_owned(),
-            ("docs.google.com", ["document" | "presentation" | "spreadsheets", "d", id, ..])
-                if *id != "e" =>
-            {
-                (*id).to_owned()
-            }
-            (
-                "docs.google.com",
-                [
-                    "document" | "presentation" | "spreadsheets",
-                    "u",
-                    _,
-                    "d",
-                    id,
-                    ..,
-                ],
-            ) => (*id).to_owned(),
-            ("colab.research.google.com", ["drive", id, ..]) => (*id).to_owned(),
-            _ => return None,
-        };
-        crate::LinkFields::new(url, id).map(Self)
-    }
-
     pub fn id(&self) -> &str {
         &self.0.id
     }
 
-    pub(crate) fn request_url(&self) -> url::Url {
+    pub(super) fn request_url(&self) -> url::Url {
         self.0.request_url(
             "https://drive.google.com/uc",
             &[("export", "download"), ("authuser", "0")],
@@ -180,20 +142,8 @@ async fn streaming_transport_errors_remain_body_errors() {
     );
 }
 
-pub(crate) async fn download_file(
-    client: &crate::Client,
-    mut request_url: url::Url,
-) -> Result<Response, Error> {
-    let id = request_url
-        .query_pairs()
-        .find(|(name, _)| name == "id")
-        .ok_or_else(|| crate::RequestError::invalid_response("missing download file ID"))?
-        .1
-        .into_owned();
-    let resource_key = request_url
-        .query_pairs()
-        .find(|(name, _)| name == "resourcekey")
-        .map(|(_, value)| value.into_owned());
+pub(crate) async fn download_file(client: &crate::Client, link: &Link) -> Result<Response, Error> {
+    let mut request_url = link.request_url();
     let mut requests = 0;
     for confirmations in 0..=3 {
         let response = client
@@ -218,7 +168,7 @@ pub(crate) async fn download_file(
         }
         let base = response.url().clone();
         let body = crate::read_body(response, 1 << 20).await?;
-        request_url = confirmation_url(&body, &base, &id, resource_key.as_deref())?;
+        request_url = confirmation_url(&body, &base, link.id(), link.0.resource_key.as_deref())?;
     }
     Err(crate::RequestError::invalid_response("confirmation limit exceeded").into())
 }
