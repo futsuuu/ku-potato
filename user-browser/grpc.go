@@ -21,7 +21,6 @@ type kogakuinSSOAuthentication interface {
 	WebAuthnRegistrationStatus(context.Context) (chromedp.RegistrationResult, error)
 	DeleteWebAuthn(context.Context) error
 	SSOCookies(context.Context) ([]*network.CookieParam, error)
-	RenewSSOCookies(context.Context) ([]*network.CookieParam, error)
 }
 type googleAuthentication interface {
 	authentication
@@ -136,15 +135,9 @@ func (s *Server) DeleteWebAuthn(
 
 func (s *Server) SSOCookies(
 	ctx context.Context,
-	request *protocol.SSOCookiesRequest,
+	_ *protocol.SSOCookiesRequest,
 ) (*protocol.SSOCookiesResponse, error) {
-	var cookies []*network.CookieParam
-	var err error
-	if request.GetRenew() {
-		cookies, err = s.kogakuinSSO.RenewSSOCookies(ctx)
-	} else {
-		cookies, err = s.kogakuinSSO.SSOCookies(ctx)
-	}
+	cookies, err := s.kogakuinSSO.SSOCookies(ctx)
 	if err != nil {
 		return nil, browserError(err)
 	}

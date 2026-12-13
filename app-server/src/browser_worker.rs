@@ -93,7 +93,10 @@ impl Client {
     }
 
     #[tracing::instrument(skip_all)]
-    pub async fn set_sso_cookies(&self, cookies: Vec<protocol::Cookie>) -> Result<(), Error> {
+    pub async fn set_sso_cookies(
+        &self,
+        cookies: Vec<crate::browser::v1::Cookie>,
+    ) -> Result<(), Error> {
         self.inner
             .clone()
             .set_sso_cookies(protocol::SetSsoCookiesRequest { cookies })
@@ -124,7 +127,7 @@ async fn authentication_failures_do_not_contact_the_credential_service() {
     let fixture = crate::rpc::tests::Fixture::new().await;
     fixture
         .service
-        .require_renewal
+        .require_sso_cookies
         .store(true, std::sync::atomic::Ordering::SeqCst);
     assert!(matches!(
         fixture.browser_worker.fetch_courses().await,

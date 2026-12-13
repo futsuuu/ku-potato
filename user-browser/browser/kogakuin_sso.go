@@ -42,10 +42,6 @@ func (i *KogakuinSSO) SSOCookies(ctx context.Context) ([]*network.CookieParam, e
 	return i.ssoCookies(ctx, false)
 }
 
-func (i *KogakuinSSO) RenewSSOCookies(ctx context.Context) ([]*network.CookieParam, error) {
-	return i.ssoCookies(ctx, false)
-}
-
 func (i *KogakuinSSO) ssoCookies(
 	ctx context.Context,
 	interactive bool,

@@ -14,6 +14,7 @@ import (
 	"github.com/chromedp/cdproto/network"
 	chromedp "github.com/futsuuu/ku-potato/browser-worker/browser"
 	"github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/internal/browsercookie"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -61,10 +62,6 @@ func (s *Server) SSOCookies(context.Context) ([]*network.CookieParam, error) {
 	return append([]*network.CookieParam(nil), s.cookies...), nil
 }
 
-func (s *Server) RenewSSOCookies(ctx context.Context) ([]*network.CookieParam, error) {
-	return s.SSOCookies(ctx)
-}
-
 func (s *Server) SetSSOCookies(
 	ctx context.Context,
 	request *protocol.SetSSOCookiesRequest,
@@ -86,34 +83,34 @@ func (s *Server) SetSSOCookies(
 			SourcePort: cookie.GetSourcePort(),
 		}
 		switch cookie.GetSameSite() {
-		case protocol.CookieSameSite_COOKIE_SAME_SITE_UNSPECIFIED:
-		case protocol.CookieSameSite_COOKIE_SAME_SITE_STRICT:
+		case browsercookie.CookieSameSite_COOKIE_SAME_SITE_UNSPECIFIED:
+		case browsercookie.CookieSameSite_COOKIE_SAME_SITE_STRICT:
 			param.SameSite = network.CookieSameSiteStrict
-		case protocol.CookieSameSite_COOKIE_SAME_SITE_LAX:
+		case browsercookie.CookieSameSite_COOKIE_SAME_SITE_LAX:
 			param.SameSite = network.CookieSameSiteLax
-		case protocol.CookieSameSite_COOKIE_SAME_SITE_NONE:
+		case browsercookie.CookieSameSite_COOKIE_SAME_SITE_NONE:
 			param.SameSite = network.CookieSameSiteNone
 		default:
 			return nil, status.Error(codes.InvalidArgument, "invalid SSO cookie")
 		}
 		switch cookie.GetPriority() {
-		case protocol.CookiePriority_COOKIE_PRIORITY_UNSPECIFIED:
-		case protocol.CookiePriority_COOKIE_PRIORITY_LOW:
+		case browsercookie.CookiePriority_COOKIE_PRIORITY_UNSPECIFIED:
+		case browsercookie.CookiePriority_COOKIE_PRIORITY_LOW:
 			param.Priority = network.CookiePriorityLow
-		case protocol.CookiePriority_COOKIE_PRIORITY_MEDIUM:
+		case browsercookie.CookiePriority_COOKIE_PRIORITY_MEDIUM:
 			param.Priority = network.CookiePriorityMedium
-		case protocol.CookiePriority_COOKIE_PRIORITY_HIGH:
+		case browsercookie.CookiePriority_COOKIE_PRIORITY_HIGH:
 			param.Priority = network.CookiePriorityHigh
 		default:
 			return nil, status.Error(codes.InvalidArgument, "invalid SSO cookie")
 		}
 		switch cookie.GetSourceScheme() {
-		case protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSPECIFIED:
-		case protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSET:
+		case browsercookie.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSPECIFIED:
+		case browsercookie.CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSET:
 			param.SourceScheme = network.CookieSourceSchemeUnset
-		case protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_NON_SECURE:
+		case browsercookie.CookieSourceScheme_COOKIE_SOURCE_SCHEME_NON_SECURE:
 			param.SourceScheme = network.CookieSourceSchemeNonSecure
-		case protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE:
+		case browsercookie.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE:
 			param.SourceScheme = network.CookieSourceSchemeSecure
 		default:
 			return nil, status.Error(codes.InvalidArgument, "invalid SSO cookie")

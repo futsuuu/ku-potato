@@ -280,6 +280,10 @@ impl From<&crate::drive::Error> for Public {
                 },
             },
             crate::drive::Error::Storage(_) => Self::internal(Reason::ResourceStorage),
+            crate::drive::Error::CookieDomain(_) | crate::drive::Error::CookieExpiration => Self {
+                reason: Reason::Source,
+                message: "Could not import Google Drive cookies".into(),
+            },
             crate::drive::Error::Client(_) => Self {
                 reason: Reason::Source,
                 message: "Could not create the Google Drive client".into(),

@@ -172,7 +172,7 @@ func TestSSORenewalCannotReuseUniversitySessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth := NewKogakuinSSO(b)
-	params, err := auth.RenewSSOCookies(ctx)
+	params, err := auth.SSOCookies(ctx)
 	if err != nil || len(params) != 1 || params[0].Name != "sso" || params[0].Value != "fresh" {
 		t.Fatal("renewal did not produce a usable SSO-only session", params, err)
 	}
@@ -228,7 +228,7 @@ func TestSSORenewalCannotReuseUniversitySessions(t *testing.T) {
 	want["sso"] = "revoked"
 	pause.Store(true)
 	short, stop := context.WithTimeout(ctx, time.Second)
-	_, err = auth.RenewSSOCookies(short)
+	_, err = auth.SSOCookies(short)
 	stop()
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal("renewal did not respect request cancellation", err)
@@ -237,7 +237,7 @@ func TestSSORenewalCannotReuseUniversitySessions(t *testing.T) {
 	if err := b.DeleteWebAuthn(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := auth.RenewSSOCookies(ctx); err == nil {
+	if _, err := auth.SSOCookies(ctx); err == nil {
 		t.Fatal("revoked SSO was accepted without a credential")
 	} else if failure, ok := errors.AsType[*Error](err); !ok || failure.Reason != "authentication-required" {
 		t.Fatal("unexpected renewal failure", err)

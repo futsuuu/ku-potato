@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/storage"
 	"github.com/chromedp/cdproto/target"
 	cd "github.com/chromedp/chromedp"
@@ -248,37 +247,30 @@ func (b *Browser) authenticatePage(ctx context.Context, slot *pageSlot) error {
 			failure.Reason == protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED &&
 			b.sso != nil &&
 			ctx.Err() == nil {
-			for _, refresh := range []func(context.Context) ([]*network.CookieParam, error){b.sso.SSOCookies, b.sso.RenewSSOCookies} {
-				params, refreshErr := refresh(ctx)
-				if refreshErr != nil {
-					return refreshErr
+			params, refreshErr := b.sso.SSOCookies(ctx)
+			if refreshErr != nil {
+				return refreshErr
+			}
+			if len(params) == 0 {
+				return Fail(
+					protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED,
+					"統合認証システムに再ログインしてください。",
+				)
+			}
+			exec := cdp.WithExecutor(tab, cd.FromContext(tab).Browser)
+			for _, contextID := range []cdp.BrowserContextID{"", id} {
+				if err := storage.ClearCookies().
+					WithBrowserContextID(contextID).
+					Do(exec); err != nil {
+					return err
 				}
-				if len(params) == 0 {
-					return Fail(
-						protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED,
-						"統合認証システムに再ログインしてください。",
-					)
-				}
-				exec := cdp.WithExecutor(tab, cd.FromContext(tab).Browser)
-				for _, contextID := range []cdp.BrowserContextID{"", id} {
-					if err := storage.ClearCookies().
-						WithBrowserContextID(contextID).
-						Do(exec); err != nil {
-						return err
-					}
-					if err := storage.SetCookies(params).
-						WithBrowserContextID(contextID).
-						Do(exec); err != nil {
-						return err
-					}
-				}
-				err = b.session(tab)
-				if !errors.As(err, &failure) ||
-					failure.Reason != protocol.FailureReason_FAILURE_REASON_AUTHENTICATION_REQUIRED ||
-					ctx.Err() != nil {
-					break
+				if err := storage.SetCookies(params).
+					WithBrowserContextID(contextID).
+					Do(exec); err != nil {
+					return err
 				}
 			}
+			err = b.session(tab)
 		}
 		if err != nil {
 			return err

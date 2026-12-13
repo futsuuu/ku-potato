@@ -13,6 +13,7 @@ import (
 
 	"github.com/futsuuu/ku-potato/browser-worker/browser"
 	"github.com/futsuuu/ku-potato/browser-worker/protocol"
+	"github.com/futsuuu/ku-potato/internal/browsercookie"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -359,7 +360,7 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	if _, err := client.SetSSOCookies(
 		ctx,
 		&protocol.SetSSOCookiesRequest{
-			Cookies: []*protocol.Cookie{{Name: "bad", Domain: "evil.example"}},
+			Cookies: []*browsercookie.Cookie{{Name: "bad", Domain: "evil.example"}},
 		},
 	); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("unscoped cookie accepted: %v", err)
@@ -367,11 +368,11 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	if _, err := client.SetSSOCookies(
 		ctx,
 		&protocol.SetSSOCookiesRequest{
-			Cookies: []*protocol.Cookie{
+			Cookies: []*browsercookie.Cookie{
 				{
 					Name:     "sso",
 					Domain:   "slink.secioss.com",
-					SameSite: protocol.CookieSameSite(999),
+					SameSite: browsercookie.CookieSameSite(999),
 				},
 			},
 		},
@@ -388,13 +389,13 @@ func TestGRPCContractsAndTransfer(t *testing.T) {
 	_, err = client.SetSSOCookies(
 		ctx,
 		&protocol.SetSSOCookiesRequest{
-			Cookies: []*protocol.Cookie{
+			Cookies: []*browsercookie.Cookie{
 				{
 					Name:         "sso",
 					Domain:       "slink.secioss.com",
-					SameSite:     protocol.CookieSameSite_COOKIE_SAME_SITE_LAX,
-					Priority:     protocol.CookiePriority_COOKIE_PRIORITY_HIGH,
-					SourceScheme: protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
+					SameSite:     browsercookie.CookieSameSite_COOKIE_SAME_SITE_LAX,
+					Priority:     browsercookie.CookiePriority_COOKIE_PRIORITY_HIGH,
+					SourceScheme: browsercookie.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
 					Expires:      expires,
 				},
 			},

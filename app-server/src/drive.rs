@@ -1,10 +1,16 @@
 use futures_util::StreamExt as _;
 use tokio::io::AsyncWriteExt as _;
 
+mod cookies;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("Could not create the Google Drive client: {0}")]
     Client(#[source] reqwest::Error),
+    #[error("Invalid cookie domain: {0}")]
+    CookieDomain(#[source] url::ParseError),
+    #[error("Invalid cookie expiration timestamp")]
+    CookieExpiration,
     #[error(transparent)]
     Download(#[from] google_drive::download::Error),
     #[error(transparent)]
@@ -13,6 +19,13 @@ pub enum Error {
     Stream(#[from] google_drive::download::StreamError),
     #[error("Could not store downloaded content: {0}")]
     Storage(#[source] std::io::Error),
+}
+
+pub fn create_client(
+    cookies: Vec<crate::browser::v1::Cookie>,
+) -> Result<google_drive::Client, Error> {
+    let store = cookies::create_cookie_store(cookies)?;
+    google_drive::Client::new(std::sync::Arc::new(store)).map_err(Error::Client)
 }
 
 pub async fn download_file(

@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package kupotato.browser.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message PartitionKey {
+  string top_level_site = 1;
+  bool has_cross_site_ancestor = 2;
+}
+enum CookieSameSite {
+  COOKIE_SAME_SITE_UNSPECIFIED = 0;
+  COOKIE_SAME_SITE_STRICT = 1;
+  COOKIE_SAME_SITE_LAX = 2;
+  COOKIE_SAME_SITE_NONE = 3;
+}
+enum CookiePriority {
+  COOKIE_PRIORITY_UNSPECIFIED = 0;
+  COOKIE_PRIORITY_LOW = 1;
+  COOKIE_PRIORITY_MEDIUM = 2;
+  COOKIE_PRIORITY_HIGH = 3;
+}
+enum CookieSourceScheme {
+  COOKIE_SOURCE_SCHEME_UNSPECIFIED = 0;
+  COOKIE_SOURCE_SCHEME_UNSET = 1;
+  COOKIE_SOURCE_SCHEME_NON_SECURE = 2;
+  COOKIE_SOURCE_SCHEME_SECURE = 3;
+}
+message Cookie {
+  string name = 1;
+  string value = 2;
+  string domain = 3;
+  string path = 4;
+  bool secure = 5;
+  bool http_only = 6;
+  CookieSameSite same_site = 7;
+  // Absent for a session cookie.
+  google.protobuf.Timestamp expires = 8;
+  CookiePriority priority = 9;
+  CookieSourceScheme source_scheme = 10;
+  int64 source_port = 11;
+  PartitionKey partition_key = 12;
+}

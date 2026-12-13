@@ -11,6 +11,7 @@ import (
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
+	"github.com/futsuuu/ku-potato/internal/browsercookie"
 	chromedp "github.com/futsuuu/ku-potato/user-browser/browser"
 	"github.com/futsuuu/ku-potato/user-browser/protocol"
 	"google.golang.org/grpc"
@@ -25,7 +26,6 @@ import (
 type fakeAuth struct {
 	interactive bool
 	registered  bool
-	renewed     bool
 	err         error
 	cookies     []*network.CookieParam
 }
@@ -49,11 +49,6 @@ func (f *fakeAuth) WebAuthnRegistrationStatus(
 func (f *fakeAuth) DeleteWebAuthn(context.Context) error { f.registered = false; return f.err }
 func (f *fakeAuth) SSOCookies(context.Context) ([]*network.CookieParam, error) {
 	return f.cookies, f.err
-}
-
-func (f *fakeAuth) RenewSSOCookies(ctx context.Context) ([]*network.CookieParam, error) {
-	f.renewed = true
-	return f.SSOCookies(ctx)
 }
 
 func (f *fakeAuth) Cookies(ctx context.Context) ([]*network.CookieParam, error) {
@@ -137,7 +132,7 @@ func TestAuthenticationRPCs(t *testing.T) {
 	}
 }
 
-func TestCookieRPCsPreserveAttributesAndRenewal(t *testing.T) {
+func TestCookieRPCsPreserveAttributes(t *testing.T) {
 	expires := cdp.TimeSinceEpoch(time.Now().Add(time.Hour).Truncate(time.Second))
 	cookie := &network.CookieParam{
 		Name:         "sso",
@@ -165,36 +160,29 @@ func TestCookieRPCsPreserveAttributesAndRenewal(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	result, err := client.SSOCookies(ctx, &protocol.SSOCookiesRequest{})
-	if err != nil || kogakuinSSO.renewed || len(result.GetCookies()) != 1 {
+	if err != nil || len(result.GetCookies()) != 1 {
 		t.Fatal(result, err)
 	}
 	got := result.GetCookies()[0]
-	want := &protocol.Cookie{
+	want := &browsercookie.Cookie{
 		Name:         "sso",
 		Value:        "secret",
 		Domain:       ".example.org",
 		Path:         "/sso",
 		Secure:       true,
 		HttpOnly:     true,
-		SameSite:     protocol.CookieSameSite_COOKIE_SAME_SITE_NONE,
+		SameSite:     browsercookie.CookieSameSite_COOKIE_SAME_SITE_NONE,
 		Expires:      timestamppb.New(expires.Time()),
-		Priority:     protocol.CookiePriority_COOKIE_PRIORITY_HIGH,
-		SourceScheme: protocol.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
+		Priority:     browsercookie.CookiePriority_COOKIE_PRIORITY_HIGH,
+		SourceScheme: browsercookie.CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE,
 		SourcePort:   443,
-		PartitionKey: &protocol.PartitionKey{
+		PartitionKey: &browsercookie.PartitionKey{
 			TopLevelSite:         "https://example.org",
 			HasCrossSiteAncestor: true,
 		},
 	}
 	if !proto.Equal(got, want) {
 		t.Fatal("cookie attributes lost", got, want, err)
-	}
-	if _, err := client.SSOCookies(
-		ctx,
-		&protocol.SSOCookiesRequest{Renew: true},
-	); err != nil ||
-		!kogakuinSSO.renewed {
-		t.Fatal(err)
 	}
 	googleResult, err := client.GoogleCookies(ctx, &protocol.GoogleCookiesRequest{})
 	if err != nil || len(googleResult.GetCookies()) != 1 ||

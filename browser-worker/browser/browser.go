@@ -47,7 +47,6 @@ type Browser struct {
 
 type ssoCookieSource interface {
 	SSOCookies(context.Context) ([]*network.CookieParam, error)
-	RenewSSOCookies(context.Context) ([]*network.CookieParam, error)
 }
 
 func (b *Browser) UseCookieSource(source ssoCookieSource) { b.sso = source }

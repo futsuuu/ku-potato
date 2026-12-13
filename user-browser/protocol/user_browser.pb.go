@@ -7,9 +7,9 @@
 package protocol
 
 import (
+	browsercookie "github.com/futsuuu/ku-potato/internal/browsercookie"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -73,162 +73,6 @@ func (Provider) EnumDescriptor() ([]byte, []int) {
 	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{0}
 }
 
-type CookieSameSite int32
-
-const (
-	CookieSameSite_COOKIE_SAME_SITE_UNSPECIFIED CookieSameSite = 0
-	CookieSameSite_COOKIE_SAME_SITE_STRICT      CookieSameSite = 1
-	CookieSameSite_COOKIE_SAME_SITE_LAX         CookieSameSite = 2
-	CookieSameSite_COOKIE_SAME_SITE_NONE        CookieSameSite = 3
-)
-
-// Enum value maps for CookieSameSite.
-var (
-	CookieSameSite_name = map[int32]string{
-		0: "COOKIE_SAME_SITE_UNSPECIFIED",
-		1: "COOKIE_SAME_SITE_STRICT",
-		2: "COOKIE_SAME_SITE_LAX",
-		3: "COOKIE_SAME_SITE_NONE",
-	}
-	CookieSameSite_value = map[string]int32{
-		"COOKIE_SAME_SITE_UNSPECIFIED": 0,
-		"COOKIE_SAME_SITE_STRICT":      1,
-		"COOKIE_SAME_SITE_LAX":         2,
-		"COOKIE_SAME_SITE_NONE":        3,
-	}
-)
-
-func (x CookieSameSite) Enum() *CookieSameSite {
-	p := new(CookieSameSite)
-	*p = x
-	return p
-}
-
-func (x CookieSameSite) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (CookieSameSite) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[1].Descriptor()
-}
-
-func (CookieSameSite) Type() protoreflect.EnumType {
-	return &file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[1]
-}
-
-func (x CookieSameSite) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use CookieSameSite.Descriptor instead.
-func (CookieSameSite) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{1}
-}
-
-type CookiePriority int32
-
-const (
-	CookiePriority_COOKIE_PRIORITY_UNSPECIFIED CookiePriority = 0
-	CookiePriority_COOKIE_PRIORITY_LOW         CookiePriority = 1
-	CookiePriority_COOKIE_PRIORITY_MEDIUM      CookiePriority = 2
-	CookiePriority_COOKIE_PRIORITY_HIGH        CookiePriority = 3
-)
-
-// Enum value maps for CookiePriority.
-var (
-	CookiePriority_name = map[int32]string{
-		0: "COOKIE_PRIORITY_UNSPECIFIED",
-		1: "COOKIE_PRIORITY_LOW",
-		2: "COOKIE_PRIORITY_MEDIUM",
-		3: "COOKIE_PRIORITY_HIGH",
-	}
-	CookiePriority_value = map[string]int32{
-		"COOKIE_PRIORITY_UNSPECIFIED": 0,
-		"COOKIE_PRIORITY_LOW":         1,
-		"COOKIE_PRIORITY_MEDIUM":      2,
-		"COOKIE_PRIORITY_HIGH":        3,
-	}
-)
-
-func (x CookiePriority) Enum() *CookiePriority {
-	p := new(CookiePriority)
-	*p = x
-	return p
-}
-
-func (x CookiePriority) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (CookiePriority) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[2].Descriptor()
-}
-
-func (CookiePriority) Type() protoreflect.EnumType {
-	return &file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[2]
-}
-
-func (x CookiePriority) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use CookiePriority.Descriptor instead.
-func (CookiePriority) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{2}
-}
-
-type CookieSourceScheme int32
-
-const (
-	CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSPECIFIED CookieSourceScheme = 0
-	CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSET       CookieSourceScheme = 1
-	CookieSourceScheme_COOKIE_SOURCE_SCHEME_NON_SECURE  CookieSourceScheme = 2
-	CookieSourceScheme_COOKIE_SOURCE_SCHEME_SECURE      CookieSourceScheme = 3
-)
-
-// Enum value maps for CookieSourceScheme.
-var (
-	CookieSourceScheme_name = map[int32]string{
-		0: "COOKIE_SOURCE_SCHEME_UNSPECIFIED",
-		1: "COOKIE_SOURCE_SCHEME_UNSET",
-		2: "COOKIE_SOURCE_SCHEME_NON_SECURE",
-		3: "COOKIE_SOURCE_SCHEME_SECURE",
-	}
-	CookieSourceScheme_value = map[string]int32{
-		"COOKIE_SOURCE_SCHEME_UNSPECIFIED": 0,
-		"COOKIE_SOURCE_SCHEME_UNSET":       1,
-		"COOKIE_SOURCE_SCHEME_NON_SECURE":  2,
-		"COOKIE_SOURCE_SCHEME_SECURE":      3,
-	}
-)
-
-func (x CookieSourceScheme) Enum() *CookieSourceScheme {
-	p := new(CookieSourceScheme)
-	*p = x
-	return p
-}
-
-func (x CookieSourceScheme) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (CookieSourceScheme) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[3].Descriptor()
-}
-
-func (CookieSourceScheme) Type() protoreflect.EnumType {
-	return &file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[3]
-}
-
-func (x CookieSourceScheme) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use CookieSourceScheme.Descriptor instead.
-func (CookieSourceScheme) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{3}
-}
-
 type FailureReason int32
 
 const (
@@ -271,11 +115,11 @@ func (x FailureReason) String() string {
 }
 
 func (FailureReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[4].Descriptor()
+	return file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[1].Descriptor()
 }
 
 func (FailureReason) Type() protoreflect.EnumType {
-	return &file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[4]
+	return &file_kupotato_userbrowser_v1_user_browser_proto_enumTypes[1]
 }
 
 func (x FailureReason) Number() protoreflect.EnumNumber {
@@ -284,7 +128,7 @@ func (x FailureReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FailureReason.Descriptor instead.
 func (FailureReason) EnumDescriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{4}
+	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{1}
 }
 
 type LoginResponse struct {
@@ -504,8 +348,8 @@ func (*GoogleCookiesRequest) Descriptor() ([]byte, []int) {
 }
 
 type GoogleCookiesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cookies       []*Cookie              `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Cookies       []*browsercookie.Cookie `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -540,7 +384,7 @@ func (*GoogleCookiesResponse) Descriptor() ([]byte, []int) {
 	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *GoogleCookiesResponse) GetCookies() []*Cookie {
+func (x *GoogleCookiesResponse) GetCookies() []*browsercookie.Cookie {
 	if x != nil {
 		return x.Cookies
 	}
@@ -776,9 +620,7 @@ func (x *WebAuthnRegistrationStatusResponse) GetRegistered() bool {
 }
 
 type SSOCookiesRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Both values require the same verification described on the SSOCookies RPC.
-	Renew         bool `protobuf:"varint,1,opt,name=renew,proto3" json:"renew,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -813,208 +655,16 @@ func (*SSOCookiesRequest) Descriptor() ([]byte, []int) {
 	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *SSOCookiesRequest) GetRenew() bool {
-	if x != nil {
-		return x.Renew
-	}
-	return false
-}
-
-type PartitionKey struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	TopLevelSite         string                 `protobuf:"bytes,1,opt,name=top_level_site,json=topLevelSite,proto3" json:"top_level_site,omitempty"`
-	HasCrossSiteAncestor bool                   `protobuf:"varint,2,opt,name=has_cross_site_ancestor,json=hasCrossSiteAncestor,proto3" json:"has_cross_site_ancestor,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
-}
-
-func (x *PartitionKey) Reset() {
-	*x = PartitionKey{}
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PartitionKey) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PartitionKey) ProtoMessage() {}
-
-func (x *PartitionKey) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PartitionKey.ProtoReflect.Descriptor instead.
-func (*PartitionKey) Descriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *PartitionKey) GetTopLevelSite() string {
-	if x != nil {
-		return x.TopLevelSite
-	}
-	return ""
-}
-
-func (x *PartitionKey) GetHasCrossSiteAncestor() bool {
-	if x != nil {
-		return x.HasCrossSiteAncestor
-	}
-	return false
-}
-
-type Cookie struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Value    string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
-	Domain   string                 `protobuf:"bytes,3,opt,name=domain,proto3" json:"domain,omitempty"`
-	Path     string                 `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
-	Secure   bool                   `protobuf:"varint,5,opt,name=secure,proto3" json:"secure,omitempty"`
-	HttpOnly bool                   `protobuf:"varint,6,opt,name=http_only,json=httpOnly,proto3" json:"http_only,omitempty"`
-	SameSite CookieSameSite         `protobuf:"varint,7,opt,name=same_site,json=sameSite,proto3,enum=kupotato.userbrowser.v1.CookieSameSite" json:"same_site,omitempty"`
-	// Absent for a session cookie.
-	Expires       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires,proto3" json:"expires,omitempty"`
-	Priority      CookiePriority         `protobuf:"varint,9,opt,name=priority,proto3,enum=kupotato.userbrowser.v1.CookiePriority" json:"priority,omitempty"`
-	SourceScheme  CookieSourceScheme     `protobuf:"varint,10,opt,name=source_scheme,json=sourceScheme,proto3,enum=kupotato.userbrowser.v1.CookieSourceScheme" json:"source_scheme,omitempty"`
-	SourcePort    int64                  `protobuf:"varint,11,opt,name=source_port,json=sourcePort,proto3" json:"source_port,omitempty"`
-	PartitionKey  *PartitionKey          `protobuf:"bytes,12,opt,name=partition_key,json=partitionKey,proto3" json:"partition_key,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Cookie) Reset() {
-	*x = Cookie{}
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Cookie) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Cookie) ProtoMessage() {}
-
-func (x *Cookie) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Cookie.ProtoReflect.Descriptor instead.
-func (*Cookie) Descriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *Cookie) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *Cookie) GetValue() string {
-	if x != nil {
-		return x.Value
-	}
-	return ""
-}
-
-func (x *Cookie) GetDomain() string {
-	if x != nil {
-		return x.Domain
-	}
-	return ""
-}
-
-func (x *Cookie) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *Cookie) GetSecure() bool {
-	if x != nil {
-		return x.Secure
-	}
-	return false
-}
-
-func (x *Cookie) GetHttpOnly() bool {
-	if x != nil {
-		return x.HttpOnly
-	}
-	return false
-}
-
-func (x *Cookie) GetSameSite() CookieSameSite {
-	if x != nil {
-		return x.SameSite
-	}
-	return CookieSameSite_COOKIE_SAME_SITE_UNSPECIFIED
-}
-
-func (x *Cookie) GetExpires() *timestamppb.Timestamp {
-	if x != nil {
-		return x.Expires
-	}
-	return nil
-}
-
-func (x *Cookie) GetPriority() CookiePriority {
-	if x != nil {
-		return x.Priority
-	}
-	return CookiePriority_COOKIE_PRIORITY_UNSPECIFIED
-}
-
-func (x *Cookie) GetSourceScheme() CookieSourceScheme {
-	if x != nil {
-		return x.SourceScheme
-	}
-	return CookieSourceScheme_COOKIE_SOURCE_SCHEME_UNSPECIFIED
-}
-
-func (x *Cookie) GetSourcePort() int64 {
-	if x != nil {
-		return x.SourcePort
-	}
-	return 0
-}
-
-func (x *Cookie) GetPartitionKey() *PartitionKey {
-	if x != nil {
-		return x.PartitionKey
-	}
-	return nil
-}
-
 type SSOCookiesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cookies       []*Cookie              `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Cookies       []*browsercookie.Cookie `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SSOCookiesResponse) Reset() {
 	*x = SSOCookiesResponse{}
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[15]
+	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1026,7 +676,7 @@ func (x *SSOCookiesResponse) String() string {
 func (*SSOCookiesResponse) ProtoMessage() {}
 
 func (x *SSOCookiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[15]
+	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1039,10 +689,10 @@ func (x *SSOCookiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSOCookiesResponse.ProtoReflect.Descriptor instead.
 func (*SSOCookiesResponse) Descriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{15}
+	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *SSOCookiesResponse) GetCookies() []*Cookie {
+func (x *SSOCookiesResponse) GetCookies() []*browsercookie.Cookie {
 	if x != nil {
 		return x.Cookies
 	}
@@ -1059,7 +709,7 @@ type Failure struct {
 
 func (x *Failure) Reset() {
 	*x = Failure{}
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[16]
+	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1071,7 +721,7 @@ func (x *Failure) String() string {
 func (*Failure) ProtoMessage() {}
 
 func (x *Failure) ProtoReflect() protoreflect.Message {
-	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[16]
+	mi := &file_kupotato_userbrowser_v1_user_browser_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1084,7 +734,7 @@ func (x *Failure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Failure.ProtoReflect.Descriptor instead.
 func (*Failure) Descriptor() ([]byte, []int) {
-	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{16}
+	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Failure) GetReason() FailureReason {
@@ -1105,15 +755,15 @@ var File_kupotato_userbrowser_v1_user_browser_proto protoreflect.FileDescriptor
 
 const file_kupotato_userbrowser_v1_user_browser_proto_rawDesc = "" +
 	"\n" +
-	"*kupotato/userbrowser/v1/user_browser.proto\x12\x17kupotato.userbrowser.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0f\n" +
+	"*kupotato/userbrowser/v1/user_browser.proto\x12\x17kupotato.userbrowser.v1\x1a kupotato/browser/v1/cookie.proto\"\x0f\n" +
 	"\rLoginResponse\"\x1a\n" +
 	"\x18RegisterWebAuthnResponse\"#\n" +
 	"!WebAuthnRegistrationStatusRequest\"\x17\n" +
 	"\x15DeleteWebAuthnRequest\"\x18\n" +
 	"\x16DeleteWebAuthnResponse\"\x16\n" +
-	"\x14GoogleCookiesRequest\"R\n" +
-	"\x15GoogleCookiesResponse\x129\n" +
-	"\acookies\x18\x01 \x03(\v2\x1f.kupotato.userbrowser.v1.CookieR\acookies\"o\n" +
+	"\x14GoogleCookiesRequest\"N\n" +
+	"\x15GoogleCookiesResponse\x125\n" +
+	"\acookies\x18\x01 \x03(\v2\x1b.kupotato.browser.v1.CookieR\acookies\"o\n" +
 	"\fLoginRequest\x12=\n" +
 	"\bprovider\x18\x01 \x01(\x0e2!.kupotato.userbrowser.v1.ProviderR\bprovider\x12 \n" +
 	"\vinteractive\x18\x02 \x01(\bR\vinteractive\"N\n" +
@@ -1126,51 +776,17 @@ const file_kupotato_userbrowser_v1_user_browser_proto_rawDesc = "" +
 	"\"WebAuthnRegistrationStatusResponse\x12\x1e\n" +
 	"\n" +
 	"registered\x18\x01 \x01(\bR\n" +
-	"registered\")\n" +
-	"\x11SSOCookiesRequest\x12\x14\n" +
-	"\x05renew\x18\x01 \x01(\bR\x05renew\"k\n" +
-	"\fPartitionKey\x12$\n" +
-	"\x0etop_level_site\x18\x01 \x01(\tR\ftopLevelSite\x125\n" +
-	"\x17has_cross_site_ancestor\x18\x02 \x01(\bR\x14hasCrossSiteAncestor\"\x93\x04\n" +
-	"\x06Cookie\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
-	"\x06domain\x18\x03 \x01(\tR\x06domain\x12\x12\n" +
-	"\x04path\x18\x04 \x01(\tR\x04path\x12\x16\n" +
-	"\x06secure\x18\x05 \x01(\bR\x06secure\x12\x1b\n" +
-	"\thttp_only\x18\x06 \x01(\bR\bhttpOnly\x12D\n" +
-	"\tsame_site\x18\a \x01(\x0e2'.kupotato.userbrowser.v1.CookieSameSiteR\bsameSite\x124\n" +
-	"\aexpires\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aexpires\x12C\n" +
-	"\bpriority\x18\t \x01(\x0e2'.kupotato.userbrowser.v1.CookiePriorityR\bpriority\x12P\n" +
-	"\rsource_scheme\x18\n" +
-	" \x01(\x0e2+.kupotato.userbrowser.v1.CookieSourceSchemeR\fsourceScheme\x12\x1f\n" +
-	"\vsource_port\x18\v \x01(\x03R\n" +
-	"sourcePort\x12J\n" +
-	"\rpartition_key\x18\f \x01(\v2%.kupotato.userbrowser.v1.PartitionKeyR\fpartitionKey\"O\n" +
-	"\x12SSOCookiesResponse\x129\n" +
-	"\acookies\x18\x01 \x03(\v2\x1f.kupotato.userbrowser.v1.CookieR\acookies\"c\n" +
+	"registered\"\x13\n" +
+	"\x11SSOCookiesRequest\"K\n" +
+	"\x12SSOCookiesResponse\x125\n" +
+	"\acookies\x18\x01 \x03(\v2\x1b.kupotato.browser.v1.CookieR\acookies\"c\n" +
 	"\aFailure\x12>\n" +
 	"\x06reason\x18\x01 \x01(\x0e2&.kupotato.userbrowser.v1.FailureReasonR\x06reason\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage*T\n" +
 	"\bProvider\x12\x18\n" +
 	"\x14PROVIDER_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PROVIDER_KOGAKUIN_SSO\x10\x01\x12\x13\n" +
-	"\x0fPROVIDER_GOOGLE\x10\x02*\x84\x01\n" +
-	"\x0eCookieSameSite\x12 \n" +
-	"\x1cCOOKIE_SAME_SITE_UNSPECIFIED\x10\x00\x12\x1b\n" +
-	"\x17COOKIE_SAME_SITE_STRICT\x10\x01\x12\x18\n" +
-	"\x14COOKIE_SAME_SITE_LAX\x10\x02\x12\x19\n" +
-	"\x15COOKIE_SAME_SITE_NONE\x10\x03*\x80\x01\n" +
-	"\x0eCookiePriority\x12\x1f\n" +
-	"\x1bCOOKIE_PRIORITY_UNSPECIFIED\x10\x00\x12\x17\n" +
-	"\x13COOKIE_PRIORITY_LOW\x10\x01\x12\x1a\n" +
-	"\x16COOKIE_PRIORITY_MEDIUM\x10\x02\x12\x18\n" +
-	"\x14COOKIE_PRIORITY_HIGH\x10\x03*\xa0\x01\n" +
-	"\x12CookieSourceScheme\x12$\n" +
-	" COOKIE_SOURCE_SCHEME_UNSPECIFIED\x10\x00\x12\x1e\n" +
-	"\x1aCOOKIE_SOURCE_SCHEME_UNSET\x10\x01\x12#\n" +
-	"\x1fCOOKIE_SOURCE_SCHEME_NON_SECURE\x10\x02\x12\x1f\n" +
-	"\x1bCOOKIE_SOURCE_SCHEME_SECURE\x10\x03*\xe0\x01\n" +
+	"\x0fPROVIDER_GOOGLE\x10\x02*\xe0\x01\n" +
 	"\rFailureReason\x12\x1e\n" +
 	"\x1aFAILURE_REASON_UNSPECIFIED\x10\x00\x12*\n" +
 	"&FAILURE_REASON_AUTHENTICATION_REQUIRED\x10\x01\x12)\n" +
@@ -1200,63 +816,53 @@ func file_kupotato_userbrowser_v1_user_browser_proto_rawDescGZIP() []byte {
 	return file_kupotato_userbrowser_v1_user_browser_proto_rawDescData
 }
 
-var file_kupotato_userbrowser_v1_user_browser_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_kupotato_userbrowser_v1_user_browser_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_kupotato_userbrowser_v1_user_browser_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_kupotato_userbrowser_v1_user_browser_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_kupotato_userbrowser_v1_user_browser_proto_goTypes = []any{
 	(Provider)(0),                              // 0: kupotato.userbrowser.v1.Provider
-	(CookieSameSite)(0),                        // 1: kupotato.userbrowser.v1.CookieSameSite
-	(CookiePriority)(0),                        // 2: kupotato.userbrowser.v1.CookiePriority
-	(CookieSourceScheme)(0),                    // 3: kupotato.userbrowser.v1.CookieSourceScheme
-	(FailureReason)(0),                         // 4: kupotato.userbrowser.v1.FailureReason
-	(*LoginResponse)(nil),                      // 5: kupotato.userbrowser.v1.LoginResponse
-	(*RegisterWebAuthnResponse)(nil),           // 6: kupotato.userbrowser.v1.RegisterWebAuthnResponse
-	(*WebAuthnRegistrationStatusRequest)(nil),  // 7: kupotato.userbrowser.v1.WebAuthnRegistrationStatusRequest
-	(*DeleteWebAuthnRequest)(nil),              // 8: kupotato.userbrowser.v1.DeleteWebAuthnRequest
-	(*DeleteWebAuthnResponse)(nil),             // 9: kupotato.userbrowser.v1.DeleteWebAuthnResponse
-	(*GoogleCookiesRequest)(nil),               // 10: kupotato.userbrowser.v1.GoogleCookiesRequest
-	(*GoogleCookiesResponse)(nil),              // 11: kupotato.userbrowser.v1.GoogleCookiesResponse
-	(*LoginRequest)(nil),                       // 12: kupotato.userbrowser.v1.LoginRequest
-	(*StatusRequest)(nil),                      // 13: kupotato.userbrowser.v1.StatusRequest
-	(*RegisterWebAuthnRequest)(nil),            // 14: kupotato.userbrowser.v1.RegisterWebAuthnRequest
-	(*StatusResponse)(nil),                     // 15: kupotato.userbrowser.v1.StatusResponse
-	(*WebAuthnRegistrationStatusResponse)(nil), // 16: kupotato.userbrowser.v1.WebAuthnRegistrationStatusResponse
-	(*SSOCookiesRequest)(nil),                  // 17: kupotato.userbrowser.v1.SSOCookiesRequest
-	(*PartitionKey)(nil),                       // 18: kupotato.userbrowser.v1.PartitionKey
-	(*Cookie)(nil),                             // 19: kupotato.userbrowser.v1.Cookie
-	(*SSOCookiesResponse)(nil),                 // 20: kupotato.userbrowser.v1.SSOCookiesResponse
-	(*Failure)(nil),                            // 21: kupotato.userbrowser.v1.Failure
-	(*timestamppb.Timestamp)(nil),              // 22: google.protobuf.Timestamp
+	(FailureReason)(0),                         // 1: kupotato.userbrowser.v1.FailureReason
+	(*LoginResponse)(nil),                      // 2: kupotato.userbrowser.v1.LoginResponse
+	(*RegisterWebAuthnResponse)(nil),           // 3: kupotato.userbrowser.v1.RegisterWebAuthnResponse
+	(*WebAuthnRegistrationStatusRequest)(nil),  // 4: kupotato.userbrowser.v1.WebAuthnRegistrationStatusRequest
+	(*DeleteWebAuthnRequest)(nil),              // 5: kupotato.userbrowser.v1.DeleteWebAuthnRequest
+	(*DeleteWebAuthnResponse)(nil),             // 6: kupotato.userbrowser.v1.DeleteWebAuthnResponse
+	(*GoogleCookiesRequest)(nil),               // 7: kupotato.userbrowser.v1.GoogleCookiesRequest
+	(*GoogleCookiesResponse)(nil),              // 8: kupotato.userbrowser.v1.GoogleCookiesResponse
+	(*LoginRequest)(nil),                       // 9: kupotato.userbrowser.v1.LoginRequest
+	(*StatusRequest)(nil),                      // 10: kupotato.userbrowser.v1.StatusRequest
+	(*RegisterWebAuthnRequest)(nil),            // 11: kupotato.userbrowser.v1.RegisterWebAuthnRequest
+	(*StatusResponse)(nil),                     // 12: kupotato.userbrowser.v1.StatusResponse
+	(*WebAuthnRegistrationStatusResponse)(nil), // 13: kupotato.userbrowser.v1.WebAuthnRegistrationStatusResponse
+	(*SSOCookiesRequest)(nil),                  // 14: kupotato.userbrowser.v1.SSOCookiesRequest
+	(*SSOCookiesResponse)(nil),                 // 15: kupotato.userbrowser.v1.SSOCookiesResponse
+	(*Failure)(nil),                            // 16: kupotato.userbrowser.v1.Failure
+	(*browsercookie.Cookie)(nil),               // 17: kupotato.browser.v1.Cookie
 }
 var file_kupotato_userbrowser_v1_user_browser_proto_depIdxs = []int32{
-	19, // 0: kupotato.userbrowser.v1.GoogleCookiesResponse.cookies:type_name -> kupotato.userbrowser.v1.Cookie
+	17, // 0: kupotato.userbrowser.v1.GoogleCookiesResponse.cookies:type_name -> kupotato.browser.v1.Cookie
 	0,  // 1: kupotato.userbrowser.v1.LoginRequest.provider:type_name -> kupotato.userbrowser.v1.Provider
 	0,  // 2: kupotato.userbrowser.v1.StatusRequest.provider:type_name -> kupotato.userbrowser.v1.Provider
-	1,  // 3: kupotato.userbrowser.v1.Cookie.same_site:type_name -> kupotato.userbrowser.v1.CookieSameSite
-	22, // 4: kupotato.userbrowser.v1.Cookie.expires:type_name -> google.protobuf.Timestamp
-	2,  // 5: kupotato.userbrowser.v1.Cookie.priority:type_name -> kupotato.userbrowser.v1.CookiePriority
-	3,  // 6: kupotato.userbrowser.v1.Cookie.source_scheme:type_name -> kupotato.userbrowser.v1.CookieSourceScheme
-	18, // 7: kupotato.userbrowser.v1.Cookie.partition_key:type_name -> kupotato.userbrowser.v1.PartitionKey
-	19, // 8: kupotato.userbrowser.v1.SSOCookiesResponse.cookies:type_name -> kupotato.userbrowser.v1.Cookie
-	4,  // 9: kupotato.userbrowser.v1.Failure.reason:type_name -> kupotato.userbrowser.v1.FailureReason
-	12, // 10: kupotato.userbrowser.v1.UserBrowserService.Login:input_type -> kupotato.userbrowser.v1.LoginRequest
-	13, // 11: kupotato.userbrowser.v1.UserBrowserService.Status:input_type -> kupotato.userbrowser.v1.StatusRequest
-	14, // 12: kupotato.userbrowser.v1.UserBrowserService.RegisterWebAuthn:input_type -> kupotato.userbrowser.v1.RegisterWebAuthnRequest
-	7,  // 13: kupotato.userbrowser.v1.UserBrowserService.WebAuthnRegistrationStatus:input_type -> kupotato.userbrowser.v1.WebAuthnRegistrationStatusRequest
-	8,  // 14: kupotato.userbrowser.v1.UserBrowserService.DeleteWebAuthn:input_type -> kupotato.userbrowser.v1.DeleteWebAuthnRequest
-	17, // 15: kupotato.userbrowser.v1.UserBrowserService.SSOCookies:input_type -> kupotato.userbrowser.v1.SSOCookiesRequest
-	10, // 16: kupotato.userbrowser.v1.UserBrowserService.GoogleCookies:input_type -> kupotato.userbrowser.v1.GoogleCookiesRequest
-	5,  // 17: kupotato.userbrowser.v1.UserBrowserService.Login:output_type -> kupotato.userbrowser.v1.LoginResponse
-	15, // 18: kupotato.userbrowser.v1.UserBrowserService.Status:output_type -> kupotato.userbrowser.v1.StatusResponse
-	6,  // 19: kupotato.userbrowser.v1.UserBrowserService.RegisterWebAuthn:output_type -> kupotato.userbrowser.v1.RegisterWebAuthnResponse
-	16, // 20: kupotato.userbrowser.v1.UserBrowserService.WebAuthnRegistrationStatus:output_type -> kupotato.userbrowser.v1.WebAuthnRegistrationStatusResponse
-	9,  // 21: kupotato.userbrowser.v1.UserBrowserService.DeleteWebAuthn:output_type -> kupotato.userbrowser.v1.DeleteWebAuthnResponse
-	20, // 22: kupotato.userbrowser.v1.UserBrowserService.SSOCookies:output_type -> kupotato.userbrowser.v1.SSOCookiesResponse
-	11, // 23: kupotato.userbrowser.v1.UserBrowserService.GoogleCookies:output_type -> kupotato.userbrowser.v1.GoogleCookiesResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	17, // 3: kupotato.userbrowser.v1.SSOCookiesResponse.cookies:type_name -> kupotato.browser.v1.Cookie
+	1,  // 4: kupotato.userbrowser.v1.Failure.reason:type_name -> kupotato.userbrowser.v1.FailureReason
+	9,  // 5: kupotato.userbrowser.v1.UserBrowserService.Login:input_type -> kupotato.userbrowser.v1.LoginRequest
+	10, // 6: kupotato.userbrowser.v1.UserBrowserService.Status:input_type -> kupotato.userbrowser.v1.StatusRequest
+	11, // 7: kupotato.userbrowser.v1.UserBrowserService.RegisterWebAuthn:input_type -> kupotato.userbrowser.v1.RegisterWebAuthnRequest
+	4,  // 8: kupotato.userbrowser.v1.UserBrowserService.WebAuthnRegistrationStatus:input_type -> kupotato.userbrowser.v1.WebAuthnRegistrationStatusRequest
+	5,  // 9: kupotato.userbrowser.v1.UserBrowserService.DeleteWebAuthn:input_type -> kupotato.userbrowser.v1.DeleteWebAuthnRequest
+	14, // 10: kupotato.userbrowser.v1.UserBrowserService.SSOCookies:input_type -> kupotato.userbrowser.v1.SSOCookiesRequest
+	7,  // 11: kupotato.userbrowser.v1.UserBrowserService.GoogleCookies:input_type -> kupotato.userbrowser.v1.GoogleCookiesRequest
+	2,  // 12: kupotato.userbrowser.v1.UserBrowserService.Login:output_type -> kupotato.userbrowser.v1.LoginResponse
+	12, // 13: kupotato.userbrowser.v1.UserBrowserService.Status:output_type -> kupotato.userbrowser.v1.StatusResponse
+	3,  // 14: kupotato.userbrowser.v1.UserBrowserService.RegisterWebAuthn:output_type -> kupotato.userbrowser.v1.RegisterWebAuthnResponse
+	13, // 15: kupotato.userbrowser.v1.UserBrowserService.WebAuthnRegistrationStatus:output_type -> kupotato.userbrowser.v1.WebAuthnRegistrationStatusResponse
+	6,  // 16: kupotato.userbrowser.v1.UserBrowserService.DeleteWebAuthn:output_type -> kupotato.userbrowser.v1.DeleteWebAuthnResponse
+	15, // 17: kupotato.userbrowser.v1.UserBrowserService.SSOCookies:output_type -> kupotato.userbrowser.v1.SSOCookiesResponse
+	8,  // 18: kupotato.userbrowser.v1.UserBrowserService.GoogleCookies:output_type -> kupotato.userbrowser.v1.GoogleCookiesResponse
+	12, // [12:19] is the sub-list for method output_type
+	5,  // [5:12] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_kupotato_userbrowser_v1_user_browser_proto_init() }
@@ -1269,8 +875,8 @@ func file_kupotato_userbrowser_v1_user_browser_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kupotato_userbrowser_v1_user_browser_proto_rawDesc), len(file_kupotato_userbrowser_v1_user_browser_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   17,
+			NumEnums:      2,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
