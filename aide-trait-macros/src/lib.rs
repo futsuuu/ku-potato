@@ -52,12 +52,11 @@ fn expand_api(
     declaration: &mut syn::ItemTrait,
     runtime: &proc_macro2::TokenStream,
 ) -> syn::Result<proc_macro2::TokenStream> {
+    declaration.modifiers.require_empty()?;
     if !declaration.generics.params.is_empty()
         || declaration.generics.where_clause.is_some()
         || !declaration.supertraits.is_empty()
         || declaration.unsafety.is_some()
-        || declaration.auto_token.is_some()
-        || declaration.restriction.is_some()
     {
         return Err(syn::Error::new_spanned(
             &declaration.ident,

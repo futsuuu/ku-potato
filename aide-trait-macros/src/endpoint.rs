@@ -198,7 +198,7 @@ pub fn check_signature(method: &syn::TraitItemFn) -> syn::Result<()> {
     }
     if sig.asyncness.is_none()
         || sig.constness.is_some()
-        || sig.unsafety.is_some()
+        || !matches!(sig.safety, syn::Safety::Default)
         || sig.abi.is_some()
         || sig.variadic.is_some()
     {
@@ -216,9 +216,8 @@ pub fn check_signature(method: &syn::TraitItemFn) -> syn::Result<()> {
     match sig.receiver() {
         Some(receiver)
             if receiver.attrs.is_empty()
-                && matches!(receiver.reference, Some((_, None)))
                 && receiver.mutability.is_none()
-                && receiver.colon_token.is_none() => {}
+                && matches!(receiver.kind, syn::ReceiverKind::Reference(_, None, None)) => {}
         _ => {
             return Err(syn::Error::new(
                 sig.inputs.span(),
