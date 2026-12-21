@@ -45,6 +45,23 @@ describe("SSE", () => {
       globalThis.fetch = original;
     }
   });
+  it("delivers a saved material preview without completing the request", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async () =>
+      response(
+        'event: preview\ndata: {"data":{"material":{"name":"saved"}}}\n\nevent: result\ndata: {"data":{"material":{"name":"updated"}}}\n\n',
+      );
+    try {
+      const previews: string[] = [];
+      const result = await createAPI("http://127.0.0.1:8787").detail("MAT1", "auto", {
+        onPreview: (value) => previews.push(value.material.name),
+      });
+      expect(previews).toEqual(["saved"]);
+      expect(result.material.name).toBe("updated");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
   it("requests a Google Drive folder with its full URL as one query parameter", async () => {
     const original = globalThis.fetch;
     const requests: Request[] = [];

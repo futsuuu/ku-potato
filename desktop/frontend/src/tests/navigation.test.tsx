@@ -491,16 +491,18 @@ it.each([testMaterial, questionnaireMaterial])(
     const syncResult = new Promise<never>((_resolve, reject) => {
       failSync = reject;
     });
-    api.detail
-      .mockResolvedValueOnce({ course, material, resources: [], contentArchived: false })
-      .mockReturnValueOnce(syncResult);
+    api.detail.mockImplementationOnce((_id, _sync, observe) => {
+      observe?.onPreview?.({ course, material, resources: [], contentArchived: false });
+      return syncResult;
+    });
     mount(`/courses/C%201/materials/${material.lmsMaterialId}`);
 
     await title(material.name);
-    expect(api.detail.mock.calls.map(([id, sync]) => [id, sync])).toEqual([
-      [material.lmsMaterialId, "auto"],
-      [material.lmsMaterialId, "true"],
-    ]);
+    expect(api.detail).toHaveBeenCalledExactlyOnceWith(
+      material.lmsMaterialId,
+      "auto",
+      expect.anything(),
+    );
     expect(document.querySelector(".page-content")?.textContent).toContain("期限なし");
     expect(document.querySelector(".operation-progress")).not.toBeNull();
 
@@ -512,6 +514,21 @@ it.each([testMaterial, questionnaireMaterial])(
     expect(document.querySelector(".page-content")?.textContent).toContain("期限なし");
   },
 );
+
+it("does not force synchronization when auto returns a listing without detail", async () => {
+  api.detail.mockResolvedValueOnce({
+    course,
+    material: testMaterial,
+    resources: [],
+    contentArchived: false,
+  });
+  mount("/courses/C%201/materials/TST1");
+  await title(testMaterial.name);
+  expect(api.detail).toHaveBeenCalledExactlyOnceWith("TST1", "auto", expect.anything());
+  expect(document.querySelector(".no-content")?.textContent).toBe(
+    "テストの概要が取得されていません。",
+  );
+});
 
 it("distinguishes the updated listing from a test overview retained after synchronization", async () => {
   const retrievedAt = "2026-10-01T01:00:00Z";

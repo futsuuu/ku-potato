@@ -1,5 +1,5 @@
 import { createSignal, onCleanup } from "solid-js";
-import type { Observe, Status } from "./api";
+import type { ObserveWithPreview, Status } from "./api";
 import { errorMessage } from "./api";
 
 export function createOperation<T>() {
@@ -19,7 +19,7 @@ export function createOperation<T>() {
     detach();
     setPending(false);
   }
-  async function run(load: (options: Observe) => Promise<T>) {
+  async function run(load: (options: ObserveWithPreview<T>) => Promise<T>) {
     current?.abort();
     const controller = new AbortController();
     current = controller;
@@ -29,6 +29,9 @@ export function createOperation<T>() {
     try {
       const result = await load({
         signal: controller.signal,
+        onPreview: (value) => {
+          if (current === controller) setData(() => value);
+        },
         onStatus: (value) => {
           if (current === controller) setStatus(value);
         },

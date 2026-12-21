@@ -52,23 +52,9 @@ export default function MaterialDetail() {
   };
   const load = (id: string, sync: Sync) =>
     detail.run((observe) => workspace.api.detail(id, sync, observe));
-  async function loadInitial(id: string) {
-    const saved = await load(id, "auto");
-    if (
-      saved &&
-      id === materialId() &&
-      !saved.material.archived &&
-      saved.material.materialLinkAvailable &&
-      ((saved.material.type === "test" && !saved.testOverview) ||
-        (saved.material.type === "questionnaire" && !saved.questionnaire))
-    ) {
-      // Keep the saved listing visible while fetching its missing detail.
-      await load(id, "true");
-    }
-  }
   createEffect(materialId, (id) => {
     detail.clear();
-    void loadInitial(id);
+    void load(id, "auto");
   });
   return (
     <>
