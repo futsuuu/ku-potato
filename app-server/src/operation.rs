@@ -196,6 +196,39 @@ pub enum Update {
     Finished(Result<serde_json::Value, crate::error::Public>),
 }
 
+enum Archived {
+    Complete(serde_json::Value),
+    Preview(serde_json::Value),
+}
+
+pub struct Observation {
+    pub preview: Option<serde_json::Value>,
+    pub updates: tokio::sync::watch::Receiver<Update>,
+}
+
+impl Observation {
+    fn finished(result: Result<serde_json::Value, crate::error::Public>) -> Self {
+        Self {
+            preview: None,
+            updates: tokio::sync::watch::channel(Update::Finished(result)).1,
+        }
+    }
+}
+
+fn needs_detail_sync(detail: &crate::model::Detail) -> bool {
+    if detail.material.archived || !detail.material.material_link_available {
+        return false;
+    }
+    // Extend this list as browser-worker implements detail retrieval for more material kinds.
+    match detail.material.kind {
+        crate::model::MaterialKind::Material { .. } => detail.material.retrieved_at.is_none(),
+        crate::model::MaterialKind::Report { .. } => detail.report.is_none(),
+        crate::model::MaterialKind::Test { .. } => detail.test_overview.is_none(),
+        crate::model::MaterialKind::Questionnaire { .. } => detail.questionnaire.is_none(),
+        _ => false,
+    }
+}
+
 #[derive(Default)]
 struct AuthenticationCache {
     kogakuin_sso: crate::model::Authentication,
@@ -318,30 +351,41 @@ impl Coordinator {
     pub async fn observe_or_start(
         self: &std::sync::Arc<Self>,
         mut request: Request,
-    ) -> tokio::sync::watch::Receiver<Update> {
+    ) -> Observation {
         if let Request::Assignments { courses, .. } = &mut request {
             let mut seen = std::collections::HashSet::new();
             courses.retain(|id| seen.insert(id.clone()));
         }
-        if request.policy() != crate::model::SyncPolicy::Always {
+        let preview = if request.policy() == crate::model::SyncPolicy::Always {
+            None
+        } else {
             match self.load_from_archive(&request).await {
-                Ok(value) => return tokio::sync::watch::channel(Update::Finished(Ok(value))).1,
+                Ok(Archived::Complete(value)) => return Observation::finished(Ok(value)),
+                Ok(Archived::Preview(value)) => Some(value),
                 Err(Error::Archive(crate::archive::Error::Missing))
                     if request.policy() == crate::model::SyncPolicy::Auto =>
                 {
-                    request.require_synchronization()
+                    None
                 }
                 Err(error) => {
                     if !matches!(error, Error::Archive(crate::archive::Error::Missing)) {
                         tracing::warn!(error = %error, "could not load saved operation result");
                     }
-                    return tokio::sync::watch::channel(Update::Finished(Err(
-                        crate::error::Public::from(&error),
-                    )))
-                    .1;
+                    return Observation::finished(Err(crate::error::Public::from(&error)));
                 }
             }
+        };
+        request.require_synchronization();
+        Observation {
+            preview,
+            updates: self.synchronize(request).await,
         }
+    }
+
+    async fn synchronize(
+        self: &std::sync::Arc<Self>,
+        request: Request,
+    ) -> tokio::sync::watch::Receiver<Update> {
         let mut active = self.active.lock().await;
         if let Some(receiver) = active.get(&request) {
             return receiver.clone();
@@ -490,7 +534,8 @@ async fn shutdown_cancels_pending_work_instead_of_reporting_a_timeout() {
             provider: crate::user_browser::Provider::Google,
             interactive: true,
         })
-        .await;
+        .await
+        .updates;
     operations.shutdown().await;
     observation.changed().await.unwrap();
     let Update::Finished(Err(error)) = observation.borrow().clone() else {
@@ -636,7 +681,8 @@ async fn lms_downloads_return_drive_links_without_google_authentication() {
             material: "MAT1".to_owned().into(),
             resource: "SRS1".to_owned().into(),
         })
-        .await;
+        .await
+        .updates;
     updates
         .wait_for(|update| matches!(update, Update::Finished(_)))
         .await
@@ -755,7 +801,8 @@ async fn download_waits_for_publication_past_the_job_timeout() {
             material: material.clone(),
             resource: resource.clone(),
         })
-        .await;
+        .await
+        .updates;
     updates
         .wait_for(|update| {
             matches!(
@@ -936,22 +983,23 @@ impl Coordinator {
         }
     }
 
-    async fn load_from_archive(&self, request: &Request) -> Result<serde_json::Value, Error> {
-        match request {
-            Request::Courses(_) => Ok(serde_json::to_value(self.archive.courses().await?)?),
+    async fn load_from_archive(&self, request: &Request) -> Result<Archived, Error> {
+        let value = match request {
+            Request::Courses(_) => serde_json::to_value(self.archive.courses().await?)?,
             Request::ListGoogleDriveFolder { link, .. } => {
                 let folder_id = link.id().to_owned().into();
-                Ok(serde_json::to_value(
-                    self.archive.google_drive_folder(&folder_id).await?,
-                )?)
+                serde_json::to_value(self.archive.google_drive_folder(&folder_id).await?)?
             }
-
-            Request::Materials { course, .. } => Ok(serde_json::to_value(
-                self.archive.course_materials(course).await?,
-            )?),
-            Request::Detail { material, .. } => Ok(serde_json::to_value(
-                self.load_material_detail(material).await?,
-            )?),
+            Request::Materials { course, .. } => {
+                serde_json::to_value(self.archive.course_materials(course).await?)?
+            }
+            Request::Detail { material, policy } => {
+                let detail = self.load_material_detail(material).await?;
+                if *policy == crate::model::SyncPolicy::Auto && needs_detail_sync(&detail) {
+                    return Ok(Archived::Preview(serde_json::to_value(detail)?));
+                }
+                serde_json::to_value(detail)?
+            }
             Request::Assignments { courses, policy } => {
                 let courses = if courses.is_empty() {
                     self.archive
@@ -990,12 +1038,11 @@ impl Coordinator {
                         }
                     }
                 }
-                Ok(serde_json::to_value(collect_assignments(
-                    listings, failures,
-                ))?)
+                serde_json::to_value(collect_assignments(listings, failures))?
             }
-            _ => Err(Error::Archive(crate::archive::Error::Missing)),
-        }
+            _ => return Err(Error::Archive(crate::archive::Error::Missing)),
+        };
+        Ok(Archived::Complete(value))
     }
 
     async fn load_material_detail(
@@ -1274,7 +1321,8 @@ async fn google_download_authentication_failure_does_not_invalidate_kogakuin_sso
     };
     let mut updates = operations
         .observe_or_start(Request::DownloadGoogleDrive { link })
-        .await;
+        .await
+        .updates;
     updates
         .wait_for(|update| matches!(update, Update::Finished(_)))
         .await

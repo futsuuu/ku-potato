@@ -4,7 +4,7 @@
 - **Path:** `/materials/{materialId}`
 - **Operation ID:** `getMaterial`
 
-Valid requests return HTTP 200 with SSE status events followed by exactly one result or error event, then close. Operation outcomes do not change the HTTP status: authentication-required is blocked, cancelled is cancelled, and other errors are failed. HTTP errors describe request rejection before streaming. Disconnecting detaches observation; execution continues. Repeat the request to observe equivalent active work.
+Valid requests return HTTP 200 with an SSE stream. The server sends zero or more running status events and one final status event (succeeded, blocked, cancelled, or failed). Exactly one result or error event follows the final status, then the stream closes. Operation outcomes do not change the HTTP status: authentication-required is blocked, cancelled is cancelled, and other errors are failed. HTTP errors describe request rejection before streaming. Disconnecting detaches observation; execution continues. Repeat the request to observe equivalent active work.
 
 ## Effective servers
 
@@ -22,11 +22,11 @@ Valid requests return HTTP 200 with SSE status events followed by exactly one re
 
 ## Responses
 
-### 200
+### 200 When sync=auto fetches missing details for a supported, linked, non-archived material with a saved listing, the first event is a single preview of that listing. Synchronization may already be in progress or complete when the preview is sent.
 
 **Content type:** `text/event-stream`
 
-array of [StreamEvent\_Detail](schemas/StreamEvent_Detail.md)
+array of [StreamEventWithPreview\_Detail](schemas/StreamEventWithPreview_Detail.md)
 
 ### 400, 403
 

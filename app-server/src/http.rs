@@ -108,6 +108,23 @@ pub enum StreamEvent<T> {
     Error(OperationErrorBody),
 }
 
+#[derive(serde::Serialize, utoipa::ToSchema)]
+#[serde(untagged)]
+pub enum StreamEventWithPreview<T> {
+    Operation(StreamEvent<T>),
+    Preview {
+        #[schema(inline)]
+        event: PreviewEvent,
+        data: Data<T>,
+    },
+}
+
+#[derive(serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum PreviewEvent {
+    Preview,
+}
+
 impl<T: serde::Serialize> StreamEvent<T> {
     fn into_sse(self) -> Result<axum::response::sse::Event, axum::Error> {
         let event = axum::response::sse::Event::default();
@@ -193,7 +210,7 @@ struct Synchronization {
     sync: crate::model::SyncPolicy,
 }
 
-const STREAM_DESCRIPTION: &str = "Valid requests return HTTP 200 with SSE status events followed by exactly one result or error event, then close. Operation outcomes do not change the HTTP status: authentication-required is blocked, cancelled is cancelled, and other errors are failed. HTTP errors describe request rejection before streaming. Disconnecting detaches observation; execution continues. Repeat the request to observe equivalent active work.";
+const STREAM_DESCRIPTION: &str = "Valid requests return HTTP 200 with an SSE stream. The server sends zero or more running status events and one final status event (succeeded, blocked, cancelled, or failed). Exactly one result or error event follows the final status, then the stream closes. Operation outcomes do not change the HTTP status: authentication-required is blocked, cancelled is cancelled, and other errors are failed. HTTP errors describe request rejection before streaming. Disconnecting detaches observation; execution continues. Repeat the request to observe equivalent active work.";
 const DOWNLOAD_STREAM_RESPONSE_DESCRIPTION: &str = "The job timeout applies until saved-file publication begins. Once publication begins, the stream waits for the save result.";
 
 #[derive(utoipa::OpenApi)]
@@ -798,7 +815,8 @@ async fn assignments(
     responses(
         (
             status = 200,
-            body = [StreamEvent<crate::model::Detail>],
+            description = "When sync=auto fetches missing details for a supported, linked, non-archived material with a saved listing, the first event is a single preview of that listing. Synchronization may already be in progress or complete when the preview is sent.",
+            body = [StreamEventWithPreview<crate::model::Detail>],
             content_type = "text/event-stream"
         ),
         (status = 400, body = ErrorBody),
@@ -859,10 +877,16 @@ async fn stream_operation(
     operations: std::sync::Arc<crate::operation::Coordinator>,
     request: crate::operation::Request,
 ) -> axum::response::Response {
-    let mut observation = operations.observe_or_start(request).await;
+    let crate::operation::Observation {
+        preview,
+        mut updates,
+    } = operations.observe_or_start(request).await;
     let stream = async_stream::stream! {
+        if let Some(data) = preview {
+            yield axum::response::sse::Event::default().event("preview").json_data(Data { data });
+        }
         loop {
-            let update = observation.borrow_and_update().clone();
+            let update = updates.borrow_and_update().clone();
             match update {
                 crate::operation::Update::Running(progress) => {
                     yield StreamEvent::<serde_json::Value>::Status(OperationStatus {
@@ -903,7 +927,7 @@ async fn stream_operation(
                     break;
                 }
             }
-            if observation.changed().await.is_err() {
+            if updates.changed().await.is_err() {
                 break;
             }
         }
@@ -1352,19 +1376,29 @@ mod tests {
                     name = Some(value.trim().to_owned());
                 }
                 if let Some(value) = line.strip_prefix("data:") {
-                    data = Some(serde_json::from_str(value.trim()).unwrap());
+                    data = Some(serde_json::from_str::<serde_json::Value>(value.trim()).unwrap());
                 }
             }
             if let Some((name, data)) = name.zip(data) {
                 events.push((name, data));
             }
         }
-        assert_eq!(
-            events
-                .iter()
-                .filter(|(name, _)| name == "result" || name == "error")
-                .count(),
-            1,
+        let [updates @ .., (status, state), (outcome, _)] = events.as_slice() else {
+            panic!("missing terminal events: {text}");
+        };
+        for (index, (name, data)) in updates.iter().enumerate() {
+            if index == 0 && name == "preview" {
+                continue;
+            }
+            assert_eq!(name, "status", "{text}");
+            assert_eq!(data["status"], "running", "{text}");
+        }
+        assert_eq!(status, "status", "{text}");
+        assert!(
+            matches!(
+                (state["status"].as_str(), outcome.as_str()),
+                (Some("succeeded"), "result") | (Some("blocked" | "cancelled" | "failed"), "error")
+            ),
             "{text}"
         );
         let frames: Vec<_> = events
@@ -2741,6 +2775,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn auto_sync_distinguishes_unfetched_resources_from_an_empty_listing() {
+        let fixture = crate::rpc::tests::Fixture::new().await;
+        let operations = fixture.operations().await;
+        let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
+        let mut wire = crate::rpc::tests::snapshot();
+        wire.detail = Some(
+            crate::browser_worker::protocol::snapshot::Detail::ResourceList(Default::default()),
+        );
+        *fixture.service.snapshot_override.lock().unwrap() = Some(wire);
+        stream(&router, "GET", "/courses/course1/materials?sync=true", "").await;
+
+        let saved = stream(&router, "GET", "/materials/MAT1?sync=false", "").await;
+        let listing = &saved.last().unwrap().1;
+        assert!(listing["data"]["material"].get("retrievedAt").is_none());
+        let events = stream(&router, "GET", "/materials/MAT1?sync=auto", "").await;
+        assert_eq!(events[0].0, "preview");
+        assert_eq!(&events[0].1, listing);
+        let result = &events.last().unwrap().1;
+        assert!(result["data"]["material"]["retrievedAt"].is_string());
+        assert_eq!(result["data"]["resources"], serde_json::json!([]));
+
+        *fixture.service.snapshot_override.lock().unwrap() = None;
+        let cached = stream(&router, "GET", "/materials/MAT1", "").await;
+        assert_eq!(&cached.last().unwrap().1, result);
+        operations.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn auto_sync_skips_archived_unlinked_and_unsupported_materials() {
+        use crate::browser_worker::protocol;
+
+        let fixture = crate::rpc::tests::Fixture::new().await;
+        let operations = fixture.operations().await;
+        let router = super::router(operations.clone(), "127.0.0.1:8787".parse().unwrap());
+        let mut wire = crate::rpc::tests::snapshot();
+        let materials = &mut wire.course_materials.as_mut().unwrap().folders[0].materials;
+        let document = &materials[0];
+        *materials = vec![
+            protocol::Material {
+                publication_deadline: Some(protocol::PublicationDeadline {
+                    value: Some(protocol::publication_deadline::Value::Closed(())),
+                }),
+                ..document.clone()
+            },
+            protocol::Material {
+                id: Some(protocol::MaterialId {
+                    value: "MAT2".into(),
+                }),
+                material_link_available: false,
+                ..document.clone()
+            },
+            protocol::Material {
+                id: Some(protocol::MaterialId {
+                    value: "MAT3".into(),
+                }),
+                kind: Some(protocol::material::Kind::Unknown(())),
+                ..document.clone()
+            },
+        ];
+        *fixture.service.snapshot_override.lock().unwrap() = Some(wire);
+        stream(&router, "GET", "/courses/course1/materials?sync=true", "").await;
+        *fixture.service.snapshot_override.lock().unwrap() = None;
+
+        for id in ["MAT1", "MAT2", "MAT3"] {
+            let events = stream(&router, "GET", &format!("/materials/{id}?sync=auto"), "").await;
+            assert_eq!(events[0].1["status"], "succeeded", "{events:?}");
+            assert_eq!(
+                events.last().unwrap().1["data"]["material"]["lmsMaterialId"],
+                id
+            );
+        }
+        operations.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn material_details_synchronize_and_read_back_from_the_archive() {
         use crate::browser_worker::protocol;
 
@@ -2756,35 +2865,58 @@ mod tests {
             protocol::material::Kind::Questionnaire(protocol::QuestionnaireMaterial {
                 status: protocol::QuestionnaireStatus::Unanswered.into(),
             });
-        *materials = [("TST1", test_kind), ("QUE1", questionnaire_kind)]
-            .into_iter()
-            .map(|(id, kind)| protocol::Material {
-                id: Some(protocol::MaterialId { value: id.into() }),
-                name: id.into(),
-                kind: Some(kind),
-                ..materials[0].clone()
-            })
-            .collect();
+        let report_kind = protocol::material::Kind::Report(protocol::ReportMaterial {
+            status: protocol::ReportMaterialStatus::Unsubmitted.into(),
+        });
+        *materials = [
+            ("TST1", test_kind),
+            ("QUE1", questionnaire_kind),
+            ("REP1", report_kind),
+        ]
+        .into_iter()
+        .map(|(id, kind)| protocol::Material {
+            id: Some(protocol::MaterialId { value: id.into() }),
+            name: id.into(),
+            kind: Some(kind),
+            ..materials[0].clone()
+        })
+        .collect();
         wire.material_id = None;
         wire.detail = None;
         *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
         let events = stream(&router, "GET", "/courses/course1/materials?sync=true", "").await;
         assert_eq!(events.last().unwrap().0, "result", "{events:?}");
 
-        for (id, field) in [("TST1", "testOverview"), ("QUE1", "questionnaire")] {
+        for (index, (id, field)) in [
+            ("TST1", "testOverview"),
+            ("QUE1", "questionnaire"),
+            ("REP1", "report"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let path = format!("/materials/{id}");
             let saved_path = format!("{path}?sync=false");
-            for read_path in [&saved_path, &path] {
-                let events = stream(&router, "GET", read_path, "").await;
-                assert_eq!(events.last().unwrap().0, "result");
-                let data = &events.last().unwrap().1["data"];
-                assert_eq!(data["material"]["lmsMaterialId"], id);
-                assert!(data.get(field).is_none());
-                assert_eq!(data["contentArchived"], false);
-            }
+            let saved = stream(&router, "GET", &saved_path, "").await;
+            let listing = &saved.last().unwrap().1;
+            let data = &listing["data"];
+            assert_eq!(data["material"]["lmsMaterialId"], id);
+            assert!(data.get(field).is_none());
+            assert_eq!(data["contentArchived"], false);
 
             wire.material_id = Some(protocol::MaterialId { value: id.into() });
-            wire.detail = Some(if id == "TST1" {
+            wire.detail = Some(if id == "REP1" {
+                protocol::snapshot::Detail::Report(protocol::Report {
+                    status: protocol::ReportStatus::Unsubmitted.into(),
+                    submission_period: Some(protocol::SubmissionPeriod {
+                        kind: Some(protocol::submission_period::Kind::Unlisted(())),
+                    }),
+                    correction_policy: Some(protocol::CorrectionPolicy {
+                        kind: Some(protocol::correction_policy::Kind::Unknown(())),
+                    }),
+                    ..Default::default()
+                })
+            } else if id == "TST1" {
                 protocol::snapshot::Detail::TestOverview(protocol::TestOverview {
                     status: protocol::TestStatus::Completed.into(),
                     opens_at: Some(prost_types::Timestamp {
@@ -2829,13 +2961,17 @@ mod tests {
                 })
             });
             *fixture.service.snapshot_override.lock().unwrap() = Some(wire.clone());
-            let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
+            let events = stream(&router, "GET", &path, "").await;
+            assert_eq!(events[0].0, "preview");
+            assert_eq!(&events[0].1, listing);
             let (event, result) = events.last().unwrap();
             assert_eq!(event, "result", "{result}");
             let detail = &result["data"][field];
             assert!(detail["retrievedAt"].is_string());
             assert_eq!(result["data"]["contentArchived"], false);
-            if id == "TST1" {
+            if id == "REP1" {
+                assert_eq!(detail["status"], "unsubmitted");
+            } else if id == "TST1" {
                 assert_eq!(detail["status"], "completed");
                 assert_eq!(detail["maximumScore"], 12.5);
                 assert_eq!(detail["remainingAttempts"], 0);
@@ -2867,7 +3003,7 @@ mod tests {
                 let mut listing_only = wire.clone();
                 listing_only.detail = None;
                 let material = &mut listing_only.course_materials.as_mut().unwrap().folders[0]
-                    .materials[usize::from(id == "QUE1")];
+                    .materials[index];
                 material.material_link_available = link_available;
                 *fixture.service.snapshot_override.lock().unwrap() = Some(listing_only);
                 let events = stream(&router, "GET", &format!("{path}?sync=true"), "").await;
@@ -2879,6 +3015,9 @@ mod tests {
             }
         }
 
+        wire.material_id = Some(protocol::MaterialId {
+            value: "QUE1".into(),
+        });
         wire.detail = Some(protocol::snapshot::Detail::Questionnaire(
             protocol::Questionnaire {
                 status: protocol::QuestionnaireStatus::Answered.into(),
