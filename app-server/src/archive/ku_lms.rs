@@ -537,12 +537,10 @@ pub async fn material_detail(
         .order_by_desc(super::entity::lms_material_resource_retrievals::Column::Id)
         .all(connection)
         .await?;
-    if matches!(material.kind, crate::model::MaterialKind::Material { .. }) {
-        if let Some(latest) = retrievals.first() {
-            material.retrieved_at = Some(super::mapping::timestamp(latest.retrieved_at)?);
-        } else if !material.archived {
-            return Err(super::Error::Missing);
-        }
+    if matches!(material.kind, crate::model::MaterialKind::Material { .. })
+        && let Some(latest) = retrievals.first()
+    {
+        material.retrieved_at = Some(super::mapping::timestamp(latest.retrieved_at)?);
     }
     let saved = super::entity::lms_saved_files::Entity::find()
         .filter(super::entity::lms_saved_files::Column::LmsMaterialId.eq(id.as_ref()))

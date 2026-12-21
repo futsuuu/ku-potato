@@ -99,6 +99,7 @@ Single-account loopback API. Feature endpoints stream typed results, operation s
 - [SavedFile](schemas/SavedFile.md)
 - [Schedule](schemas/Schedule.md)
 - [Stage](schemas/Stage.md)
+- [StreamEventWithPreview_Detail](schemas/StreamEventWithPreview_Detail.md)
 - [StreamEvent_Assignments](schemas/StreamEvent_Assignments.md)
 - [StreamEvent_Authentication](schemas/StreamEvent_Authentication.md)
 - [StreamEvent_CourseMaterials](schemas/StreamEvent_CourseMaterials.md)
