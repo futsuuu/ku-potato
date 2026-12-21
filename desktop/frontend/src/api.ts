@@ -24,6 +24,10 @@ export interface Observe {
   onStatus?: (status: Status) => void;
 }
 
+export interface ObserveWithPreview<T> extends Observe {
+  onPreview?: (value: T) => void;
+}
+
 export function errorMessage(value: unknown): string {
   if (typeof value === "string") return value;
   if (value instanceof Error) return value.message;
@@ -37,7 +41,7 @@ export function errorMessage(value: unknown): string {
 
 async function stream<K extends keyof operations>(
   request: Promise<{ response: Response; error?: unknown }>,
-  options: Observe,
+  options: ObserveWithPreview<Result<K>>,
 ): Promise<Result<K>> {
   const { response, error } = await request;
   if (!response.ok) throw new Error(errorMessage(error));
@@ -46,10 +50,12 @@ async function stream<K extends keyof operations>(
   for await (const event of readEvents(response.body)) {
     if (event.event === "status") options.onStatus?.(event.data as Status);
     if (event.event === "error") throw new Error(errorMessage(event.data));
-    if (event.event === "result") {
+    if (event.event === "preview" || event.event === "result") {
       if (!event.data || typeof event.data !== "object" || !("data" in event.data))
         throw new Error("結果を読み取れませんでした。");
-      return event.data.data as Result<K>;
+      const value = event.data.data as Result<K>;
+      if (event.event === "result") return value;
+      options.onPreview?.(value);
     }
   }
   throw new Error("結果を受け取る前に接続が終了しました。再取得してください。");
@@ -141,7 +147,11 @@ export function createAPI(baseUrl: string) {
         options,
       );
     },
-    detail(materialId: string, sync: Sync, options: Observe = {}) {
+    detail(
+      materialId: string,
+      sync: Sync,
+      options: ObserveWithPreview<Result<"getMaterial">> = {},
+    ) {
       return stream<"getMaterial">(
         client.GET("/materials/{materialId}", {
           params: { path: { materialId }, query: { sync } },
