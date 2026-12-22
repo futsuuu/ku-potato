@@ -116,7 +116,7 @@ impl Endpoint {
 
 fn add_inferred_responses(
     operation: &mut aide::openapi::Operation,
-    inferred: Vec<(Option<u16>, aide::openapi::Response)>,
+    inferred: Vec<(Option<aide::openapi::StatusCode>, aide::openapi::Response)>,
 ) -> Result<(), crate::OperationProblem> {
     let responses = operation.responses.get_or_insert_with(Default::default);
     for (status, response) in inferred {
@@ -125,7 +125,7 @@ fn add_inferred_responses(
             Some(status) => {
                 if responses
                     .responses
-                    .insert(aide::openapi::StatusCode::Code(status), response)
+                    .insert(status.clone(), response)
                     .is_some()
                 {
                     return Err(crate::OperationProblem::ConflictingStatus { status });

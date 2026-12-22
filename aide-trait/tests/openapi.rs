@@ -278,5 +278,5 @@ fn isolates_aide_context_on_success_and_error() {
             &mut aide::openapi::Operation::default(),
         )
     });
-    assert_eq!(inferred[0].0, Some(204));
+    assert_eq!(inferred[0].0, Some(aide::openapi::StatusCode::Code(204)));
 }

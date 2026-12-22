@@ -34,7 +34,7 @@ impl aide::operation::OperationInput for Guard {
     fn inferred_early_responses(
         _: &mut aide::generate::GenContext,
         operation: &mut aide::openapi::Operation,
-    ) -> Vec<(Option<u16>, aide::openapi::Response)> {
+    ) -> Vec<(Option<aide::openapi::StatusCode>, aide::openapi::Response)> {
         let Some(mut response) = operation.responses.as_ref().and_then(|responses| {
             responses
                 .responses
@@ -45,7 +45,7 @@ impl aide::operation::OperationInput for Guard {
             return Vec::new();
         };
         response.description = "Write access required".into();
-        vec![(Some(axum::http::StatusCode::FORBIDDEN.as_u16()), response)]
+        vec![(Some(aide::openapi::StatusCode::Code(403)), response)]
     }
 }
 
@@ -63,7 +63,7 @@ impl aide::operation::OperationOutput for Conflict {
     fn inferred_responses(
         _: &mut aide::generate::GenContext,
         _: &mut aide::openapi::Operation,
-    ) -> Vec<(Option<u16>, aide::openapi::Response)> {
+    ) -> Vec<(Option<aide::openapi::StatusCode>, aide::openapi::Response)> {
         vec![(
             None,
             aide::openapi::Response {
