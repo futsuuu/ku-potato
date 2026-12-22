@@ -65,7 +65,7 @@ zstd = "0.14.4"
 rustix = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
-jsonschema = { version = "0.65.0", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 opentelemetry_sdk = { version = "0.33", features = ["testing"] }
 tokio-stream = { version = "0.1", features = ["net"] }
 
