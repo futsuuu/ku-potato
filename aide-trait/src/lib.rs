@@ -34,7 +34,7 @@ enum OperationProblem {
     #[error("the return type must infer at least one response")]
     MissingResponse,
     #[error("more than one inferred response for {status}")]
-    ConflictingStatus { status: u16 },
+    ConflictingStatus { status: aide::openapi::StatusCode },
     #[error("more than one inferred response for default")]
     ConflictingDefault,
     #[error("HEAD response {status} must not document a body")]
